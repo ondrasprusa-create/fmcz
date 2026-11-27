@@ -1,0 +1,514 @@
+# ===== KRÁLOVÉHRADECKÝ KRAJ =====
+[6|HKK|A|L5HKK|HK,JC]
+!HK
+F.Smiřice
+TJ Lhota pod Libčany
+K.Černilov
+TJ Předměřice nad Labem
+K.Nechanice
+S.Stěžery
+K.Převýšov
+!JC
+K.Sobotka
+T.Miletín
+K.Kopidlno
+S.Libáň
+T.Jičíněves
+T.Ostroměř
+SK Vysoké Veselí
+[6|HKK|B|L5HKK|NA,RK,TU]
+!NA
+SK Broumov|M
+SK Červený Kostelec
+SK Nové Město nad Metují|M
+F.Hronov
+S.Machov
+!RK
+SK Kostelec nad Orlicí|M
+S.Solnice
+K.Vamberk
+F.Opočno
+!TU
+F.Úpice
+K.Hostinné
+F.Žacléř
+SK Svoboda nad Úpou
+T.Dolní Kalná
+[7|HKK|A|L6HKKA|HK,JC]
+!HK
+S.Lochenice
+S.Skřivany
+S.Dobřenice
+S.Hořiněves
+S.Káranice
+S.Kratonohy
+S.Smržov
+!JC
+S.Valdice
+S.Kněžnice
+S.Holín
+S.Dětenice
+S.Údrnice
+S.Chomutice
+S.Pecka
+[7|HKK|B|L6HKKB|NA,RK]
+!NA
+S.Velké Poříčí
+S.Teplice nad Metují
+S.Velká Jesenice
+S.Meziměstí
+S.Bezděkov nad Metují
+S.Provodov-Šonov
+!RK
+S.Rokytnice v Orlických horách
+S.Borohrádek
+S.Častolovice
+S.Doudleby nad Orlicí
+S.Bílý Újezd
+S.Javornice
+S.Lično
+S.Kvasiny
+[7|HKK|C|L6HKKB|TU]
+S.Mladé Buky
+S.Rtyně v Podkrkonoší
+S.Malé Svatoňovice
+S.Velké Svatoňovice
+S.Lánov
+S.Chotěvice
+S.Pilníkov
+S.Vlčice
+S.Bílá Třemešná
+S.Hajnice
+S.Mostek
+S.Kocbeře
+S.Batňovice
+S.Horní Maršov
+[8|HK||L7HKKA]
+S.Libřice
+S.Sadová
+S.Všestary
+S.Neděliště
+S.Prasek
+S.Výrava
+S.Boharyně
+S.Lodín
+S.Syrovátka
+S.Divec
+S.Blešno
+S.Mžany
+[8|JC||L7HKKA]
+S.Butoves
+S.Konecchlumí
+S.Slatiny
+S.Podhradí
+S.Libuň
+S.Mladějov
+S.Jinolice
+S.Staré Hrady
+TJ Železnice B
+TJ Lázně Bělohrad B
+S.Žeretice
+S.Ostružno
+[8|NA||L7HKKB]
+S.Česká Čermná
+S.Hořičky
+S.Lhota pod Hořičkami
+S.Jestřebí
+S.Studnice
+S.Vysokov
+S.Žďárky
+S.Olešnice v Orlických horách
+S.Velichovky
+S.Říkov
+S.Nový Hrádek
+S.Chvalkovice
+[8|RK||L7HKKB]
+S.Žďár nad Orlicí
+S.Ohnišov
+S.Synkov-Slemeno
+S.Rybná nad Zdobnicí
+S.Pěčín
+S.Voděrady
+S.Bolehošť
+S.Černíkovice
+S.Kostelecká Lhota
+S.Lukavice
+S.Albrechtice nad Orlicí
+S.Byzhradec
+[8|TU||L7HKKC]
+S.Dolní Branná
+SK Hostinné B
+S.Prosečné
+S.Vítězná
+S.Zlatá Olešnice
+S.Choustníkovo Hradiště
+S.Kuks
+S.Dolní Olešnice
+S.Rudník
+FK Úpice B
+S.Trotina
+S.Libňatov
+[9|HK||L8HK]
+S.Hněvčeves
+S.Kosice
+S.Myštěves
+S.Nepolisy
+S.Obědovice
+S.Radostov
+S.Sendražice
+S.Třesovice
+S.Libníkovice
+S.Jeníkovice
+S.Benátky
+TJ Libčany B
+[9|TU||L8TU]
+S.Čermná
+S.Radvanice
+S.Suchovršice
+S.Strážné
+S.Horní Olešnice
+S.Hřibojedy
+S.Chvaleč
+S.Dolní Brusnice
+S.Havlovice
+S.Žireč
+S.Kohoutov
+S.Hertvíkovice
+# ===== PARDUBICKÝ KRAJ =====
+[6|PAK|A|L5PAK|PA,CR]
+!PA
+F.Sezemice
+FK Lázně Bohdaneč
+F.Dašice
+K.Rybitví
+S.Moravany
+SK Staré Hradiště
+S.Ostřetín
+!CR
+F.Slatiňany
+S.Proseč
+K.Nasavrky
+TJ Ronov nad Doubravou
+S.Třemošnice
+F.Luže
+S.Krouna
+[6|PAK|B|L5PAK|SY,UO]
+!SY
+FK Polička|M
+S.Bystré
+F.Jevíčko
+TJ Březová nad Svitavou
+K.Sebranice
+S.Opatov
+S.Kamenná Horka
+!UO
+FK Žamberk|M
+F.Králíky
+TJ Jablonné nad Orlicí
+SK Dolní Čermná
+TJ Sokol Brandýs nad Orlicí
+K.Libchavy
+S.Kunvald
+[7|PAK|A|L6PAKA|PA]
+S.Býšť
+S.Rokytno
+S.Chvojenec
+S.Ostřešany
+S.Opatovice nad Labem
+S.Srch
+S.Lány na Důlku
+S.Mikulovice
+S.Řečany nad Labem
+S.Valy
+S.Choltice
+S.Kladruby nad Labem
+S.Živanice
+S.Stéblová
+[7|PAK|B|L6PAKA|CR]
+S.Vrbatův Kostelec
+S.Kameničky
+S.Mladoňovice
+S.Rabštejnská Lhota
+S.Tuněchody
+S.Žumberk
+S.Rosice
+S.Úhřetice
+S.Bojanov
+S.Hrochův Týnec
+T.Chrast
+S.Seč
+S.Kočí
+S.Dřenice
+[7|PAK|C|L6PAKB|SY,UO]
+!SY
+S.Městečko Trnávka
+S.Dlouhá Loučka
+S.Radiměř
+S.Kunčina
+S.Morašice
+S.Damníkov
+!UO
+S.Sloupnice
+S.Dolní Dobrouč
+S.Červená Voda
+S.Těchonín
+S.Hnátnice
+S.Řetová
+S.Klášterec nad Orlicí
+S.Rybník
+[8|PA||L7PAKA]
+SK Nemošice 1919|Hřiště Nemošice
+S.Staré Ždánice
+S.Spojil
+S.Dříteč
+S.Zdechovice
+S.Dolní Ředice
+S.Ráby
+S.Jezbořice
+S.Uhersko
+S.Sopřeč
+S.Bukovka
+S.Kostěnice
+S.Mokošín
+S.Vysoké Chvojno
+[8|CR||L7PAKB]
+S.Kostelec u Heřmanova Městce
+S.Trojovice
+S.Orel
+S.Zaječice
+S.Licibořice
+S.Liboměřice
+S.Svídnice
+S.Biskupice
+S.Míčov-Sušice
+S.Krásné
+S.Smrček
+S.Bylany
+[8|SY||L7PAKC]
+S.Hradec nad Svitavou
+S.Opatovec
+S.Kamenec u Poličky
+S.Pomezí
+S.Sádek
+S.Široký Důl
+S.Borová
+S.Telecí
+S.Korouhev
+S.Chornice
+S.Křenov
+S.Rozhraní
+[8|UO||L7PAKC]
+S.Bystřec
+S.Česká Rybná
+TJ Sokol Letohrad B
+S.Orlické Podhůří
+S.Písečná
+S.Sopotnice
+S.Šedivec
+S.Verměřovice
+S.Žichlínek
+S.Výprachtice
+S.Tatenice
+S.Mistrovice
+[9|PA||L8PA]
+S.Kasalice
+S.Neratov
+S.Hrobice
+S.Platěnice
+S.Lipoltice
+S.Poběžovice u Holic
+S.Kunětice
+S.Němčice
+S.Rohovládova Bělá
+S.Barchov
+S.Starý Mateřov
+FK Sezemice B
+[9|UO||L8UO]
+S.Dlouhoňovice
+S.Kameničná
+S.Sobkovice
+S.Libecina
+S.Mladkov
+S.Nekoř
+S.Bošín
+S.Říčky
+S.Jamné nad Orlicí
+S.Pastviny
+S.Lichkov
+S.Studené
+# ===== KRAJ VYSOČINA =====
+[6|VYS|A|L5VYS|JI,PE,HB]
+!JI
+S.Velký Beranov
+S.Batelov
+FC Telč|M
+FC Brtnice
+S.Dobronín
+K.Třešť
+!PE
+FC Pacov|M
+F.Počátky
+TJ Horní Cerekev
+S.Hořepník
+!HB
+FC Světlá nad Sázavou|M
+TJ Golčův Jeníkov
+S.Přibyslav
+S.Krucemburk
+[6|VYS|B|L5VYS|TR,ZR]
+!TR
+FC Náměšť nad Oslavou|M
+SK Moravské Budějovice|M
+T.Hrotovice
+TJ Jaroměřice nad Rokytnou
+S.Vladislav
+FC Rokytnice nad Rokytnou
+S.Výčapy
+!ZR
+T.Nové Veselí
+SK Radostín nad Oslavou
+S.Bobrová
+TJ Ostrov nad Oslavou
+FC Křižanov
+TJ Velká Losenice
+S.Svratka
+[7|VYS|A|L6VYSA|JI,PE]
+!JI
+S.Stonařov
+S.Puklice
+S.Kostelec u Jihlavy
+S.Hybrálec
+S.Rantířov
+S.Bítovčice
+S.Krahulčí
+!PE
+S.Nová Cerekev
+S.Častrov
+S.Obrataň
+S.Senožaty
+S.Křelovice
+S.Vyklantice
+S.Rynárec
+[7|VYS|B|L6VYSA|HB]
+S.Habry
+S.Herálec
+S.Lučice
+S.Úsobí
+S.Lipnice nad Sázavou
+S.Okrouhlice
+S.Pohled
+S.Krásná Hora
+S.Šlapanov
+S.Věž
+S.Kožlí
+S.Leština u Světlé
+S.Nová Ves u Chotěboře
+S.Sázavka
+[7|VYS|C|L6VYSB|TR,ZR]
+!TR
+S.Želetava
+S.Hartvíkovice
+S.Kralice nad Oslavou
+S.Rapotice
+S.Rouchovany
+S.Dukovany
+S.Mohelno
+S.Čáslavice
+!ZR
+S.Jimramov
+S.Strážek
+S.Sněžné
+S.Rozsochy
+S.Měřín
+S.Bory
+[8|HB||L7VYSB]
+S.Česká Bělá
+S.Havlíčkova Borová
+S.Oudoleň
+S.Hněvkovice
+S.Kámen
+S.Pavlov
+S.Uhelná Příbram
+S.Vepříkov
+S.Rozsochatec
+S.Libice nad Doubravou
+S.Modlíkov
+S.Dolní Město
+[8|JI||L7VYSA]
+TJ Sokol Velký Beranov B
+S.Pávov
+S.Hruškové Dvory
+S.Dušejov
+S.Jamné
+Slavoj Polná B
+S.Rančířov
+S.Střížov
+S.Ořechov
+S.Kostelní Myslová
+S.Mrákotín
+S.Urbanov
+[8|PE||L7VYSA]
+S.Božejov
+S.Cetoraz
+S.Nový Rychnov
+S.Těmice
+S.Zajíčkov
+S.Leskovice
+S.Želiv
+S.Košetice
+S.Kaliště
+S.Hojovice
+S.Lidmaň
+S.Stražiště
+[8|TR||L7VYSC]
+S.Bransouze
+S.Kouty
+TJ Sokol Vladislav B
+S.Přibyslavice
+S.Klučov
+S.Litohoř
+S.Stařeč
+S.Pyšel
+S.Lukov
+S.Budišov
+S.Smrk
+S.Trnava
+[8|ZR||L7VYSC]
+S.Nedvědice
+S.Rovečné
+S.Radešínská Svratka
+S.Moravec
+S.Ujčov
+S.Netín
+S.Osová Bítýška
+S.Vatín
+S.Kadov
+S.Fryšava
+S.Dalečín
+S.Nyklovice
+[9|JI||L8JI]
+S.Arnolec
+S.Cejle
+S.Čížov
+S.Dudín
+S.Rybné
+S.Smrčná
+S.Vílanec
+S.Zbilidy
+S.Suchá
+S.Sedlejov
+S.Nadějov
+FC Telč B
+[9|TR||L8TR]
+S.Benetice
+S.Čechočovice
+S.Hodov
+S.Jakubov
+S.Kojetice
+S.Lomy
+S.Mastník
+S.Ocmanice
+S.Petrůvky
+S.Zárubice
+S.Dolní Vilémovice
+S.Kladeruby nad Oslavou

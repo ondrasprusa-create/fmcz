@@ -1,0 +1,351 @@
+//@@BEFORE createGame
+const PRE_NAMES_TOP = ['Alpský letní pohár (Rakousko)', 'Turnaj v Tyrolsku (Rakousko)', 'Salcburský letní pohár (Rakousko)', 'Letní turnaj v Korutanech (Rakousko)'];
+const aiSharp = (g) => clamp(70 + g.round * 2.5, 70, 96);
+const winterGap = (g) => Math.floor(roundsOf(g) / 2);
+
+function initSharpness(g) {
+  [g.clubId, g.reserveId].forEach((id) => (g.players[id] || []).forEach((p) => { p.sh = randInt(42, 56); }));
+}
+
+function decaySharpness(g, played) {
+  g.players[g.clubId].forEach((p) => {
+    if (p.sh === undefined) p.sh = 80;
+    if (!played.has(p.id)) p.sh = Math.max(30, p.sh - (p.injury > 0 ? 5 : 3));
+  });
+}
+
+function sharpInfo(v) {
+  if (v >= 85) return { label: 'Ve formě', cls: 'text-emerald-300' };
+  if (v >= 70) return { label: 'Dobrá', cls: 'text-lime-300' };
+  if (v >= 55) return { label: 'Rozehrává se', cls: 'text-amber-300' };
+  return { label: 'Bez zápasů', cls: 'text-rose-300' };
+}
+
+function setupPre(g) {
+  const L = LEAGUE_BY_ID[userLeague(g)];
+  const our = clubStrength(g, g.clubId);
+  const tier = L.tier;
+  const used = new Set([g.clubId, g.reserveId]);
+  const near = (ids, n, spread) => shuffle(ids.filter((id) => !used.has(id) && Math.abs(clubStrength(g, id) - our) <= spread)).slice(0, n);
+  const domestic = Object.keys(g.clubs).filter((id) => CLUB_BY_ID[id] && !RESERVE_PARENT[id] && Math.abs(LEAGUE_BY_ID[g.clubs[id].lg].tier - tier) <= 1);
+  const picks = [];
+  const take = (arr) => arr.forEach((id) => { if (picks.length < 3 && !used.has(id)) { picks.push(id); used.add(id); } });
+  if (tier <= 2) {
+    const foreign = EURO_LIST.map((c) => c.id);
+    take(near(foreign, 2, 5));
+    if (picks.length < 2) take(foreign.filter((id) => !used.has(id)).sort((a, b) => Math.abs(clubStrength(g, a) - our) - Math.abs(clubStrength(g, b) - our)).slice(0, 2 - picks.length));
+  }
+  take(near(domestic.filter((id) => g.clubs[id].lg !== userLeague(g)), 3, 6));
+  take(near(domestic, 3, 10));
+  take(near(domestic, 3, 25));
+  const bill = financeBase(g);
+  const prize = [6, 4, 2.5, 1.5].map((x) => Math.round((bill * x) / 1000) * 1000);
+  const abroad = tier <= 2;
+  const name = abroad ? pick(PRE_NAMES_TOP) : `Letní pohár ${CLUB_BY_ID[g.clubId].nick === CLUB_BY_ID[g.clubId].name ? CLUB_BY_ID[g.clubId].short : CLUB_BY_ID[g.clubId].nick}`;
+  const order = [g.clubId, ...shuffle(picks)];
+  g.pre = { season: g.season, status: 'offer', name, abroad, teams: order, sf: [[order[0], order[1]], [order[2], order[3]]], res: {}, prize, place: null, queue: [] };
+  addMsg(g, 'vedeni', `Pozvánka: ${name}`, `Před startem sezóny nás pořadatelé zvou na přípravný turnaj čtyř týmů${abroad ? ' během soustředění v Rakousku' : ' na našem stadionu'}.\n\nÚčastníci: ${order.map((id) => CLUB_BY_ID[id].name).join(', ')}.\nSemifinále: ${CLUB_BY_ID[order[0]].nick} – ${CLUB_BY_ID[order[1]].nick} a ${CLUB_BY_ID[order[2]].nick} – ${CLUB_BY_ID[order[3]].nick}, potom finále a zápas o 3. místo.\n\nOdměny: vítěz ${fmtFull(prize[0])}, 2. místo ${fmtFull(prize[1])}, 3. místo ${fmtFull(prize[2])}, 4. místo ${fmtFull(prize[3])}.\n\nTurnajové zápasy nabírají zápasovou kondici zhruba dvakrát rychleji než mistrovská utkání a nezapočítávají se do statistik. Přihlásit se můžeš na Přehledu nebo v Kalendáři – nabídka platí do 1. ligového kola.`);
+}
+
+function respondPre(g, accept) {
+  const P = g.pre;
+  if (!P || P.status !== 'offer' || g.round > 0) return { error: 'Nabídka už neplatí.' };
+  if (!accept) { P.status = 'declined'; return { ok: 'Účast v přípravném turnaji jsi odmítl.' }; }
+  P.status = 'accepted';
+  P.queue = [{ key: 'sf', after: 0, stage: 'sf', opp: P.sf[0][1], home: true, neutral: P.abroad, label: `${P.name} · semifinále` }];
+  return { ok: `Přihlášeno: ${P.name}. Semifinále se hraje ještě před 1. ligovým kolem.` };
+}
+
+function preResult(g, q, m) {
+  const us = m.userSide; const gf = m.score[us]; const ga = m.score[other(us)];
+  let won = gf > ga; let note = '';
+  if (gf === ga) { won = rnd() < clamp(0.5 + (clubStrength(g, g.clubId) - clubStrength(g, q.opp)) / 40, 0.3, 0.7); note = ' (pen.)'; }
+  return { a: g.clubId, b: q.opp, sa: gf, sb: ga, w: won ? g.clubId : q.opp, note };
+}
+
+function advancePre(g, m, q) {
+  const P = g.pre;
+  P.queue.shift();
+  const rec = preResult(g, q, m);
+  const won = rec.w === g.clubId;
+  if (q.stage === 'sf') {
+    P.res.sf1 = rec;
+    const [c, d] = P.sf[1];
+    P.res.sf2 = koWinner(g, c, d, 1);
+    const w2 = P.res.sf2.w; const l2 = w2 === c ? d : c;
+    const stage = won ? 'f' : 't';
+    P.queue.push({ key: stage, after: 0, stage, opp: won ? w2 : l2, home: true, neutral: P.abroad, label: `${P.name} · ${won ? 'finále' : 'zápas o 3. místo'}` });
+    addMsg(g, 'kadr', `${P.name}: ${won ? 'jsme ve finále' : 'hrajeme o 3. místo'}`, `Semifinále: ${CLUB_BY_ID[g.clubId].nick} – ${CLUB_BY_ID[q.opp].nick} ${rec.sa}:${rec.sb}${rec.note}. Druhé semifinále: ${CLUB_BY_ID[c].nick} – ${CLUB_BY_ID[d].nick} ${P.res.sf2.sa}:${P.res.sf2.sb}${P.res.sf2.note}.\n\n${won ? `Ve finále nás čeká ${CLUB_BY_ID[w2].name}.` : `O 3. místo zabojujeme s týmem ${CLUB_BY_ID[l2].name}.`}`);
+    return;
+  }
+  const sf1 = P.res.sf1; const sf2 = P.res.sf2;
+  const L1 = sf1.w === sf1.a ? sf1.b : sf1.a; const L2 = sf2.w === sf2.a ? sf2.b : sf2.a;
+  if (q.stage === 'f') { P.res.f = rec; P.res.t = koWinner(g, L1, L2, 1); } else { P.res.t = rec; P.res.f = koWinner(g, sf1.w, sf2.w, 1); }
+  const lose = (r) => (r.w === r.a ? r.b : r.a);
+  P.order = [P.res.f.w, lose(P.res.f), P.res.t.w, lose(P.res.t)];
+  P.place = P.order.indexOf(g.clubId) + 1;
+  P.status = 'done';
+  const prize = P.prize[P.place - 1];
+  g.balance += prize;
+  g.finances.push({ season: g.season, round: g.round, sponsor: prize, tv: 0, gate: 0, wages: 0, balance: g.balance, euro: true });
+  if (P.place === 1) g.board = clamp(g.board + 2, 0, 100);
+  addMsg(g, 'vedeni', P.place === 1 ? `Vyhráli jsme turnaj ${P.name}!` : `${P.name}: ${P.place}. místo`, `${q.stage === 'f' ? 'Finále' : 'Zápas o 3. místo'}: ${CLUB_BY_ID[g.clubId].nick} – ${CLUB_BY_ID[q.opp].nick} ${rec.sa}:${rec.sb}${rec.note}.\n\nKonečné pořadí:\n${P.order.map((id, i) => `${i + 1}. ${CLUB_BY_ID[id].name}`).join('\n')}\n\nOdměna od pořadatelů: ${fmtFull(prize)}. Hráči, kteří nastoupili, výrazně zlepšili zápasovou kondici.`);
+}
+
+function cupReservedSlots(g) {
+  const C = g.cups;
+  const s = new Set();
+  if (!C || !C.user.alive) return s;
+  const U = C.user;
+  if (!U.comp) { const ord = ['Q2', 'Q3', 'PO']; const from = U.step ? Math.max(0, ord.indexOf(stepRnd(U.step))) : 0; ord.slice(from).forEach((r) => QROUND[r].slots.forEach((x) => s.add(x))); CUP_KEYS.forEach((k) => LP_SLOTS[k].forEach((x) => s.add(x))); } else if (!C.comps || C.comps[U.comp].md < EURO_COMPS[U.comp].lp) LP_SLOTS[U.comp].forEach((x) => s.add(x));
+  EURO_KO.forEach((S) => S.slots.forEach((x) => s.add(x)));
+  return s;
+}
+
+function friendlyCapacity(g, gap) {
+  const R = roundsOf(g);
+  if (gap < g.round || gap >= R || g.seasonOver) return 0;
+  const used = (g.friendlies || []).filter((f) => f.after === gap && !f.played).length + (g.friendlies || []).filter((f) => f.after === gap && f.played).length;
+  const base = gap === 0 ? 2 : gap === winterGap(g) ? 3 : 1;
+  const queued = g.cups ? g.cups.user.queue.filter((q) => q.after === gap).length : 0;
+  const blocked = Math.max(queued, cupReservedSlots(g).has(gap) ? 1 : 0);
+  return Math.max(0, base - used - blocked);
+}
+
+function friendlyMoney(g, opp, home) {
+  const bill = financeBase(g);
+  const diff = clubStrength(g, opp) - clubStrength(g, g.clubId);
+  if (home) {
+    const gate = Math.round((bill * 0.35 * (1 + clamp(diff / 8, 0, 3))) / 1000) * 1000;
+    const fee = diff > 4 ? Math.round((bill * 0.3 * (diff - 4)) / 1000) * 1000 : 0;
+    return { gate, fee, net: gate - fee };
+  }
+  const fee = Math.round((bill * 0.12 * (1 + clamp(-diff / 8, 0, 2))) / 1000) * 1000;
+  return { gate: 0, fee: -fee, net: fee };
+}
+
+function scheduleFriendly(g, gap, opp, home) {
+  if (!CLUB_BY_ID[opp] || opp === g.clubId || opp === g.reserveId || RESERVE_PARENT[opp] === g.clubId) return { error: 'Tohoto soupeře nelze vyzvat.' };
+  if (friendlyCapacity(g, gap) <= 0) return { error: 'V tomto termínu už není volné místo.' };
+  g.friendlies = g.friendlies || [];
+  if (g.friendlies.some((f) => !f.played && f.opp === opp)) return { error: 'S tímto klubem už máš přátelák domluvený.' };
+  const money = friendlyMoney(g, opp, home);
+  if (money.net < 0 && g.balance + money.net < 0) return { error: 'Na startovné soupeře nemáš v pokladně dost peněz.' };
+  g.friendlies.push({ key: `fr-${uid()}`, season: g.season, after: gap, opp, home, label: `Přátelské utkání · ${CLUB_BY_ID[opp].name}`, played: false, money });
+  return { ok: `Přátelák s týmem ${CLUB_BY_ID[opp].name} je domluvený ${gap === 0 ? 'před 1. ligovým kolem' : `po ${gap}. ligovém kole`}.` };
+}
+
+function cancelFriendly(g, key) {
+  const f = (g.friendlies || []).find((x) => x.key === key);
+  if (!f || f.played) return { error: 'Zápas už nelze zrušit.' };
+  g.friendlies = g.friendlies.filter((x) => x.key !== key);
+  return { ok: `Přátelák s týmem ${CLUB_BY_ID[f.opp].name} byl zrušen.` };
+}
+
+function advanceFriendly(g, m, q) {
+  const f = g.friendlies.find((x) => x.key === q.key);
+  if (!f) return;
+  f.played = true; f.hg = m.score.home; f.ag = m.score.away;
+  const money = f.money || friendlyMoney(g, q.opp, q.home);
+  g.balance += money.net;
+  g.finances.push({ season: g.season, round: g.round, sponsor: 0, tv: money.net - money.gate, gate: money.gate, wages: 0, balance: g.balance, euro: true });
+  if (g.finances.length > 40) g.finances = g.finances.slice(-40);
+  const us = m.userSide; const gf = m.score[us]; const ga = m.score[other(us)];
+  addMsg(g, 'kadr', `Přátelák: ${CLUB_BY_ID[m.homeId].nick} ${m.score.home}:${m.score.away} ${CLUB_BY_ID[m.awayId].nick}`, `${gf > ga ? 'Výhra' : gf < ga ? 'Prohra' : 'Remíza'} v přátelském utkání s týmem ${CLUB_BY_ID[q.opp].name}. Výsledek se nezapočítává do tabulky ani statistik hráčů.\n\nFinance zápasu: ${money.net >= 0 ? '+' : ''}${fmtFull(money.net)}${money.fee > 0 ? ` (vstupné ${fmtFull(money.gate)}, startovné soupeři ${fmtFull(money.fee)})` : ''}. Hráči, kteří nastoupili, si zlepšili zápasovou kondici.`);
+}
+
+function ensureV5(g) {
+  if (!g.coef) g.coef = { ...CUP_COEF };
+  if (!g.friendlies) g.friendlies = [];
+  if (g.pre === undefined) g.pre = null;
+  Object.values(g.players).forEach((sq) => sq.forEach((p) => { if (p.sh === undefined) p.sh = 80; }));
+  if (!g.cups) { setupEuro(g); cupsTick(g); }
+}
+//@@SUB
+  setupEuro(g);
+  const club = CLUB_BY_ID[clubId];
+=>>
+  setupEuro(g);
+  g.friendlies = [];
+  initSharpness(g);
+  setupPre(g);
+  const club = CLUB_BY_ID[clubId];
+//@@SUB
+  setupEuro(g);
+  const L = LEAGUE_BY_ID[userLeague(g)];
+=>>
+  setupEuro(g);
+  g.friendlies = [];
+  initSharpness(g);
+  setupPre(g);
+  const L = LEAGUE_BY_ID[userLeague(g)];
+//@@SUB
+  Object.values(g.players).forEach((sq) => sq.forEach((p) => { p.fitness = clamp(Math.round(p.fitness + (100 - p.fitness) * 0.5 + 5), 0, 100); }));
+=>>
+  if (uf) gainSharpness(g, m, 10);
+  decaySharpness(g, played);
+  Object.values(g.players).forEach((sq) => sq.forEach((p) => { p.fitness = clamp(Math.round(p.fitness + (100 - p.fitness) * 0.5 + 5), 0, 100); }));
+//@@SUB
+function advanceRound(g, m) {
+  const ri = g.round;
+=>>
+function advanceRound(g, m) {
+  const ri = g.round;
+  if (g.pre && g.pre.status === 'offer') { g.pre.status = 'declined'; addMsg(g, 'vedeni', 'Přípravný turnaj bez nás', `Na turnaj ${g.pre.name} jsme se nepřihlásili a sezóna už začala.`); }
+//@@SUB
+  g.round = ri + 1;
+  if (g.round >= R && !g.gameOver) endSeason(g);
+=>>
+  g.round = ri + 1;
+  cupsTick(g);
+  if (g.round >= R && !g.gameOver && !dueExtra(g)) endSeason(g);
+//@@SUB
+function endSeason(g) {
+  finishWorldSeason(g);
+=>>
+function endSeason(g) {
+  finishCups(g);
+  finishWorldSeason(g);
+//@@SUB
+  const mv = computeMovements(g);
+  g.pending = mv;
+=>>
+  const mv = computeMovements(g);
+  g.pending = mv;
+  g.lastL1 = mv.tables.L1.map((r) => r.id);
+//@@SUB
+    fixtureId: f.id, round: g.round, homeId: f.home, awayId: f.away, euro: !!f.euro, euroLabel: f.label || null,
+=>>
+    fixtureId: f.id, round: g.round, homeId: f.home, awayId: f.away, euro: !!f.euro, euroLabel: f.label || null, xkind: f.kind || null, neutral: !!f.neutral,
+//@@SUB
+  const away = buildMatchTeam(g, f.away);
+  const m = {
+=>>
+  const away = buildMatchTeam(g, f.away);
+  if (f.kind === 'fr' || f.kind === 'pre') { home.maxSubs = 9; away.maxSubs = 9; }
+  const m = {
+//@@SUB
+      if (m.euro) { p.eapps = (p.eapps || 0) + 1; p.egoals = (p.egoals || 0) + e.goals; } else if
+=>>
+      const prep = m.xkind === 'fr' || m.xkind === 'pre';
+      if (prep) { p.fapps = (p.fapps || 0) + 1; } else if (m.euro) { p.eapps = (p.eapps || 0) + 1; p.egoals = (p.egoals || 0) + e.goals; } else if
+//@@SUB
+      if (e.sentOff) {
+        p.reds += 1;
+=>>
+      if (e.sentOff && !prep) {
+        p.reds += 1;
+//@@SUB
+      if (e.injured) {
+        p.injury = Math.max(p.injury, e.injuryWeeks);
+=>>
+      if (e.injured && (!prep || rnd() < 0.5)) {
+        p.injury = Math.max(p.injury, e.injuryWeeks);
+//@@SUB
+  return p.ovr * posFactor(p.pos, slot) * (0.55 + (0.45 * p.fitness) / 100) * (0.94 + (0.12 * p.morale) / 100);
+=>>
+  return p.ovr * posFactor(p.pos, slot) * (0.55 + (0.45 * p.fitness) / 100) * (0.94 + (0.12 * p.morale) / 100) * (0.88 + (0.12 * (p.sh ?? 85)) / 100);
+//@@SUB
+  return { id: p.id, name: p.name, pos: p.pos, age: p.age, ovr: p.ovr, fitness: p.fitness, morale: p.morale, slot,
+=>>
+  return { id: p.id, name: p.name, pos: p.pos, age: p.age, ovr: p.ovr, fitness: p.fitness, morale: p.morale, sh: p.sh ?? 85, slot,
+//@@SUB
+  const benchE = bench.map((id) => byId[id]).filter((p) => p && isAvailable(p)).map((p) => toMatchEntry(p, null));
+=>>
+  const benchE = bench.map((id) => byId[id]).filter((p) => p && isAvailable(p)).map((p) => toMatchEntry(p, null));
+  if (!isUser) { const s = aiSharp(g); onPitch.forEach((e) => { e.sh = s; }); benchE.forEach((e) => { e.sh = s; }); }
+//@@SUB
+    const d = 0.24 * STYLES[T.style].drain * ageF * staF * dm * rand(0.8, 1.2) * (e.slot === 'BR' ? 0.35 : 1);
+=>>
+    const d = 0.24 * STYLES[T.style].drain * ageF * staF * dm * rand(0.8, 1.2) * (e.slot === 'BR' ? 0.35 : 1) * (1 + Math.max(0, 70 - (e.sh ?? 85)) / 180);
+//@@SUB
+  const possH = clamp(mh / (mh + ma) + 0.03 +
+=>>
+  const possH = clamp(mh / (mh + ma) + (m.neutral ? 0 : 0.03) +
+//@@SUB
+  const ratio = (pw[side].att * (side === 'home' ? 1.08 : 1)) / (pw[os].def * 0.636);
+=>>
+  const ratio = (pw[side].att * (side === 'home' && !m.neutral ? 1.08 : 1)) / (pw[os].def * 0.636);
+//@@SUB
+  if (T.subs >= MAX_SUBS || m.status === 'finished') return false;
+=>>
+  if (T.subs >= (T.maxSubs || MAX_SUBS) || m.status === 'finished') return false;
+//@@SUB 5
+T.subs < MAX_SUBS
+=>>
+T.subs < (T.maxSubs || MAX_SUBS)
+//@@SUB
+  const canSub = !finished && U.subs < MAX_SUBS;
+=>>
+  const canSub = !finished && U.subs < (U.maxSubs || MAX_SUBS);
+//@@SUB
+${U.subs >= MAX_SUBS ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>Střídání {U.subs}/{MAX_SUBS}</span>
+=>>
+${U.subs >= (U.maxSubs || MAX_SUBS) ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>Střídání {U.subs}/{U.maxSubs || MAX_SUBS}</span>
+//@@SUB
+    p.bapps = (p.bapps || 0) + 1;
+    p.fitness = Math.max(40, p.fitness - randInt(10, 18));
+=>>
+    p.bapps = (p.bapps || 0) + 1;
+    p.sh = clamp((p.sh ?? 70) + 8, 0, 100);
+    p.fitness = Math.max(40, p.fitness - randInt(10, 18));
+//@@SUB
+{game.seasonOver ? 'sezóna skončila' : `${game.round + 1}. kolo z ${roundsOf(game)}`}
+=>>
+{game.seasonOver ? 'sezóna skončila' : game.round >= roundsOf(game) ? 'po posledním kole · čeká se na pohárové finále' : `${game.round + 1}. kolo z ${roundsOf(game)}`}
+//@@SUB
+  const fixture = !game.seasonOver ? game.fixtures[game.round].find((f) => f.home === game.clubId || f.away === game.clubId) : null;
+=>>
+  const fixture = !game.seasonOver && game.fixtures[game.round] ? game.fixtures[game.round].find((f) => f.home === game.clubId || f.away === game.clubId) : null;
+//@@SUB
+    const f = game.fixtures[game.round].find((x) => x.home === game.clubId || x.away === game.clubId);
+    if (!f) {
+=>>
+    if (game.round >= roundsOf(game)) { const n = clone(game); cupsTick(n); if (!dueExtra(n) && !n.seasonOver) endSeason(n); setGame(n); return; }
+    const f = game.fixtures[game.round].find((x) => x.home === game.clubId || x.away === game.clubId);
+    if (!f) {
+//@@SUB
+          setGame(data.game);
+=>>
+          ensureV5(data.game);
+          if (data.match && data.match.euro && !dueExtra(data.game)) data.match = null;
+          setGame(data.game);
+//@@SUB
+            {tab === 'pohary' && <EuroScreen game={game} act={act} />}
+=>>
+            {tab === 'pohary' && <EuroScreen game={game} act={act} />}
+            {tab === 'kalendar' && <CalendarScreen game={game} act={act} locked={locked} onPlay={onPlay} setTab={setTab} />}
+//@@SUB
+  { id: 'zapas', label: 'Zápas', icon: Swords },
+=>>
+  { id: 'zapas', label: 'Zápas', icon: Swords },
+  { id: 'kalendar', label: 'Kalendář', icon: CalendarDays },
+//@@SUB
+                onOffer={(id, accept) =>
+=>>
+                onPre={(acc) => act((g) => respondPre(g, acc))}
+                onOffer={(id, accept) =>
+//@@SUB
+function Dashboard({ game, table, match, onPlay, onFixLineup, onNewSeason, onRead, onOffer, setTab }) {
+=>>
+function Dashboard({ game, table, match, onPlay, onFixLineup, onNewSeason, onRead, onOffer, onPre, setTab }) {
+//@@SUB
+      <div className="space-y-4 lg:col-span-2">
+        {game.seasonOver ? (
+=>>
+      <div className="space-y-4 lg:col-span-2">
+        {game.pre && game.pre.status === 'offer' && game.round === 0 && !game.seasonOver && !match && <PreseasonCard game={game} onPre={onPre} setTab={setTab} />}
+        {game.seasonOver ? (
+//@@SUB
+        <section className={`${cardCls} p-5`}>
+          <SectionTitle icon={Inbox}
+=>>
+        {!game.seasonOver && <UpcomingCard game={game} setTab={setTab} />}
+        <section className={`${cardCls} p-5`}>
+          <SectionTitle icon={Inbox}
+//@@SUB
+                    <td className={tdCls}><FitnessCell value={p.fitness} /></td>
+                    <td className={`${tdCls} text-xs font-semibold ${mi.cls}`}>
+=>>
+                    <td className={tdCls}><FitnessCell value={p.fitness} /><SharpTag v={p.sh} /></td>
+                    <td className={`${tdCls} text-xs font-semibold ${mi.cls}`}>

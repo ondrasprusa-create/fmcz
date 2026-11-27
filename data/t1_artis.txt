@@ -1,0 +1,33 @@
+Jiří Borek|G|24|CZE
+Tadeáš Stoppen|G|22|CZE
+Richard Kašík|G|17|CZE
+Jakub Harazim|D|26|CZE
+Dominik Plechatý|D|27|CZE
+Lukáš Jeřábek|D|31|CZE
+Stefan Komljenović|D|23|NED
+Albert Labík|D|22|CZE
+Edward Fully|D|20|LBR
+Anton Carlén|D|26|SWE
+Milan Lutonský|D|32|CZE
+Martin Čoudek|D|22|CZE
+Dominik Preisler|D|31|CZE
+Michal Šimek|D|28|CZE
+Noah Glossoa|D|22|FRA
+Karel Pojezný|D|25|CZE
+Alex Alégué|M|29|CMR
+Issa Fomba|M|25|MLI
+Pavel Sokol|M|29|CZE
+Ondřej Petrák|M|27|CZE
+Jakub Sarapata|M|19|POL
+Jakub Fulnek|M|32|CZE
+Ondřej Pospíšil|M|35|CZE
+Jan Navrátil|M|36|CZE
+Jan Boháč|M|24|CZE
+Vukadin Vukadinović|M|34|SRB
+Youssoupha Sanyang|M|21|SEN
+Martin Rolinek|M|25|CZE
+Lukáš Sedlák|M|32|CZE
+Taiwo Adediran|F|26|NGA
+El Hadji Ndiaye|F|26|SEN
+Papalélé|F|28|CPV
+Vladimir Perišić|F|22|MNE

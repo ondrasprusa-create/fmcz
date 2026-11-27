@@ -1,0 +1,274 @@
+//@@SUB
+const TIER_LABEL = { 1: '1. liga', 2: '2. liga', 3: '3. liga', 4: '4. liga – divize', 5: '5. liga – krajské přebory' };
+const TIER_MEAN = { 1: 67.5, 2: 57.5, 3: 51, 4: 46, 5: 41 };
+const TIER_SPREAD = { 1: [61, 80], 2: [53, 64], 3: [46, 57], 4: [41, 52], 5: [36, 47] };
+const PRIZE_TOP = { 1: 25000000, 2: 5000000, 3: 1200000, 4: 400000, 5: 150000 };
+const REL_ZONE = { 1: 2, 2: 3, 3: 2, 4: 2, 5: 1 };
+=>>
+const TIER_LABEL = { 1: '1. liga', 2: '2. liga', 3: '3. liga', 4: '4. liga – divize', 5: '5. liga – krajské přebory', 6: '6. liga – I. A třída', 7: '7. liga – I. B třída', 8: '8. liga – okresní přebory', 9: '9. liga – III. třída', 10: '10. liga – IV. třída' };
+const TIER_MEAN = { 1: 67.5, 2: 57.5, 3: 51, 4: 46, 5: 41, 6: 38, 7: 35.5, 8: 33.5, 9: 32, 10: 31 };
+const TIER_SPREAD = { 1: [61, 80], 2: [53, 64], 3: [46, 57], 4: [41, 52], 5: [36, 47], 6: [33, 43], 7: [31, 40], 8: [30, 38], 9: [30, 36], 10: [30, 35] };
+const PRIZE_TOP = { 1: 25000000, 2: 5000000, 3: 1200000, 4: 400000, 5: 150000, 6: 60000, 7: 30000, 8: 15000, 9: 8000, 10: 5000 };
+const REL_ZONE = { 1: 2, 2: 3, 3: 2, 4: 2, 5: 1, 6: 2, 7: 2, 8: 2, 9: 1, 10: 0 };
+//@@SUB
+...LEAGUE_DEFS.filter((l) => l.tier === 5 && l.country === 'CZE').map((l) => l.pool), ...LEAGUE_DEFS.filter((l) => l.country !== 'CZE').sort((a, b) => a.tier - b.tier).map((l) => l.pool)];
+=>>
+...LEAGUE_DEFS.filter((l) => l.tier === 5 && l.country === 'CZE').map((l) => l.pool), ...LEAGUE_DEFS.filter((l) => l.tier >= 6 && l.country === 'CZE').sort((a, b) => a.tier - b.tier).map((l) => l.pool), ...LEAGUE_DEFS.filter((l) => l.country !== 'CZE').sort((a, b) => a.tier - b.tier).map((l) => l.pool)];
+/* Česká pyramida pod 5. ligou: podřízené skupiny (kam se sestupuje) a domovské okresy klubů */
+const CZ_KIDS = {};
+LEAGUE_DEFS.forEach((l) => { if (l.country === 'CZE' && l.tier >= 6) (CZ_KIDS[l.upTo] = CZ_KIDS[l.upTo] || []).push(l); });
+const CZ_HOME = {};
+LEAGUE_DEFS.forEach((l) => { if (l.country === 'CZE' && l.tier >= 6 && l.dists) (INITIAL_LEAGUES[l.id] || []).forEach((id) => { CZ_HOME[id] = CZ_DIST[id] || l.dists[0]; }); });
+const czDist = (id) => CZ_HOME[id] || null;
+/* Výsledky soutěží bez detailní simulace se ukládají úsporně jako řetězec číslic ("2103" = 2:1 a 0:3) */
+const czRound = (round) => (typeof round === 'string' ? Array.from({ length: round.length >> 1 }, (_, i) => [+round[2 * i], +round[2 * i + 1]]) : round);
+const resAt = (round, i) => (!round ? null : typeof round === 'string' ? (2 * i + 1 < round.length ? [+round[2 * i], +round[2 * i + 1]] : null) : round[i]);
+//@@SUB
+    if (RR_CACHE.size > 400) RR_CACHE.clear();
+=>>
+    if (RR_CACHE.size > 900) RR_CACHE.clear();
+//@@REPLACE simulateLeagueRound
+function simulateLeagueRound(g, lg, r) {
+  const L = g.leagues[lg];
+  const P = pairingsFor(g, lg)[r];
+  if (!P || L.res[r]) return;
+  const detailed = isDetailed(g, lg);
+  const out = P.map(([h, a]) => {
+    if (detailed && g.players[h] && g.players[a]) {
+      const sm = simulateSilentMatch(g, { id: `${lg}-${r}-${h}`, home: h, away: a });
+      applyMatchToPlayers(g, sm);
+      return [sm.score.home, sm.score.away];
+    }
+    const res = quickSim(g, h, a);
+    if (g.reserveId && (h === g.reserveId || a === g.reserveId)) reserveMatchEffects(g, h === g.reserveId ? res[0] : res[1], h === g.reserveId ? res[1] : res[0]);
+    return res;
+  });
+
+  L.res[r] = !detailed ? out.map(([x, y]) => `${Math.min(9, x)}${Math.min(9, y)}`).join('') : out;
+}
+//@@SUB
+    round.forEach(([hg, ag], i) => {
+=>>
+    czRound(round).forEach(([hg, ag], i) => {
+//@@SUB
+    const res = L.res[r] && L.res[r][i];
+=>>
+    const res = resAt(L.res[r], i);
+//@@SUB
+  if (L.country === 'CZE') return REL_ZONE[L.tier];
+=>>
+  if (L.country === 'CZE') {
+    if (L.tier < 5) return REL_ZONE[L.tier];
+    const kids = CZ_KIDS[L.pool] || [];
+    return kids.length ? Math.max(1, Math.round(kids.reduce((s, x) => s + (x.up || 0), 0))) : 0;
+  }
+//@@SUB
+  return Math.round((PRIZE_TOP[tier] * (0.15 + 0.85 * (1 - (pos - 1) / Math.max(1, n - 1)))) / 10000) * 10000;
+=>>
+  const q = tier >= 6 ? 1000 : 10000;
+  return Math.round((PRIZE_TOP[tier] * (0.15 + 0.85 * (1 - (pos - 1) / Math.max(1, n - 1)))) / q) * q;
+//@@SUB
+const TIER_WAGE = { 1: 2.5, 2: 1.6, 3: 1.2, 4: 0.7, 5: 0.5 };
+=>>
+const TIER_WAGE = { 1: 2.5, 2: 1.6, 3: 1.2, 4: 0.7, 5: 0.5, 6: 0.35, 7: 0.25, 8: 0.18, 9: 0.13, 10: 0.1 };
+//@@REPLACE computeMovements
+function computeMovements(g) {
+  const tables = {};
+  LEAGUE_DEFS.forEach((L) => { tables[L.id] = computeTable(g, L.id); });
+  const promoted = {};
+  const incoming = {};
+  const relegated = {};
+  const removed = [];
+  const outKey = {};
+  const promotedFrom = {};
+  LEAGUE_DEFS.forEach((L) => {
+    if (!L.up) return;
+    const dest = L.country !== 'CZE' ? L.upTo : L.tier === 2 ? 'P1' : L.tier === 3 ? 'P2' : L.upTo;
+    const destTier = L.tier - 1;
+    const ups = [];
+    for (const row of tables[L.id]) {
+      if (ups.length >= L.up) break;
+      if (canPromote(g, row.id, destTier)) ups.push(row.id);
+    }
+    ups.forEach((id) => { promoted[id] = dest; promotedFrom[id] = L.id; (incoming[dest] = incoming[dest] || []).push(id); });
+  });
+  const proj = (l) => tables[l.id].length - tables[l.id].filter((r) => promoted[r.id]).length + (incoming[l.pool] || []).length - l.target;
+  const byPool = {};
+  LEAGUE_DEFS.forEach((l) => { (byPool[l.pool] = byPool[l.pool] || []).push(l); });
+  const newPools = {};
+  POOL_ORDER.forEach((pool) => {
+    const leagues = byPool[pool] || [];
+    if (!leagues.length) return;
+    const target = leagues.reduce((s, l) => s + l.target, 0);
+    const staying = [];
+    leagues.forEach((l) => tables[l.id].forEach((row) => { if (!promoted[row.id]) staying.push({ id: row.id, fromBottom: tables[l.id].length - row.pos }); }));
+    const inc = incoming[pool] || [];
+    let excess = staying.length + inc.length - target;
+    const ranked = [...staying].sort((a, b) => a.fromBottom - b.fromBottom || clubStrength(g, a.id) - clubStrength(g, b.id));
+    const down = [];
+    const tier = leagues[0].tier;
+    const cze = leagues[0].country === 'CZE';
+    const kids = cze && tier >= 5 ? (CZ_KIDS[pool] || []) : [];
+    if (cze && tier >= 5 && !kids.length) {
+      excess = Math.max(0, excess);
+      ranked.filter((x) => x.id !== g.clubId && x.id !== g.reserveId).slice(0, excess).forEach((x) => { removed.push(x.id); outKey[x.id] = pool; down.push(x.id); });
+    } else if (kids.length) {
+      ranked.slice(0, Math.max(0, excess)).forEach((x) => {
+        const d = czDist(x.id);
+        const reg = CLUB_BY_ID[x.id].region;
+        let cand = d ? kids.filter((l) => l.dists && l.dists.includes(d)) : [];
+        if (!cand.length) cand = kids.filter((l) => l.region === reg);
+        if (!cand.length) cand = kids;
+        const dest = cand.reduce((b, l) => (proj(l) < proj(b) ? l : b), cand[0]).pool;
+        relegated[x.id] = dest;
+        (incoming[dest] = incoming[dest] || []).push(x.id);
+        down.push(x.id);
+      });
+    } else {
+      ranked.slice(0, Math.max(0, excess)).forEach((x) => {
+        let dest = relegationTarget(g, x.id, pool);
+        if (!dest) return;
+        if (pool.startsWith('P4')) {
+          const div = pool.slice(2);
+          const kidsD = LEAGUE_DEFS.filter((l) => l.tier === 5 && REG_DIVIZE[l.region] === div);
+          if (!kidsD.some((l) => l.pool === dest)) dest = kidsD.reduce((b, l) => (proj(l) < proj(b) ? l : b), kidsD[0]).pool;
+        }
+        relegated[x.id] = dest;
+        (incoming[dest] = incoming[dest] || []).push(x.id);
+        down.push(x.id);
+      });
+    }
+    const downSet = new Set(down);
+    let members = [...staying.map((x) => x.id).filter((id) => !downSet.has(id)), ...inc];
+    if (cze && tier >= 5 && members.length < target) {
+      const reg = leagues[0].region;
+      const keys = [pool, reg];
+      if (tier === 5) Object.keys(REG_DIVIZE).forEach((r) => { if (r !== reg && REG_DIVIZE[r] === REG_DIVIZE[reg]) keys.push(r); });
+      keys.forEach((k) => { const op = g.outPool[k] || []; while (members.length < target && op.length) { const id = op.shift(); if (CLUB_BY_ID[id] && !members.includes(id)) members.push(id); } });
+      if (members.length < target && kids.length) {
+        const extra = [];
+        kids.forEach((l) => tables[l.id].forEach((row) => { if (!promoted[row.id] && canPromote(g, row.id, tier)) extra.push({ id: row.id, pos: row.pos, lg: l.id }); }));
+        extra.sort((a, b) => a.pos - b.pos || clubStrength(g, b.id) - clubStrength(g, a.id));
+        for (const c of extra) { if (members.length >= target) break; promoted[c.id] = pool; promotedFrom[c.id] = c.lg; members.push(c.id); }
+      }
+    }
+    if (leagues.length === 1) newPools[leagues[0].id] = members;
+    else {
+      members = members.sort((a, b) => (WEST_SCORE[CLUB_BY_ID[b].region] || 0) - (WEST_SCORE[CLUB_BY_ID[a].region] || 0) || CLUB_BY_ID[a].name.localeCompare(CLUB_BY_ID[b].name, 'cs'));
+      const half = Math.ceil(members.length / leagues.length);
+      leagues.forEach((l, i) => { newPools[l.id] = members.slice(i * half, (i + 1) * half); });
+    }
+  });
+  /* vyrovnání nejnižších skupin: kluby, které by z pyramidy vypadly, doplní neúplné skupiny (nejdřív stejný kraj a úroveň) */
+  const isBottom = (L) => L.country === 'CZE' && L.tier >= 5 && !(CZ_KIDS[L.pool] || []).length;
+  const shortL = Object.keys(newPools).map((id) => LEAGUE_BY_ID[id]).filter((L) => isBottom(L) && newPools[L.id].length < L.target);
+  shortL.sort((a, b) => (newPools[a.id].length - a.target) - (newPools[b.id].length - b.target));
+  shortL.forEach((L) => {
+    while (newPools[L.id].length < L.target && removed.length) {
+      const score = (id) => {
+        const c = CLUB_BY_ID[id]; const fromL = LEAGUE_BY_ID[g.clubs[id] ? g.clubs[id].lg : L.id];
+        return (c.region === L.region ? 4 : REG_DIVIZE[c.region] === REG_DIVIZE[L.region] ? 2 : 0) + (fromL && fromL.tier === L.tier ? 1 : 0);
+      };
+      let best = 0;
+      for (let i = 1; i < removed.length; i++) if (score(removed[i]) > score(removed[best])) best = i;
+      const id = removed.splice(best, 1)[0];
+      delete outKey[id];
+      relegated[id] = L.pool;
+      newPools[L.id].push(id);
+    }
+  });
+  const mv = { promoted, relegated, removed, outKey, newPools, promotedFrom };
+  /* tabulky všech soutěží jsou potřeba jen v okamžiku vyhodnocení – do uložené hry se nezapisují */
+  Object.defineProperty(mv, 'tables', { value: tables, enumerable: false, writable: true });
+  return mv;
+}
+//@@SUB
+  mv.removed.forEach((id) => {
+    const reg = CLUB_BY_ID[id].region;
+    (g.outPool[reg] = g.outPool[reg] || []).push(id);
+=>>
+  mv.removed.forEach((id) => {
+    const reg = (mv.outKey && mv.outKey[id]) || CLUB_BY_ID[id].region;
+    (g.outPool[reg] = g.outPool[reg] || []).push(id);
+//@@SUB
+function ensureV8(g) {
+  if (!g.training) g.training = { focus: 'taktika', int: 'mid', week: null };
+  if (!g.academy) initAcademy(g); else ensureU21(g);
+}
+=>>
+function ensureV8(g) {
+  if (!g.training) g.training = { focus: 'taktika', int: 'mid', week: null };
+  if (!g.academy) initAcademy(g); else ensureU21(g);
+  ensureV9(g);
+}
+/* Starší uložené hry: doplnění 6.–10. ligy (I. A třída až IV. třída) */
+function ensureV9(g) {
+  if (g.v9) return;
+  g.v9 = true;
+  if (!g.outPool) g.outPool = {};
+  const known = new Set([...Object.keys(g.clubs), ...Object.values(g.outPool).flat()]);
+  LEAGUE_DEFS.forEach((L) => {
+    if (g.leagues[L.id]) return;
+    const ids = (INITIAL_LEAGUES[L.id] || []).filter((id) => !known.has(id));
+    g.leagues[L.id] = { clubs: shuffle(ids), res: [] };
+    ids.forEach((id) => { g.clubs[id] = { lg: L.id, str: CLUB_BY_ID[id].base }; });
+    if (!g.seasonOver) {
+      const R = Math.min(g.round, pairingsFor(g, L.id).length);
+      for (let r = 0; r < R; r++) simulateLeagueRound(g, L.id, r);
+    }
+  });
+}
+//@@SUB
+        {tierLeagues.length > 1 && (
+          <div className="flex flex-wrap gap-1.5">
+            {tierLeagues.map((l) => (
+              <button key={l.id} type="button" onClick={() => { setLg(l.id); setSel(null); }} className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${lg === l.id ? 'bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50' : 'bg-slate-800/70 text-slate-400 hover:text-white'}`}>
+                {l.short}
+              </button>
+            ))}
+          </div>
+        )}
+=>>
+        {tierLeagues.length > 1 && <GroupPicker leagues={tierLeagues} value={lg} onPick={(id) => { setLg(id); setSel(null); }} />}
+//@@SUB
+        {tierLeagues.length > 1 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {tierLeagues.map((l) => (
+              <button key={l.id} type="button" onClick={() => pickLeague(l.id)} className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${lg === l.id ? 'bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50' : 'bg-slate-800/70 text-slate-400 hover:text-white'}`}>{l.short}{l.id === myLg ? ' ★' : ''}</button>
+            ))}
+          </div>
+        )}
+=>>
+        {tierLeagues.length > 1 && <GroupPicker leagues={tierLeagues} value={lg} onPick={pickLeague} myLg={myLg} className="mt-3" />}
+//@@SUB
+    : byC[country] || [];
+=>>
+    : (byC[country] || []).slice(0, 300);
+//@@BEFORE ClubEditor
+/* Výběr skupiny soutěže – tlačítka pro pár skupin, rozbalovací seznam po krajích pro desítky skupin (I. A třída až IV. třída) */
+function GroupPicker({ leagues, value, onPick, myLg, className = '' }) {
+  if (leagues.length <= 14) {
+    return (
+      <div className={`flex flex-wrap gap-1.5 ${className}`}>
+        {leagues.map((l) => (
+          <button key={l.id} type="button" onClick={() => onPick(l.id)} className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${value === l.id ? 'bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50' : 'bg-slate-800/70 text-slate-400 hover:text-white'}`}>{l.short}{l.id === myLg ? ' ★' : ''}</button>
+        ))}
+      </div>
+    );
+  }
+  const byReg = {};
+  leagues.forEach((l) => { const r = l.region || '-'; (byReg[r] = byReg[r] || []).push(l); });
+  const regs = Object.keys(byReg).sort((a, b) => (a === 'PHA' ? -1 : b === 'PHA' ? 1 : (REGION_NAMES[a] || a).localeCompare(REGION_NAMES[b] || b, 'cs')));
+  return (
+    <div className={`flex flex-wrap items-center gap-2 ${className}`}>
+      <label className="text-xs font-semibold text-slate-400" htmlFor="grp-pick">Skupina ({leagues.length})</label>
+      <select id="grp-pick" value={value} onChange={(e) => onPick(e.target.value)} className="min-w-0 max-w-full flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100 sm:flex-none sm:min-w-[18rem]">
+        {regs.map((r) => (
+          <optgroup key={r} label={REGION_NAMES[r] || r}>
+            {byReg[r].map((l) => <option key={l.id} value={l.id}>{l.full}{l.id === myLg ? ' ★' : ''}</option>)}
+          </optgroup>
+        ))}
+      </select>
+    </div>
+  );
+}

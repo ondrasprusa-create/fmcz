@@ -1,0 +1,92 @@
+//@@REPLACE StartScreen
+function previewExpect(lgId, clubId) {
+  const L = LEAGUE_BY_ID[lgId];
+  const ids = INITIAL_LEAGUES[lgId];
+  const n = ids.length;
+  const rank = [...ids].sort((a, b) => CLUB_BY_ID[b].base - CLUB_BY_ID[a].base).indexOf(clubId) + 1;
+  if (L.tier === 1) return rank <= 2 ? 'titul' : rank <= 4 ? 'pohary' : rank <= 8 ? 'horni' : rank <= 11 ? 'stred' : 'zachrana';
+  const up = Math.max(1, L.up || 1);
+  return rank <= up ? 'postup' : rank <= Math.ceil(n * 0.35) ? 'horni' : rank <= Math.ceil(n * 0.65) ? 'stred' : 'zachrana';
+}
+
+function StartScreen({ onStart }) {
+  const [name, setName] = useState('');
+  const [tier, setTier] = useState(1);
+  const [lg, setLg] = useState('L1');
+  const [sel, setSel] = useState(null);
+  const club = sel ? CLUB_BY_ID[sel] : null;
+  const tierLeagues = LEAGUE_DEFS.filter((l) => l.tier === tier);
+  const ids = [...INITIAL_LEAGUES[lg]].sort((a, b) => CLUB_BY_ID[b].base - CLUB_BY_ID[a].base);
+  const chooseTier = (t) => { setTier(t); const first = LEAGUE_DEFS.find((l) => l.tier === t); setLg(first.id); setSel(null); };
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <div className="mb-6 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-sm font-medium text-emerald-300">
+            <Trophy className="h-4 w-4" /> Kariérní režim · česká fotbalová pyramida 2026/27
+          </div>
+          <h1 className="fm-display text-5xl font-bold leading-none text-white sm:text-6xl">Fotbalový manažer</h1>
+          <p className="mt-3 max-w-2xl text-base text-slate-400">Vyber si jeden z {CLUB_LIST.length} skutečných klubů od Chance Ligy až po krajské přebory. Postupuj o soutěž výš, sleduj své hráče na hřišti v živém 2D přenosu a splň očekávání vedení. Hra se průběžně ukládá do prohlížeče.</p>
+        </div>
+        <div className={`${cardCls} w-full p-4 lg:max-w-sm`}>
+          <label htmlFor="manager-name" className="mb-1.5 block text-sm font-medium text-slate-300">Jméno trenéra</label>
+          <input id="manager-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={28} placeholder="např. Karel Brückner ml." className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-base text-white placeholder-slate-600 focus:border-emerald-500 focus:outline-none" />
+          <button type="button" disabled={!sel} onClick={() => onStart(sel, name)} className={`${btnPrimary} mt-3 w-full`}>
+            <Play className="h-4 w-4" /> {club ? `Převzít ${club.name}` : 'Vyber si klub'}
+          </button>
+        </div>
+      </div>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {[1, 2, 3, 4, 5].map((t) => (
+          <button key={t} type="button" onClick={() => chooseTier(t)} className={`rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${tier === t ? 'border-emerald-400 bg-emerald-500/15 text-emerald-200' : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'}`}>
+            {TIER_LABEL[t]}
+          </button>
+        ))}
+      </div>
+      {tierLeagues.length > 1 && (
+        <div className="mb-4 flex flex-wrap gap-1.5">
+          {tierLeagues.map((l) => (
+            <button key={l.id} type="button" onClick={() => { setLg(l.id); setSel(null); }} className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${lg === l.id ? 'bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50' : 'bg-slate-800/70 text-slate-400 hover:text-white'}`}>
+              {l.short}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="fm-display text-2xl font-bold text-white">{LEAGUE_BY_ID[lg].full}</h2>
+        <span className="text-sm text-slate-400">{ids.length} týmů · {leagueRounds(ids.length)} kol{LEAGUE_BY_ID[lg].up ? ` · postupuje ${LEAGUE_BY_ID[lg].up === 1 ? 'vítěz' : `${LEAGUE_BY_ID[lg].up} nejlepší`}` : ''}</span>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {ids.map((id) => {
+          const c = CLUB_BY_ID[id];
+          const exp = EXPECT[previewExpect(lg, id)];
+          const isSel = sel === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSel(id)}
+              className={`group relative overflow-hidden rounded-2xl border p-4 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${isSel ? 'border-emerald-400 bg-slate-800/80 ring-2 ring-emerald-400/40' : 'border-slate-800 bg-slate-900/70 hover:border-slate-600 hover:bg-slate-800/60'}`}
+            >
+              <div className="absolute inset-y-0 left-0 w-1" style={{ background: c.color }} />
+              <div className="flex items-start gap-3">
+                <ClubBadge club={c} size="md" />
+                <div className="min-w-0 flex-1">
+                  <div className="fm-display truncate text-lg font-bold leading-tight text-white">{c.name}</div>
+                  <div className="truncate text-xs text-slate-400">{REGION_NAMES[c.region]}{c.stadium.startsWith('hřiště') ? '' : ` · ${c.stadium}`}</div>
+                </div>
+                {isSel && <Check className="h-5 w-5 shrink-0 text-emerald-400" />}
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-lg bg-slate-950/60 py-1.5"><div className="text-xs text-slate-500">Rozpočet</div><div className="fm-display text-base font-bold text-emerald-300">{fmtMoney(c.budget).replace(' Kč', '')}</div></div>
+                <div className="rounded-lg bg-slate-950/60 py-1.5"><div className="text-xs text-slate-500">Síla</div><div className="fm-display text-base font-bold text-sky-300">{Math.round(c.base)}</div></div>
+                <div className="rounded-lg bg-slate-950/60 py-1.5"><div className="text-xs text-slate-500">Kádr</div><div className="fm-display text-sm font-bold leading-6 text-amber-300">{REAL_SQUADS[id] ? 'skutečný' : 'generovaný'}</div></div>
+              </div>
+              <div className={`mt-3 inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold ${exp.tone}`}><Flag className="h-3 w-3" />{exp.label}</div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,395 @@
+@TUR|Turecko|17,7.7,3.3|T|0.6|BRA,POR,NED,BEL,SRB,CRO,NGA,SEN,MAR,GER,FRA,MIX
+#1|Trendyol Süper Lig|Süper Lig|rr=2|up=0|79.2-67
+Galatasaray SK|n=Galatasaray|s=GS|#a90432|#fdb912|st=RAMS Park|79.2|id=eu-galatasaray|w=2.2
+Fenerbahçe SK|n=Fenerbahçe|s=FB|#1d3e8a|#ffed00|st=Ülker Stadyumu|78.6|id=eu-fenerbahce|w=2.2
+Beşiktaş JK|n=Beşiktaş|s=BJK|#000000|#ffffff|st=Tüpraş Stadyumu|77|id=eu-besiktas|w=1.8
+Trabzonspor|n=Trabzonspor|s=TS|#7f1d1d|#38bdf8|st=Papara Park|76|id=eu-trabzonspor|w=1.4
+İstanbul Başakşehir FK|n=Başakşehir|s=IBFK|#ff6600|#1d3e8a|st=Fatih Terim Stadyumu|72.5
+* Krzysztof Piątek,F,31,73,POL; Davie Selke,F,31,72,GER; Volkan Babacan,G,37,70
+Samsunspor|n=Samsunspor|s=SAM|#e2001a|#ffffff|71.5
+Göztepe SK|n=Göztepe|s=GÖZ|#ffd700|#e2001a|71
+Eyüpspor|n=Eyüpspor|s=EYÜ|#5e2a84|#ffd700|69
+Kasımpaşa SK|n=Kasımpaşa|s=KAS|#1d4ed8|#ffffff|69
+Kocaelispor|n=Kocaelispor|s=KOC|#00843d|#000000|68.5
+Gençlerbirliği SK|n=Gençlerbirliği|s=GEN|#e2001a|#000000|68
+Fatih Karagümrük SK|n=Karagümrük|s=FKG|#e2001a|#000000|68
+Antalyaspor|n=Antalyaspor|s=ANT|#e2001a|#ffffff|68.5
+Alanyaspor|n=Alanyaspor|s=ALA|#ff6600|#00843d|69
+Konyaspor|n=Konyaspor|s=KON|#00843d|#ffffff|69
+Kayserispor|n=Kayserispor|s=KAY|#ffd700|#e2001a|67.5
+Gaziantep FK|n=Gaziantep|s=GFK|#e2001a|#000000|68.5
+Çaykur Rizespor|n=Rizespor|s=RİZ|#00843d|#1d4ed8|68.5
+#2|Trendyol 1. Lig|1. Lig|rr=2|up=3|68-61
+Sivasspor|n=Sivasspor|s=SİV|#e2001a|#ffffff
+Bodrum FK|n=Bodrum|s=BOD
+Pendikspor|n=Pendikspor|s=PEN
+Erzurumspor FK|n=Erzurumspor|s=ERZ
+Bandırmaspor|n=Bandırmaspor|s=BAN
+Iğdır FK|n=Iğdır|s=IĞD
+Manisa FK|n=Manisa|s=MAN
+Ankara Keçiörengücü|n=Keçiörengücü|s=KEÇ
+Ümraniyespor|n=Ümraniyespor|s=ÜMR
+Boluspor|n=Boluspor|s=BOL
+Sakaryaspor|n=Sakaryaspor|s=SAK
+Esenler Erokspor|n=Erokspor|s=ERO
+Amed SK|n=Amed|s=AMD
+Serikspor|n=Serikspor|s=SER
+Sarıyer SK|n=Sarıyer|s=SAR
+Çorum FK|n=Çorum|s=ÇOR
+İstanbulspor|n=İstanbulspor|s=İST
+Vanspor FK|n=Vanspor|s=VAN
+Hatayspor|n=Hatayspor|s=HAT
+Adana Demirspor|n=Adana Demirspor|s=ADS
+#3|Nesine 2. Lig|2. Lig|rr=2|up=3|61-55
+Bursaspor|n=Bursaspor|s=BUR|#00843d|#ffffff
+MKE Ankaragücü|n=Ankaragücü|s=ANK|#ffd700|#1d4ed8
+Muğlaspor|n=Muğlaspor|s=MUĞ
+Şanlıurfaspor|n=Şanlıurfaspor|s=ŞUR
+Adanaspor|n=Adanaspor|s=ADA
+Giresunspor|n=Giresunspor|s=GİR
+Tuzlaspor|n=Tuzlaspor|s=TUZ
+Kırklarelispor|n=Kırklarelispor|s=KIR
+Bucaspor 1928|n=Bucaspor|s=BUC
+Altınordu FK|n=Altınordu|s=ALT
+Menemen FK|n=Menemen|s=MEN
+Karacabey Belediyespor|n=Karacabey|s=KAR
+İnegölspor|n=İnegölspor|s=İNE
+Fethiyespor|n=Fethiyespor|s=FET
+Batman Petrolspor|n=Batman|s=BAT
+52 Orduspor FK|n=Orduspor|s=ORD
+Kepezspor|n=Kepezspor|s=KEP
+Somaspor|n=Somaspor|s=SOM
+Beykoz Anadolu|n=Beykoz|s=BEY
+Denizlispor|n=Denizlispor|s=DEN
+
+@SCO|Skotsko|6.8,4,2.9|M|0.55|ENG,IRL,NIR,WAL,AUS,NOR,DEN,NED,MIX
+#1|William Hill Premiership|Premiership|rr=3|up=0|76.7-62.5
+Celtic FC|n=Celtic|s=CEL|#018749|#ffffff|st=Celtic Park|76.7|id=eu-celtic|w=3
+Rangers FC|n=Rangers|s=RAN|#1d4ed8|#ffffff|st=Ibrox Stadium|75.5|id=eu-rangers|w=3
+Heart of Midlothian FC|n=Hearts|s=HEA|#7f1d1d|#ffffff|st=Tynecastle Park|70|id=eu-hearts|w=1.3
+Hibernian FC|n=Hibernian|s=HIB|#00843d|#ffffff|st=Easter Road|68.5|w=1.2
+* Martin Boyle,F,33,68,AUS; Kieron Bowie,F,23,67
+Aberdeen FC|n=Aberdeen|s=ABE|#e2001a|#ffffff|st=Pittodrie|68|w=1.2
+* Dimitar Mitov,G,29,68,BUL; Kevin Nisbet,F,29,67
+Motherwell FC|n=Motherwell|s=MOT|#ffd700|#7f1d1d|st=Fir Park|66.5
+Dundee United FC|n=Dundee United|s=DUN|#ff6600|#000000|st=Tannadice Park|66
+Dundee FC|n=Dundee|s=DFC|#002d62|#ffffff|st=Dens Park|64.5
+Kilmarnock FC|n=Kilmarnock|s=KIL|#1d4ed8|#ffffff|st=Rugby Park|64.5
+St Mirren FC|n=St Mirren|s=SMI|#000000|#ffffff|st=SMiSA Stadium|65
+Falkirk FC|n=Falkirk|s=FAL|#002d62|#ffffff|st=Falkirk Stadium|63.5
+Livingston FC|n=Livingston|s=LIV|#ffd700|#000000|63
+#2|William Hill Championship|Championship|rr=4|up=1|63-58
+Ross County FC|n=Ross County|s=ROS|#002d62|#e2001a
+St Johnstone FC|n=St Johnstone|s=STJ|#1d4ed8|#ffffff
+Partick Thistle FC|n=Partick Thistle|s=PAR|#e2001a|#ffd700
+Raith Rovers FC|n=Raith Rovers|s=RAI|#1d4ed8|#ffffff
+Ayr United FC|n=Ayr United|s=AYR|#ffffff|#000000
+Dunfermline Athletic FC|n=Dunfermline|s=DUN|#000000|#ffffff
+Greenock Morton FC|n=Morton|s=MOR|#1d4ed8|#ffffff
+Queen's Park FC|n=Queen's Park|s=QPK|#000000|#ffffff
+Arbroath FC|n=Arbroath|s=ARB|#7f1d1d|#ffffff
+Airdrieonians FC|n=Airdrie|s=AIR|#ffffff|#e2001a
+#3|William Hill League One|League One|rr=4|up=1|58-53
+Hamilton Academical FC|n=Hamilton|s=HAM|#e2001a|#ffffff
+Inverness Caledonian Thistle FC|n=Inverness CT|s=ICT|#1d4ed8|#e2001a
+Alloa Athletic FC|n=Alloa|s=ALL|#ffd700|#000000
+Kelty Hearts FC|n=Kelty Hearts|s=KEL
+Montrose FC|n=Montrose|s=MON
+Cove Rangers FC|n=Cove Rangers|s=COV
+Queen of the South FC|n=Queen of the South|s=QOS
+Peterhead FC|n=Peterhead|s=PET
+Stenhousemuir FC|n=Stenhousemuir|s=STE
+East Fife FC|n=East Fife|s=EFI
+
+@AUT|Rakousko|9.3,3.8,2|M|0.65|GER,CRO,BIH,SRB,HUN,SVN,NGA,GHA,MIX
+#1|Admiral Bundesliga|Bundesliga|rr=3|up=0|73.7-63
+FC Red Bull Salzburg|n=Salzburg|s=RBS|#e2001a|#ffffff|st=Red Bull Arena|73.7|id=eu-salzburg|w=2
+SK Sturm Graz|n=Sturm|s=STU|#000000|#ffffff|st=Merkur Arena|73|id=eu-sturm|w=1.3
+LASK Linz|n=LASK|s=LAS|#111827|#f8fafc|st=Raiffeisen Arena|71.5|id=eu-lask|w=1.2
+SK Rapid Wien|n=Rapid|s=RAP|#00843d|#ffffff|st=Allianz Stadion|70.7|id=eu-rapid|w=1.3
+FK Austria Wien|n=Austria Wien|s=FAK|#5e2a84|#ffffff|st=Generali Arena|69.5|w=1.2
+Wolfsberger AC|n=WAC|s=WAC|#000000|#ff6600|st=Lavanttal-Arena|68.5
+TSV Hartberg|n=Hartberg|s=HAR|#1d4ed8|#ffffff|66.5
+FC Blau-Weiß Linz|n=Blau-Weiß Linz|s=BWL|#1d4ed8|#ffffff|65.5
+SCR Altach|n=Altach|s=ALT|#000000|#ffd700|65.5
+SV Ried|n=Ried|s=RIE|#000000|#00843d|65
+WSG Tirol|n=WSG Tirol|s=WSG|#00843d|#ffffff|65
+Grazer AK|n=GAK|s=GAK|#e2001a|#ffffff|64.5
+#2|ADMIRAL 2. Liga|2. Liga|rr=2|up=1|63-57
+FC Admira Wacker|n=Admira|s=ADM|#000000|#e2001a
+SKN St. Pölten|n=St. Pölten|s=STP|#1d4ed8|#ffffff
+SV Horn|n=Horn|s=HOR
+SC Austria Lustenau|n=Lustenau|s=AUL|#00843d|#ffffff
+Kapfenberger SV|n=Kapfenberg|s=KSV
+FC Liefering|n=Liefering|s=LIE|#e2001a|#ffffff|b=eu-salzburg
+First Vienna FC|n=First Vienna|s=FVI|#ffd700|#1d4ed8
+SKU Amstetten|n=Amstetten|s=AMS
+Floridsdorfer AC|n=FAC|s=FAC
+Young Violets Austria Wien|n=Young Violets|s=YVA|#5e2a84|#ffffff|b=aut-austria-wien
+SW Bregenz|n=Bregenz|s=BRE
+SK Sturm Graz II|n=Sturm II|s=ST2|#000000|#ffffff|b=eu-sturm
+SK Rapid Wien II|n=Rapid II|s=RA2|#00843d|#ffffff|b=eu-rapid
+SK Austria Klagenfurt|n=Klagenfurt|s=KLA
+SK Hertha Wels|n=Hertha Wels|s=WEL
+DSV Leoben|n=Leoben|s=LEO
+#3|Regionalliga Ost|Regionalliga Ost|rr=2|up=1|57-51
+Wiener Sport-Club|n=Wiener SC|s=WSC
+SV Stripfing|n=Stripfing|s=STR
+SC Wiener Neustadt|n=Wiener Neustadt|s=WRN
+ASK Ebreichsdorf|n=Ebreichsdorf|s=EBR
+FCM Traiskirchen|n=Traiskirchen|s=TRA
+SV Leobendorf|n=Leobendorf|s=LBD
+SC Mauerwerk|n=Mauerwerk|s=MAU
+SC Siegendorf|n=Siegendorf|s=SIE
+ASK-BSC Bruck/Leitha|n=Bruck/Leitha|s=BRU
+SV Draßburg|n=Draßburg|s=DRA
+SV Oberwart|n=Oberwart|s=OBE
+FC Marchfeld Donauauen|n=Marchfeld|s=MAR
+SV Krems|n=Krems|s=KRE
+SC Neusiedl am See|n=Neusiedl|s=NEU
+SC/ESV Parndorf|n=Parndorf|s=PAR
+SV Donau|n=Donau|s=DON
+
+@SUI|Švýcarsko|15,6.6,3.7|M|0.6|FRA,GER,ITA,POR,KOS,SRB,CRO,MIX
+#1|Credit Suisse Super League|Super League|rr=3|up=0|73.6-63
+FC Basel 1893|n=Basel|s=FCB|#e2001a|#1d4ed8|st=St. Jakob-Park|72.5|w=1.5
+* Marwin Hitz,G,38,71; Xherdan Shaqiri,M,34,74; Albian Ajeti,F,29,70
+BSC Young Boys|n=Young Boys|s=YB|#ffd700|#000000|st=Stadion Wankdorf|73.6|id=eu-youngboys|w=1.5
+Servette FC|n=Servette|s=SER|#7f1d1d|#ffffff|st=Stade de Genève|69.5
+FC Lugano|n=Lugano|s=LUG|#111827|#f8fafc|st=Stadio di Cornaredo|71|id=eu-lugano
+FC Luzern|n=Luzern|s=LUZ|#1d4ed8|#ffffff|st=Swissporarena|68
+FC St. Gallen 1879|n=St. Gallen|s=STG|#00843d|#ffffff|st=Kybunpark|68
+FC Zürich|n=Zürich|s=FCZ|#ffffff|#1d4ed8|st=Letzigrund|67.5
+FC Sion|n=Sion|s=SIO|#ffffff|#e2001a|st=Stade de Tourbillon|66.5
+FC Lausanne-Sport|n=Lausanne|s=LS|#1d4ed8|#ffffff|st=Stade de la Tuilière|67.5
+FC Thun|n=Thun|s=THU|#dc2626|#f8fafc|st=Stockhorn Arena|68|id=eu-thun
+Grasshopper Club Zürich|n=Grasshoppers|s=GCZ|#1d4ed8|#ffffff|st=Letzigrund|65
+FC Winterthur|n=Winterthur|s=WIN|#e2001a|#ffffff|st=Schützenwiese|64
+#2|Challenge League|Challenge League|rr=4|up=1|63-57
+FC Aarau|n=Aarau|s=AAR|#000000|#ffffff
+FC Vaduz|n=Vaduz|s=VAD|#e2001a|#1d4ed8
+Yverdon-Sport FC|n=Yverdon|s=YVE
+Étoile Carouge FC|n=Étoile Carouge|s=ETC
+Neuchâtel Xamax FCS|n=Xamax|s=XAM|#e2001a|#000000
+FC Wil 1900|n=Wil|s=WIL
+AC Bellinzona|n=Bellinzona|s=BEL
+FC Stade Nyonnais|n=Stade Nyonnais|s=NYO
+FC Stade Lausanne-Ouchy|n=Lausanne-Ouchy|s=SLO
+FC Rapperswil-Jona|n=Rapperswil-Jona|s=RAP
+#3|Promotion League|Promotion League|rr=2|up=1|57-51
+FC Schaffhausen|n=Schaffhausen|s=SCH
+SC Kriens|n=Kriens|s=KRI
+FC Biel-Bienne|n=Biel|s=BIE
+FC Baden|n=Baden|s=BAD
+SR Delémont|n=Delémont|s=DEL
+FC Breitenrain|n=Breitenrain|s=BRE
+SC Brühl|n=Brühl|s=BRÜ
+SC Cham|n=Cham|s=CHA
+FC Chiasso|n=Chiasso|s=CHI
+FC Paradiso|n=Paradiso|s=PAR
+FC Bavois|n=Bavois|s=BAV
+FC Basel U21|n=Basel U21|s=BAS|b=sui-basel
+BSC Young Boys U21|n=YB U21|s=YB2|b=eu-youngboys
+FC Luzern U21|n=Luzern U21|s=LU2|b=sui-luzern
+FC Zürich U21|n=Zürich U21|s=ZU2|b=sui-zurich
+CS Grand-Saconnex|n=Grand-Saconnex|s=GSA
+Vevey United|n=Vevey|s=VEV
+FC Kreuzlingen|n=Kreuzlingen|s=KRE
+
+@GRE|Řecko|9.3,2.6,1.5|M|0.5|POR,ESP,ARG,BRA,SRB,CYP,NGA,MIX
+#1|Stoiximan Super League|Super League|rr=2|up=0|75.9-62
+Olympiakos Pireus|n=Olympiakos|s=OLY|#e2001a|#ffffff|st=Stadion Georgiose Karaiskakise|75.9|id=eu-olympiacos|w=2
+Panathinaikos FC|n=Panathinaikos|s=PAO|#16a34a|#f8fafc|st=Stadion Apostolose Nikolaidise|74|id=eu-panathinaikos|w=1.8
+AEK Atény|n=AEK|s=AEK|#facc15|#111827|st=OPAP Arena|74|id=eu-aek|w=1.8
+PAOK Soluň|n=PAOK|s=PAOK|#000000|#ffffff|st=Toumba|74.5|w=1.8
+* Jiří Pavlenka,G,34,74,CZE; Giannis Konstantelias,M,23,75; Fedor Chalov,F,28,73,RUS
+Aris Soluň|n=Aris|s=ARI|#ffd700|#000000|st=Kleanthis Vikelidis|68.5|w=1.2
+OFI Kréta|n=OFI|s=OFI|#111827|#f8fafc|st=Stadion Theodorose Vardinojannise|68.5|id=eu-ofi
+Atromitos Atény|n=Atromitos|s=ATR|#1d4ed8|#ffffff|65.5
+Asteras Tripolis|n=Asteras|s=AST|#ffd700|#1d4ed8|65
+Panetolikos|n=Panetolikos|s=PNE|#ffd700|#1d4ed8|63.5
+Volos NPS|n=Volos|s=VOL|#1d4ed8|#ffffff|63.5
+Levadiakos|n=Levadiakos|s=LEV|#00843d|#ffffff|64
+Kifisia FC|n=Kifisia|s=KIF|#1d4ed8|#ffffff|63
+AEL Larissa|n=Larissa|s=AEL|#8b1538|#ffffff|62.5
+Panserraikos|n=Panserraikos|s=PSE|#e2001a|#ffffff|62
+#2|Super League 2|Super League 2|rr=2|up=2|62-55
+PAS Giannina|n=Giannina|s=PAS
+Kalamata FC|n=Kalamata|s=KAL
+Iraklis Soluň|n=Iraklis|s=IRA
+Panachaiki|n=Panachaiki|s=PCH
+Ionikos|n=Ionikos|s=ION
+Athens Kallithea|n=Kallithea|s=KAL
+Niki Volos|n=Niki Volos|s=NIK
+AO Kavala|n=Kavala|s=KAV
+AO Chania|n=Chania|s=CHA
+Egaleo FC|n=Egaleo|s=EGA
+Marko FC|n=Marko|s=MAR
+Kampaniakos|n=Kampaniakos|s=KAM
+Makedonikos|n=Makedonikos|s=MAK
+Anagennisi Karditsa|n=Karditsa|s=KAR
+Ilioupoli|n=Ilioupoli|s=ILI
+Olympiakos B|n=Olympiakos B|s=OLB|#e2001a|#ffffff|b=eu-olympiacos
+#3|Gamma Ethniki|Gamma Ethniki|rr=2|up=2|55-50
+Panionios|n=Panionios|s=PAN
+Ethnikos Pireus|n=Ethnikos|s=ETH
+Proodeftiki|n=Proodeftiki|s=PRO
+Apollon Smyrnis|n=Apollon Smyrnis|s=APS
+Doxa Drama|n=Doxa Drama|s=DOX
+Veria NPS|n=Veria|s=VER
+Pierikos|n=Pierikos|s=PIE
+AO Trikala|n=Trikala|s=TRI
+PAS Lamia|n=Lamia|s=LAM
+Panthrakikos|n=Panthrakikos|s=PTH
+PAOK B|n=PAOK B|s=PKB|b=gre-paok
+AEK B|n=AEK B|s=AKB|b=eu-aek
+Panathinaikos B|n=Panathinaikos B|s=PAB|b=eu-panathinaikos
+Ergotelis|n=Ergotelis|s=ERG
+Diagoras Rodos|n=Rodos|s=ROD
+Thesprotos|n=Thesprotos|s=THE
+
+@DEN|Dánsko|8.8,4.3,2.4|M|0.65|SWE,NOR,ISL,NGA,GHA,BRA,MIX
+#1|3F Superliga|Superliga|rr=3|up=0|74.8-63
+FC København|n=København|s=FCK|#ffffff|#1d4ed8|st=Parken|74.8|id=eu-kodan|w=1.6
+FC Midtjylland|n=Midtjylland|s=FCM|#111827|#dc2626|st=MCH Arena|74|id=eu-midtjylland|w=1.4
+Brøndby IF|n=Brøndby|s=BIF|#ffd700|#1d4ed8|st=Brøndby Stadion|70.5|w=1.3
+* Patrick Pentz,G,29,70,AUT; Nicolai Vallys,M,29,70; Mathias Kvistgaarden,F,24,71
+FC Nordsjælland|n=Nordsjælland|s=FCN|#dc2626|#facc15|st=Right to Dream Park|71|id=eu-nordsjaelland
+Aarhus GF|n=AGF|s=AGF|#f8fafc|#111827|st=Ceres Park|70.5|id=eu-aarhus
+Randers FC|n=Randers|s=RFC|#1d4ed8|#ffffff|66.5
+Silkeborg IF|n=Silkeborg|s=SIF|#e2001a|#ffffff|66.5
+Viborg FF|n=Viborg|s=VFF|#00843d|#ffffff|66
+Odense BK|n=OB|s=OB|#1d4ed8|#ffffff|65.5
+FC Fredericia|n=Fredericia|s=FRE|#e2001a|#ffffff|64
+SønderjyskE|n=Sønderjyske|s=SJE|#1d4ed8|#ffffff|64.5
+Vejle BK|n=Vejle|s=VB|#e2001a|#ffffff|64
+#2|NordicBet Liga|1. division|rr=3|up=2|63-57
+AaB Aalborg|n=AaB|s=AAB|#e2001a|#ffffff
+Lyngby BK|n=Lyngby|s=LBK|#1d4ed8|#ffffff
+Hvidovre IF|n=Hvidovre|s=HIF
+AC Horsens|n=Horsens|s=ACH|#ffd700|#000000
+Esbjerg fB|n=Esbjerg|s=EFB|#1d4ed8|#ffffff
+Kolding IF|n=Kolding|s=KIF
+Hillerød Fodbold|n=Hillerød|s=HIL
+HB Køge|n=Køge|s=HBK
+B.93|n=B.93|s=B93
+Hobro IK|n=Hobro|s=HIK
+Aarhus Fremad|n=Aarhus Fremad|s=AFR
+Middelfart BK|n=Middelfart|s=MBK
+#3|2. division|2. division|rr=3|up=2|57-51
+Fremad Amager|n=Fremad Amager|s=FAM
+Vendsyssel FF|n=Vendsyssel|s=VFF
+Næstved BK|n=Næstved|s=NBK
+Akademisk Boldklub|n=AB|s=AB
+Brabrand IF|n=Brabrand|s=BRA
+Skive IK|n=Skive|s=SKI
+Thisted FC|n=Thisted|s=THI
+FC Helsingør|n=Helsingør|s=HEL
+Holbæk B&I|n=Holbæk|s=HOL
+FC Roskilde|n=Roskilde|s=ROS
+Nykøbing FC|n=Nykøbing|s=NFC
+Ishøj IF|n=Ishøj|s=ISH
+
+@NOR|Norsko|7.6,4.3,2.3|M|0.75|SWE,DEN,ISL,NGA,GHA,GAM,MIX
+#1|Eliteserien|Eliteserien|rr=2|up=0|75-61
+FK Bodø/Glimt|n=Bodø/Glimt|s=BOD|#ffd700|#000000|st=Aspmyra Stadion|75|id=eu-bodo|w=1.5
+Viking FK|n=Viking|s=VIK|#1e3a8a|#f8fafc|st=SR-Bank Arena|70.5|id=eu-viking|w=1.2
+SK Brann|n=Brann|s=BRA|#dc2626|#f8fafc|st=Brann Stadion|70|id=eu-brann|w=1.2
+Rosenborg BK|n=Rosenborg|s=RBK|#ffffff|#000000|st=Lerkendal Stadion|68.5|w=1.3
+Molde FK|n=Molde|s=MOL|#1d4ed8|#ffffff|st=Aker Stadion|68.5|w=1.3
+Tromsø IL|n=Tromsø|s=TIL|#dc2626|#f8fafc|st=Romssa Arena|67|id=eu-tromso
+Sarpsborg 08 FF|n=Sarpsborg|s=S08|#1d4ed8|#ffffff|65
+Fredrikstad FK|n=Fredrikstad|s=FFK|#ffffff|#e2001a|65
+Vålerenga IF|n=Vålerenga|s=VIF|#1d4ed8|#e2001a|65.5
+KFUM-Kameratene Oslo|n=KFUM Oslo|s=KFU|#e2001a|#ffffff|64
+Hamarkameratene|n=HamKam|s=HAM|#00843d|#ffffff|63
+Kristiansund BK|n=Kristiansund|s=KBK|#1d4ed8|#ffffff|62.5
+Sandefjord Fotball|n=Sandefjord|s=SAN|#1d4ed8|#ffffff|63
+Lillestrøm SK|n=Lillestrøm|s=LSK|#facc15|#111827|st=Åråsen Stadion|68|id=eu-lillestrom
+IK Start|n=Start|s=IKS|#ffd700|#000000|62
+Aalesunds FK|n=Aalesund|s=AFK|#ff6600|#1d4ed8|61.5
+#2|OBOS-ligaen|1. divisjon|rr=2|up=3|62-56
+Strømsgodset IF|n=Strømsgodset|s=SIF|#1d4ed8|#ffffff
+FK Haugesund|n=Haugesund|s=FKH|#000000|#ffffff
+Bryne FK|n=Bryne|s=BRY|#e2001a|#ffffff
+Odds BK|n=Odd|s=ODD|#000000|#ffffff
+Egersunds IK|n=Egersund|s=EIK
+Ranheim TF|n=Ranheim|s=RAN
+Raufoss IL|n=Raufoss|s=RAU
+Kongsvinger IL|n=Kongsvinger|s=KIL
+Sogndal IL|n=Sogndal|s=SOG
+Stabæk Fotball|n=Stabæk|s=STB|#1d4ed8|#ffffff
+Lyn Oslo|n=Lyn|s=LYN
+Moss FK|n=Moss|s=MOS
+Mjøndalen IF|n=Mjøndalen|s=MIF
+Åsane Fotball|n=Åsane|s=ÅSA
+IL Hødd|n=Hødd|s=HØD
+Skeid Fotball|n=Skeid|s=SKE
+#3|PostNord-ligaen|2. divisjon|rr=2|up=3|56-50
+Tromsdalen UIL|n=Tromsdalen|s=TUI
+Levanger FK|n=Levanger|s=LEV
+Sotra SK|n=Sotra|s=SOT
+Hønefoss BK|n=Hønefoss|s=HBK
+Ull/Kisa IL|n=Ull/Kisa|s=ULL
+Notodden FK|n=Notodden|s=NOT
+Arendal Fotball|n=Arendal|s=ARE
+IF Fram Larvik|n=Fram Larvik|s=FRA
+FK Jerv|n=Jerv|s=JER
+Brattvåg IL|n=Brattvåg|s=BRA
+SK Vard Haugesund|n=Vard|s=VAR
+Kjelsås Fotball|n=Kjelsås|s=KJE
+Strømmen IF|n=Strømmen|s=STR
+Eidsvold Turn|n=Eidsvold|s=EID
+
+@SWE|Švédsko|6.7,3.9,2.2|L|0.75|NOR,DEN,FIN,ISL,NGA,GHA,GAM,MIX
+#1|Allsvenskan|Allsvenskan|rr=2|up=0|69-61
+Mjällby AIF|n=Mjällby|s=MAI|#facc15|#111827|st=Strandvallen|67|id=eu-mjallby
+Hammarby IF|n=Hammarby|s=HIF|#00843d|#ffffff|st=3Arena|67.5|w=1.3
+Malmö FF|n=Malmö|s=MFF|#87cefa|#ffffff|st=Eleda Stadion|68.5|w=1.4
+AIK|n=AIK|s=AIK|#000000|#ffd700|st=Strawberry Arena|66.5|w=1.3
+Djurgårdens IF|n=Djurgården|s=DIF|#1d4ed8|#e2001a|st=3Arena|67|w=1.3
+IFK Göteborg|n=Göteborg|s=IFK|#1d4ed8|#ffffff|st=Gamla Ullevi|65|w=1.2
+BK Häcken|n=Häcken|s=BKH|#ffd700|#000000|st=Bravida Arena|66.5
+IF Elfsborg|n=Elfsborg|s=IFE|#ffd700|#000000|st=Borås Arena|66
+GAIS|n=GAIS|s=GAI|#00843d|#000000|64
+IK Sirius|n=Sirius|s=SIR|#1d4ed8|#000000|63.5
+IF Brommapojkarna|n=Brommapojkarna|s=BP|#e2001a|#000000|63
+Halmstads BK|n=Halmstad|s=HBK|#1d4ed8|#ffffff|62
+Degerfors IF|n=Degerfors|s=DIF|#e2001a|#ffffff|62
+Västerås SK|n=Västerås|s=VSK|#000000|#00843d|62
+Kalmar FF|n=Kalmar|s=KFF|#e2001a|#ffffff|62
+Örgryte IS|n=Örgryte|s=ÖIS|#e2001a|#1d4ed8|61.5
+#2|Superettan|Superettan|rr=2|up=3|61-56
+IFK Norrköping|n=Norrköping|s=IFK|#ffffff|#1d4ed8
+IFK Värnamo|n=Värnamo|s=VÄR
+Östers IF|n=Öster|s=ÖST
+Helsingborgs IF|n=Helsingborg|s=HIF|#e2001a|#1d4ed8
+Landskrona BoIS|n=Landskrona|s=LBO
+Varbergs BoIS|n=Varberg|s=VAR
+Trelleborgs FF|n=Trelleborg|s=TFF
+Utsiktens BK|n=Utsikten|s=UBK
+IK Oddevold|n=Oddevold|s=ODD
+Sandvikens IF|n=Sandviken|s=SAN
+Östersunds FK|n=Östersund|s=ÖFK
+Falkenbergs FF|n=Falkenberg|s=FFF
+GIF Sundsvall|n=Sundsvall|s=GIF
+Örebro SK|n=Örebro|s=ÖSK
+IK Brage|n=Brage|s=BRA
+Jönköpings Södra IF|n=Jönköping|s=JSÖ
+#3|Ettan Södra|Ettan|rr=2|up=2|56-50
+Ljungskile SK|n=Ljungskile|s=LSK
+Torslanda IK|n=Torslanda|s=TIK
+Skövde AIK|n=Skövde|s=SAI
+Lunds BK|n=Lund|s=LBK
+Ängelholms FF|n=Ängelholm|s=ÄFF
+Eskilsminne IF|n=Eskilsminne|s=EIF
+IFK Norrby|n=Norrby|s=NOR
+Karlstad BK|n=Karlstad|s=KBK
+Hässleholms IF|n=Hässleholm|s=HIF
+IFK Malmö|n=IFK Malmö|s=IFM
+Ariana FC|n=Ariana|s=ARI
+IFK Oskarshamn|n=Oskarshamn|s=OSK
+FC Trollhättan|n=Trollhättan|s=TRO
+IF Vänersborg|n=Vänersborg|s=VÄN
+Tvååkers IF|n=Tvååker|s=TVÅ
+Nordic United FC|n=Nordic United|s=NUN

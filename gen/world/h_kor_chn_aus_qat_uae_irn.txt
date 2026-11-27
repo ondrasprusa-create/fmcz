@@ -1,0 +1,251 @@
+@KOR|Jižní Korea|5.5,2.4,1.2|X|0.85|BRA,JPN,AUS,COL,SRB,MIX
+#1|K League 1|K League 1|rr=3|up=0|70-62.5
+Jeonbuk Hyundai Motors|n=Jeonbuk|s=JEO|#16a34a|#ffffff|st=Jeonju World Cup Stadium|70|w=1.3
+* Jeon Jin-woo,F,26,70; Song Min-kyu,F,27,69; Kim Jin-gyu,M,28,68
+Ulsan HD|n=Ulsan|s=ULS|#1d4ed8|#facc15|st=Munsu Football Stadium|69|w=1.3
+* Jo Hyeon-woo,G,34,71; Uhm Won-sang,F,27,70
+Pohang Steelers|n=Pohang|s=POH|#dc2626|#0f172a|st=Pohang Steel Yard|67
+FC Seoul|n=FC Seoul|s=SEO|#dc2626|#0f172a|st=Seoul World Cup Stadium|67.5|w=1.2
+Gangwon FC|n=Gangwon|s=GAN|#f97316|#16a34a|65.5
+Gimcheon Sangmu|n=Gimcheon|s=GIM|#dc2626|#1d4ed8|66
+Daejeon Hana Citizen|n=Daejeon|s=DAE|#7f1d1d|#16a34a|st=Daejeon World Cup Stadium|66.5
+* Joo Min-kyu,F,35,68
+Gwangju FC|n=Gwangju|s=GWA|#facc15|#dc2626|64.5
+Jeju SK|n=Jeju|s=JEJ|#f97316|#0f172a|st=Jeju World Cup Stadium|64.5
+FC Anyang|n=Anyang|s=ANY|#7c3aed|#ffffff|63.5
+Bucheon FC 1995|n=Bucheon|s=BUC|#dc2626|#0f172a|63
+Incheon United|n=Incheon|s=INC|#1d4ed8|#0f172a|st=Incheon Football Stadium|63.5
+#2|K League 2|K League 2|rr=2|up=1|62.5-57.5
+Suwon Samsung Bluewings|n=Suwon Samsung|s=SSB|#1d4ed8|#ffffff
+Suwon FC|n=Suwon FC|s=SFC|#1d4ed8|#dc2626
+Daegu FC|n=Daegu|s=DAG|#0284c7|#ffffff
+Busan IPark|n=Busan|s=BUS|#dc2626|#ffffff
+Jeonnam Dragons|n=Jeonnam|s=JNM|#facc15|#0f172a
+Seongnam FC|n=Seongnam|s=SEN|#0f172a|#ffffff
+Gimpo FC|n=Gimpo|s=GMP
+Chungnam Asan|n=Asan|s=ASA
+Seoul E-Land|n=Seoul E-Land|s=ELA
+Ansan Greeners|n=Ansan|s=ANS
+Cheonan City|n=Cheonan|s=CHE
+Gyeongnam FC|n=Gyeongnam|s=GYE
+Chungbuk Cheongju|n=Cheongju|s=CHU
+Hwaseong FC|n=Hwaseong|s=HWA
+Yongin FC|n=Yongin|s=YON
+Paju Frontier|n=Paju|s=PAJ
+#3|K3 League|K3 League|rr=2|up=0|57.5-53
+Gimhae FC 2008|n=Gimhae|s=GHE
+Gyeongju KHNP|n=Gyeongju|s=GJU
+Changwon FC|n=Changwon|s=CHW
+Busan Transportation Corp.|n=Busan TC|s=BTC
+Daejeon Korail|n=Korail|s=KOR
+Siheung Citizen|n=Siheung|s=SIH
+Pocheon Citizen|n=Pocheon|s=POC
+Yangpyeong FC|n=Yangpyeong|s=YAN
+FC Mokpo|n=Mokpo|s=MOK
+Yeoju FC|n=Yeoju|s=YEO
+Dangjin Citizen|n=Dangjin|s=DAN
+Gangneung Citizen|n=Gangneung|s=GNG
+Chuncheon Citizen|n=Chuncheon|s=CHC
+Ulsan Citizen|n=Ulsan Citizen|s=ULC
+
+@CHN|Čína|9,3,1.4|X|0.8|BRA,POR,KOR,SRB,NGA,ESP,MIX
+#1|Chinese Super League|Super League|rr=2|up=0|69-59.5
+Shanghai Port|n=Shanghai Port|s=SHP|#dc2626|#ffffff|st=Pudong Football Stadium|69|w=1.4
+* Wu Lei,F,34,68; Yan Junling,G,35,66
+Shanghai Shenhua|n=Shenhua|s=SHS|#1d4ed8|#ffffff|st=Shanghai Stadium|68.5|w=1.3
+Chengdu Rongcheng|n=Chengdu|s=CHD|#dc2626|#facc15|st=Phoenix Hill Football Stadium|68.5|w=1.2
+* Felipe Silva,F,34,70,BRA; Wei Shihao,F,31,67
+Beijing Guoan|n=Guoan|s=BGA|#16a34a|#ffffff|st=Workers' Stadium|67.5|w=1.3
+* Zhang Yuning,F,29,66
+Shandong Taishan|n=Shandong|s=SDT|#f97316|#ffffff|st=Jinan Olympic Sports Center|66.5|w=1.2
+Zhejiang FC|n=Zhejiang|s=ZHE|#16a34a|#ffffff|64
+Tianjin Jinmen Tiger|n=Tianjin|s=TJT|#1d4ed8|#f97316|64
+Dalian Yingbo|n=Dalian|s=DAL|#1d4ed8|#ffffff|st=Dalian Barracuda Bay|63.5
+Henan FC|n=Henan|s=HEN|#dc2626|#facc15|st=Zhengzhou Hanghai|63
+Qingdao West Coast|n=Qingdao WC|s=QWC|#1d4ed8|#facc15|62.5
+Yunnan Yukun|n=Yunnan|s=YUN|#7c3aed|#ffffff|62
+Chongqing Tonglianglong|n=Chongqing|s=CHQ|#dc2626|#0f172a|61
+Liaoning Tieren|n=Liaoning|s=LIA|#1d4ed8|#ffffff|61.5
+Shenzhen Peng City|n=Shenzhen|s=SZP|#0f172a|#dc2626|60.5
+Wuhan Three Towns|n=Wuhan|s=WUH|#0284c7|#ffffff|60.5
+Qingdao Hainiu|n=Qingdao Hainiu|s=QHN|#dc2626|#ffffff|60
+#2|China League One|League One|rr=2|up=2|59.5-54.5
+Guangdong GZ-Power|n=GZ-Power|s=GZP
+Nantong Zhiyun|n=Nantong|s=NAN
+Meizhou Hakka|n=Meizhou|s=MEI
+Changchun Yatai|n=Changchun|s=CHA
+Jiangxi Dingnan United|n=Jiangxi|s=JIA
+Foshan Nanshi|n=Foshan|s=FOS
+Shijiazhuang Gongfu|n=Shijiazhuang|s=SJZ
+Guangxi Pingguo Haliao|n=Guangxi|s=GUX
+Suzhou Dongwu|n=Suzhou|s=SUZ
+Shanghai Jiading Huilong|n=Jiading|s=JDH
+Heilongjiang Ice City|n=Heilongjiang|s=HEI
+Dalian K'un City|n=Dalian K'un|s=DKC
+Yanbian Longding|n=Yanbian|s=YAN
+Qingdao Red Lions|n=Red Lions|s=QRL
+Shaanxi Union|n=Shaanxi|s=SHA
+Hunan Billows|n=Hunan|s=HUN
+#3|China League Two|League Two|rr=2|up=2|54.5-50
+Guizhou Guiyang Athletic|n=Guiyang|s=GUI
+Wenzhou FC|n=Wenzhou|s=WEN
+Beijing IT|n=Beijing IT|s=BIT
+Hubei Istar|n=Hubei|s=HUB
+Tai'an Tiankuang|n=Tai'an|s=TAI
+Xi'an Chongde Ronghai|n=Xi'an|s=XIA
+Quanzhou Yassin|n=Quanzhou|s=QUA
+Nanjing City|n=Nanjing|s=NJC
+Hangzhou Linping Wuyue|n=Hangzhou|s=HAN
+Langfang Glory City|n=Langfang|s=LAN
+Rizhao Yuqi|n=Rizhao|s=RIZ
+Shenzhen Juniors|n=Shenzhen Juniors|s=SZJ
+Shandong Taishan B|n=Shandong B|s=SDB|b=chn-shandong
+Shanghai Port B|n=Shanghai Port B|s=SPB|b=chn-shanghai-port
+
+@AUS|Austrálie|5,1.5|X|0.8|NZL,ENG,JPN,KOR,ESP,SCO,MIX
+#1|Isuzu UTE A-League Men|A-League|rr=2|up=0|66-58.5
+Auckland FC|n=Auckland|s=AUC|#0f172a|#0284c7|st=Go Media Stadium|65.5|w=1.2
+* Hiroki Sakai,D,36,67,JPN
+Melbourne City|n=Melbourne City|s=MCY|#0284c7|#ffffff|st=AAMI Park|65.5|w=1.2
+* Mathew Leckie,F,35,66
+Newcastle Jets|n=Newcastle Jets|s=NEW|#1d4ed8|#facc15|st=McDonald Jones Stadium|64
+Melbourne Victory|n=Melbourne Victory|s=MVI|#0f172a|#ffffff|st=AAMI Park|64.5
+Sydney FC|n=Sydney FC|s=SYD|#0284c7|#ffffff|st=Allianz Stadium|64.5|w=1.2
+Western Sydney Wanderers|n=Western Sydney|s=WSW|#dc2626|#0f172a|st=CommBank Stadium|63.5
+Adelaide United|n=Adelaide|s=ADE|#dc2626|#facc15|st=Coopers Stadium|63
+Macarthur FC|n=Macarthur|s=MAC|#0f172a|#facc15|st=Campbelltown Stadium|62
+Central Coast Mariners|n=Central Coast|s=CCM|#facc15|#1d4ed8|st=Industree Group Stadium|61.5
+Wellington Phoenix|n=Wellington|s=WEL|#facc15|#0f172a|st=Sky Stadium|61.5
+Brisbane Roar|n=Brisbane Roar|s=BRI|#f97316|#0f172a|st=Suncorp Stadium|61
+Perth Glory|n=Perth Glory|s=PER|#7c3aed|#f97316|st=HBF Park|60
+#2|Australian Championship|Championship|rr=2|up=0|58.5-54
+South Melbourne|n=South Melbourne|s=SME
+Sydney United 58|n=Sydney United|s=SYU
+Sydney Olympic|n=Sydney Olympic|s=SYO
+Marconi Stallions|n=Marconi|s=MAR
+APIA Leichhardt|n=APIA|s=API
+Wollongong Wolves|n=Wollongong|s=WOL
+Avondale FC|n=Avondale|s=AVO
+Preston Lions|n=Preston|s=PRE
+Heidelberg United|n=Heidelberg|s=HEI
+Oakleigh Cannons|n=Oakleigh|s=OAK
+Adelaide City|n=Adelaide City|s=ADC
+Campbelltown City|n=Campbelltown|s=CAM
+Olympic FC|n=Olympic FC|s=OLY
+Brisbane City|n=Brisbane City|s=BRC
+Floreat Athena|n=Floreat Athena|s=FLO
+Hume City|n=Hume City|s=HUM
+
+@QAT|Katar|16,3|X|0.45|BRA,ALG,MAR,TUN,POR,ESP,GHA,MIX
+#1|Ooredoo Stars League|Stars League|rr=2|up=0|73-60.5
+Al Sadd|n=Al Sadd|s=SAD|#ffffff|#0f172a|st=Jassim Bin Hamad|73|w=1.5
+* Akram Afif,F,29,76; Roberto Firmino,F,34,74,BRA; Rafa Mújica,F,27,72,ESP
+Al Duhail|n=Al Duhail|s=DUH|#dc2626|#ffffff|st=Abdullah bin Khalifa|71|w=1.4
+* Luis Alberto,M,33,74,ESP; Almoez Ali,F,30,70
+Al Gharafa|n=Al Gharafa|s=GHA|#facc15|#1d4ed8|st=Thani bin Jassim|69|w=1.2
+* Joselu,F,36,70,ESP
+Al Rayyan|n=Al Rayyan|s=RAY|#dc2626|#facc15|st=Ahmad bin Ali|68.5|w=1.2
+* Roger Guedes,F,30,72,BRA
+Al Shamal|n=Al Shamal|s=SHM|#1d4ed8|#ffffff|66
+Al Wakrah|n=Al Wakrah|s=WAK|#0284c7|#ffffff|st=Al Janoub|66
+Al Arabi|n=Al Arabi|s=ARB|#dc2626|#ffffff|st=Grand Hamad|65
+Qatar SC|n=Qatar SC|s=QSC|#facc15|#0f172a|64
+Al Ahli Doha|n=Al Ahli|s=AHL|#16a34a|#ffffff|64
+Al Sailiya|n=Al Sailiya|s=SAI|#1d4ed8|#dc2626|62
+Lusail SC|n=Lusail|s=LUS|#7f1d1d|#ffffff|61
+Al Shahania|n=Al Shahania|s=SHN|#0f172a|#facc15|60.5
+#2|Qatari Second Division|2. divize|rr=3|up=1|60.5-53
+Umm Salal|n=Umm Salal|s=UMS
+Al Khor|n=Al Khor|s=KHO
+Al Markhiya|n=Al Markhiya|s=MRK
+Al Bidda|n=Al Bidda|s=BID
+Mesaimeer|n=Mesaimeer|s=MES
+Muaither|n=Muaither|s=MUA
+Al Kharaitiyat|n=Al Kharaitiyat|s=KHA
+Al Waab|n=Al Waab|s=WAA
+NextGen Al Rayyan|n=Al Rayyan B|s=RAB|b=qat-al-rayyan
+Al Gharafa B|n=Al Gharafa B|s=GHB|b=qat-al-gharafa
+
+@UAE|Emiráty (SAE)|15,3.5|X|0.45|BRA,ARG,MAR,ALG,POR,COL,VEN,MIX
+#1|ADNOC Pro League|Pro League|rr=2|up=0|73-60
+Shabab Al Ahli|n=Shabab Al Ahli|s=SAA|#dc2626|#0f172a|st=Rashid Stadium|73|w=1.5
+* Federico Cartabia,M,33,70,ARG; Yuri César,F,30,70,BRA
+Al Ain|n=Al Ain|s=AIN|#7c3aed|#ffffff|st=Hazza bin Zayed|72.5|w=1.5
+* Soufiane Rahimi,F,30,74,MAR; Kaku,M,31,72,ARG
+Al Wahda|n=Al Wahda|s=WAH|#7f1d1d|#ffffff|st=Al Nahyan Stadium|70|w=1.3
+* Dušan Tadić,M,37,72,SRB
+Al Jazira|n=Al Jazira|s=JAZ|#dc2626|#0f172a|st=Mohammed bin Zayed|68.5|w=1.2
+Sharjah FC|n=Sharjah|s=SHJ|#dc2626|#ffffff|st=Sharjah Stadium|68.5|w=1.2
+Al Nasr Dubai|n=Al Nasr|s=NAS|#1d4ed8|#facc15|st=Al Maktoum Stadium|67.5|w=1.2
+Al Wasl|n=Al Wasl|s=WAS|#facc15|#0f172a|st=Zabeel Stadium|68|w=1.2
+* Fábio Lima,F,33,70
+Baniyas|n=Baniyas|s=BAN|#ffffff|#0f172a|64
+Ajman Club|n=Ajman|s=AJM|#dc2626|#ffffff|63
+Khor Fakkan|n=Khor Fakkan|s=KHF|#f97316|#ffffff|62.5
+Ittihad Kalba|n=Kalba|s=KAL|#f97316|#0f172a|62
+Al Bataeh|n=Al Bataeh|s=BAT|#1d4ed8|#ffffff|61
+Hatta Club|n=Hatta|s=HAT|#dc2626|#ffffff|60.5
+Dubai United|n=Dubai United|s=DUU|#0f172a|#facc15|60
+#2|UAE First Division|First Division|rr=2|up=2|60-54
+Al Dhafra|n=Al Dhafra|s=DHA
+Dibba Al Fujairah|n=Dibba|s=DIB
+Al Urooba|n=Al Urooba|s=URO
+Emirates Club|n=Emirates|s=EMI
+Fujairah FC|n=Fujairah|s=FUJ
+Masfout|n=Masfout|s=MAS
+Al Hamriyah|n=Al Hamriyah|s=HAM
+Al Arabi Umm al-Kuvajn|n=Al Arabi UAQ|s=ARA
+Al Dhaid|n=Al Dhaid|s=DHD
+Al Jazira Al Hamra|n=Jazira Al Hamra|s=JAH
+Al Taawon|n=Al Taawon|s=TAA
+Gulf United|n=Gulf United|s=GUL
+
+@IRN|Írán|4,1.6,0.8|X|0.95|BRA,CRO,SRB,MIX
+#1|Persian Gulf Pro League|Pro League|rr=2|up=0|69.5-58
+Persepolis Teherán|n=Persepolis|s=PER|#dc2626|#ffffff|st=Azadi|69.5|w=1.3
+Esteghlal Teherán|n=Esteghlal|s=EST|#1d4ed8|#ffffff|st=Azadi|68.5|w=1.3
+Sepahan Isfahán|n=Sepahan|s=SEP|#facc15|#0f172a|st=Naghsh-e Jahan|68
+Tractor Tabríz|n=Tractor|s=TRA|#dc2626|#ffffff|st=Yadegar-e Emam|68.5|w=1.2
+* Alireza Beiranvand,G,34,70
+Gol Gohar Sirdžán|n=Gol Gohar|s=GOL|#dc2626|#0f172a|65
+Foolad Ahváz|n=Foolad|s=FOO|#facc15|#dc2626|st=Foolad Arena|65
+Chadormalou Ardakán|n=Chadormalou|s=CHA|#16a34a|#facc15|63.5
+Zob Ahan Isfahán|n=Zob Ahan|s=ZOB|#16a34a|#ffffff|st=Foolad Shahr|63
+Malavan Bandar-e Anzalí|n=Malavan|s=MAL|#dc2626|#ffffff|st=Sirous Ghayeghran|62.5
+Esteghlal Chúzestán|n=Esteghlal Ch.|s=ECH|#1d4ed8|#ffffff|61.5
+Aluminium Arák|n=Aluminium|s=ALU|#0f172a|#ffffff|62
+Kheybar Chorramábád|n=Kheybar|s=KHE|#16a34a|#ffffff|61
+Fajr Sepasi Šíráz|n=Fajr Sepasi|s=FAJ|#1d4ed8|#ffffff|60
+Paykan Teherán|n=Paykan|s=PAY|#dc2626|#0f172a|59.5
+Nassaji Mázandarán|n=Nassaji|s=NAS|#7f1d1d|#ffffff|59
+Mes Šahr-e Bábak|n=Mes Bábak|s=MSB|#f97316|#0f172a|58
+#2|Azadegan League|Azadegan League|rr=2|up=2|58-53
+Shams Azar Kazvín|n=Shams Azar|s=SHA
+Mes Rafsanjan|n=Mes Rafsanjan|s=MRA
+Sanat Naft Ábádán|n=Sanat Naft|s=SNA
+Havadar Teherán|n=Havadar|s=HAV
+Mes Kermán|n=Mes Kermán|s=MKE
+Saipa Teherán|n=Saipa|s=SAI
+Naft Masdžed Solejmán|n=Naft MIS|s=NMS
+Pars Jonoubi Jam|n=Pars Jonoubi|s=PJJ
+Damash Gilan|n=Damash|s=DAM
+Esteghlal Mollasani|n=Mollasani|s=MOL
+Chooka Taleš|n=Chooka|s=CHO
+Ario Eslamšahr|n=Ario|s=ARI
+Shahrdari Astara|n=Astara|s=AST
+Naft Gačsarán|n=Naft Gačsarán|s=NGA
+Khooshe Talaei Saveh|n=Khooshe Talaei|s=KHO
+Nirooye Zamini|n=Nirooye Zamini|s=NIR
+#3|League 2|League 2|rr=2|up=2|53-49
+Sepidrood Rašt|n=Sepidrood|s=SEP
+Machine Sazi Tabríz|n=Machine Sazi|s=MAS
+Shahin Búšehr|n=Shahin|s=SHI
+Gostaresh Foolad|n=Gostaresh|s=GOS
+Pas Hamadán|n=Pas|s=PAS
+Shahrdari Bandar Abbás|n=Bandar Abbás|s=BAB
+Esteghlal Jonoub|n=Esteghlal Jonoub|s=EJO
+Mes Novin Kermán|n=Mes Novin|s=MNK
+Sorkhpooshan Pakdašt|n=Sorkhpooshan|s=SOR
+Shahrdari Hamadán|n=Hamadán|s=HAM
+Persepolis Ganaveh|n=Ganaveh|s=GAN
+Foolad Novin|n=Foolad Novin|s=FON|b=irn-foolad

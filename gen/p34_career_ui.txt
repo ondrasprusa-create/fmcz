@@ -1,0 +1,687 @@
+//@@SUB
+const INBOX_FILTERS = [{ value: 'vse', label: 'Vše' }, { value: 'akce', label: 'Čeká na mě' }, { value: 'skaut', label: 'Skauting' },
+=>>
+const INBOX_FILTERS = [{ value: 'vse', label: 'Vše' }, { value: 'akce', label: 'Čeká na mě' }, { value: 'kariera', label: 'Kariéra' }, { value: 'skaut', label: 'Skauting' },
+
+//@@SUB
+const needsAction = (m) => !!((m.offer && m.offer.status === 'pending') ||
+=>>
+const needsAction = (m) => !!((m.job && m.job.status === 'pending') || (m.offer && m.offer.status === 'pending') ||
+
+//@@SUB
+function InboxScreen({ game, onRead, onOffer, onNegotiate, onPress, onYouthDec, sel, setSel }) {
+=>>
+function InboxScreen({ game, onRead, onOffer, onNegotiate, onPress, onYouthDec, onJob, onScout, onScoutDismiss, locked, sel, setSel }) {
+
+//@@SUB
+            {cur.youthDec && <YouthDecView game={game} m={cur} onDec={onYouthDec} />}
+=>>
+            {cur.youthDec && <YouthDecView game={game} m={cur} onDec={onYouthDec} />}
+            {cur.job && <JobOfferView game={game} m={cur} onJob={onJob} />}
+            {cur.sreport && (() => { const r = game.scouting && game.scouting.reports.find((x) => x.id === cur.sreport); return r ? <ScoutReportView game={game} r={r} locked={locked} onBuy={onScout} onDismiss={onScoutDismiss} /> : <p className="mt-3 text-xs text-slate-500">Report už není k dispozici.</p>; })()}
+
+//@@SUB
+onYouthDec={(mid, pid, a) => { if (locked) { notify('Během zápasu nelze měnit smlouvy.', 'error'); return; } act((g) => youthDecide(g, mid, pid, a)); }} />}
+=>>
+onYouthDec={(mid, pid, a) => { if (locked) { notify('Během zápasu nelze měnit smlouvy.', 'error'); return; } act((g) => youthDecide(g, mid, pid, a)); }} onJob={(id, a) => { if (locked) { notify('Během zápasu nelze měnit angažmá.', 'error'); return; } act((g) => respondJob(g, id, a)); }} onScout={(rid, dest) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => buyScouted(g, rid, dest)); }} onScoutDismiss={(rid) => act((g) => dismissReport(g, rid))} locked={locked} />}
+
+//@@SUB
+<div className="text-sm text-slate-400">{NAT_NAME[mg.nat] || mg.nat} · hlavní trenér od {seasonLabel(1)}</div>
+=>>
+<div className="text-sm text-slate-400">{NAT_NAME[mg.nat] || mg.nat} · v klubu od {seasonLabel(((mg.clubs || []).slice(-1)[0] || { from: 1 }).from)}</div>
+
+//@@SUB
+      <div className="mt-3 rounded-xl bg-black/25 p-3">
+        <div className={`flex items-center gap-2 font-semibold ${s.tone}`}><Icon className="h-4 w-4" />{s.label}</div>
+=>>
+      {mg.rep !== undefined && (() => {
+        const ri = repInfo(mg.rep);
+        return (
+          <div className="mt-3 rounded-xl bg-black/25 p-3" aria-label="Reputace trenéra">
+            <div className="flex items-center justify-between text-xs"><span className="text-slate-400">Reputace trenéra</span><span className={`font-semibold ${ri.cls}`}>{ri.label} · {Math.round(mg.rep)}</span></div>
+            <div className="mt-1"><Bar value={mg.rep} cls={ri.bar} /></div>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+              <div><div className="text-slate-400">Plat trenéra</div><div className="font-semibold text-white">{fmtMoney(mg.wage || 0)} týdně</div></div>
+              <div><div className="text-slate-400">Prestiž klubu</div><div className="font-semibold text-white">{clubPrestige(game, game.clubId)} / 100</div></div>
+            </div>
+            {game.jobMove && CLUB_BY_ID[game.jobMove.clubId] && <div className="mt-2 rounded-lg bg-amber-500/15 px-2 py-1.5 text-xs text-amber-100">Po sezóně přebíráš klub {CLUB_BY_ID[game.jobMove.clubId].name}.</div>}
+            <p className="mt-1.5 text-xs text-slate-500">Reputace roste s úspěchy – umístění vůči očekávání, postupy, tituly, poháry a průměrná známka týmu. S vyšší reputací přicházejí nabídky z vyšších soutěží.</p>
+          </div>
+        );
+      })()}
+      <div className="mt-3 rounded-xl bg-black/25 p-3">
+        <div className={`flex items-center gap-2 font-semibold ${s.tone}`}><Icon className="h-4 w-4" />{s.label}</div>
+
+//@@SUB
+<span className="text-slate-400">{seasonLabel(h.season)} · {h.league}</span>
+=>>
+<span className="min-w-0 truncate text-slate-400">{seasonLabel(h.season)} · {h.club && CLUB_BY_ID[h.club] ? `${CLUB_BY_ID[h.club].nick} · ` : ''}{h.league}</span>
+
+//@@SUB
+    (g.friendlies || []).filter((f) => f.after === gap).forEach((f) => ev.push({ type: 'fr', f }));
+=>>
+    (g.friendlies || []).filter((f) => f.after === gap).forEach((f) => ev.push({ type: 'fr', f }));
+    ((g.academy && g.academy.tours) || []).filter((t) => t.season === g.season && t.after === gap).forEach((t) => ev.push({ type: 'yt', t }));
+
+//@@SUB
+                      const f = e.f;
+                      return (
+                        <div key={f.key} className="flex items-center gap-2 text-sm">
+=>>
+                      if (e.type === 'yt') {
+                        const T = e.t;
+                        return (
+                          <div key={`yt${T.id}`} className="flex items-center gap-2 text-sm">
+                            <Sprout className="h-4 w-4 shrink-0 text-lime-300" />
+                            <span className="min-w-0 flex-1 truncate text-slate-200">{T.name}<span className="ml-2 text-xs text-slate-500">{T.cat} · {fmtDateCz(T.date, true)}</span></span>
+                            {T.done ? <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-xs font-bold ${T.place === 1 ? 'bg-amber-400 text-slate-950' : 'bg-lime-500/15 text-lime-300'}`}>{T.place}. místo</span> : <span className="shrink-0 text-xs text-slate-500">dětský turnaj</span>}
+                          </div>
+                        );
+                      }
+                      const f = e.f;
+                      return (
+                        <div key={f.key} className="flex items-center gap-2 text-sm">
+
+//@@SUB
+function TransfersScreen({ game, act, locked, askConfirm }) {
+  const [filter, setFilter] = useState('vse');
+=>>
+function TransfersScreen({ game, act, locked, askConfirm }) {
+  const [view, setView] = useState('trh');
+  const [filter, setFilter] = useState('vse');
+
+//@@SUB
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatTile label="Přestupový rozpočet"
+=>>
+  const nRep = game.scouting ? game.scouting.reports.filter((r) => r.status === 'new' || r.status === 'seen').length : 0;
+  const tabs = <div className="max-w-md"><Segmented options={[{ value: 'trh', label: 'Přestupový trh' }, { value: 'skaut', label: `Skauting${nRep ? ` (${nRep})` : ''}` }]} value={view} onChange={setView} /></div>;
+  if (view === 'skaut') return <div className="space-y-4">{tabs}<ScoutingPanel game={game} act={act} locked={locked} /></div>;
+  return (
+    <div className="space-y-4">
+      {tabs}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatTile label="Přestupový rozpočet"
+
+//@@SUB
+  const [profile, setProfile] = useState(null);
+  const [view, setView] = useState(null);
+  const A = game.academy;
+=>>
+  const [profile, setProfile] = useState(null);
+  const [view, setView] = useState(null);
+  const [recruitOpen, setRecruitOpen] = useState(false);
+  const [watch, setWatch] = useState(null);
+  const A = game.academy;
+
+//@@SUB
+          {YCATS.map((c) => <button key={c} type="button" role="tab" aria-selected={cat === c} onClick={() => { setCat(c); setView(null); }} className={`rounded-lg px-3 py-1.5 text-sm font-bold tabular-nums transition-colors ${cat === c ? 'fm-acc-bg' : 'text-slate-300 hover:bg-white/5'}`}>{c}<span className="ml-1 text-xs font-semibold opacity-70">{A.sq[c].length}</span></button>)}
+=>>
+          {YCATS.map((c) => <React.Fragment key={c}>{c === 'U13' && <span className="mx-1 self-center text-[10px] font-bold uppercase tracking-wider text-lime-300/80" aria-hidden="true">Děti</span>}<button type="button" role="tab" aria-selected={cat === c} title={KID_LABEL[c] || yAgeLabel(c)} onClick={() => { setCat(c); setView(null); if (!isKidCat(c) && low === 'turnaje') setLow('kola'); }} className={`rounded-lg px-2.5 py-1.5 text-sm font-bold tabular-nums transition-colors xl:px-3 ${cat === c ? 'fm-acc-bg' : isKidCat(c) ? 'text-lime-200 hover:bg-white/5' : 'text-slate-300 hover:bg-white/5'}`}>{c}<span className="ml-1 text-xs font-semibold opacity-70">{(A.sq[c] || []).length}</span></button></React.Fragment>)}
+
+//@@SUB
+        <span className={`${chip} hidden xl:inline`} title="Nový ročník 14letých přichází na začátku každé sezóny">Nábor U14: {seasonLabel(game.season + 1)}</span>
+=>>
+        <button type="button" onClick={() => setRecruitOpen(true)} title={ri.open ? 'Nábor dětí je otevřený (jednou za sezónu)' : ri.why} className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${ri.pending ? 'bg-amber-400 text-slate-950 hover:bg-amber-300' : ri.open ? 'fm-acc-bg hover:brightness-110' : 'border border-white/10 bg-slate-900/80 text-slate-300 hover:bg-white/5'}`}><UserPlus className="h-3.5 w-3.5" />{ri.pending ? `Nábor: vyber děti (${A.recruit.pool.length})` : ri.open ? 'Nábor dětí' : 'Nábor dětí (proběhl)'}</button>
+
+//@@SUB
+  const decN = cat === 'U21' ? sq.filter((x) => x.ydec).length : 0;
+  return (
+=>>
+  const decN = cat === 'U21' ? sq.filter((x) => x.ydec).length : 0;
+  const ri = recruitInfo(game);
+  const kid = isKidCat(cat);
+  if (!L) return <section className={`${cardCls} p-6 text-sm text-slate-400`}>Kategorie se připravuje…</section>;
+  return (
+
+//@@SUB
+            <h2 className="fm-display flex items-center gap-2 text-base font-bold text-white"><Sprout className="fm-acc h-4 w-4" />Kádr {cat} <span className="text-sm font-semibold text-slate-400">({sq.length} hráčů, {yAgeLabel(cat)})</span></h2>
+            <span className="text-xs text-slate-500">{cat === 'U21' ? 'Přechodový tým mezi akademií a A/B-týmem' : 'Mentor zrychluje mentální růst · posun do vyšší kategorie jedním kliknutím'}</span>
+=>>
+            <h2 className="fm-display flex items-center gap-2 text-base font-bold text-white"><Sprout className="fm-acc h-4 w-4" />{kid ? `${KID_LABEL[cat]} ${cat}` : `Kádr ${cat}`} <span className="text-sm font-semibold text-slate-400">({sq.length} {kid ? plural(sq.length, 'dítě', 'děti', 'dětí') : 'hráčů'}, {yAgeLabel(cat)})</span></h2>
+            <label className="flex items-center gap-1.5 text-xs text-slate-400" title={(YPLANS[(A.plan || {})[cat] || ''] || YPLANS['']).desc}><Dumbbell className="h-3.5 w-3.5" />Tréninkový plán<select aria-label={`Tréninkový plán ${cat}`} className="rounded-md border border-white/15 bg-slate-950 px-1.5 py-1 text-xs font-semibold text-white" value={(A.plan || {})[cat] || ''} onChange={(e) => { const v = e.target.value; act((g) => setYouthPlan(g, cat, v)); }}>{Object.entries(YPLANS).map(([k, x]) => <option key={k} value={k}>{x.label}</option>)}</select></label>
+
+//@@SUB
+<div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500"><span className="whitespace-nowrap tabular-nums">{p.yapps || 0} z. · {p.ygoals || 0} g.</span>
+=>>
+<div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500"><span className="whitespace-nowrap tabular-nums">{p.yapps || 0} z. · {p.ygoals || 0} g.</span>
+
+//@@SUB
+              <div className="mb-1.5 grid grid-cols-2 gap-0.5 rounded-lg bg-black/30 p-0.5 text-xs font-semibold" role="tablist" aria-label="Výsledky nebo střelci">
+                <button type="button" role="tab" aria-selected={low === 'kola'} onClick={() => setLow('kola')} className={`rounded-md py-1 ${low === 'kola' ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-slate-200'}`}>Výsledky kol</button>
+                <button type="button" role="tab" aria-selected={low === 'strelci'} onClick={() => setLow('strelci')} className={`rounded-md py-1 ${low === 'strelci' ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-slate-200'}`}>Střelci</button>
+              </div>
+              {low === 'strelci' ? (
+=>>
+              <div className={`mb-1.5 grid ${kid ? 'grid-cols-3' : 'grid-cols-2'} gap-0.5 rounded-lg bg-black/30 p-0.5 text-xs font-semibold`} role="tablist" aria-label="Výsledky, střelci nebo turnaje">
+                <button type="button" role="tab" aria-selected={low === 'kola'} onClick={() => setLow('kola')} className={`rounded-md py-1 ${low === 'kola' ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-slate-200'}`}>{kid ? 'Kola' : 'Výsledky kol'}</button>
+                <button type="button" role="tab" aria-selected={low === 'strelci'} onClick={() => setLow('strelci')} className={`rounded-md py-1 ${low === 'strelci' ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-slate-200'}`}>Střelci</button>
+                {kid && <button type="button" role="tab" aria-selected={low === 'turnaje'} onClick={() => setLow('turnaje')} className={`rounded-md py-1 ${low === 'turnaje' ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-slate-200'}`}>Turnaje</button>}
+              </div>
+              {low === 'turnaje' && kid ? <YouthTours game={game} cat={cat} onWatch={setWatch} /> : low === 'strelci' ? (
+
+//@@SUB
+                      <ClubBadge club={CLUB_BY_ID[f.a]} size={16} />
+                      <span className="min-w-0 flex-1 truncate text-slate-200">{CLUB_BY_ID[f.a].nick}</span>
+                    </div>
+=>>
+                      <ClubBadge club={CLUB_BY_ID[f.a]} size={16} />
+                      <span className="min-w-0 flex-1 truncate text-slate-200">{CLUB_BY_ID[f.a].nick}</span>
+                      {mine && f.ev ? <button type="button" onClick={() => setWatch({ x: f, len: YLEN[cat] || 70, title: `${vr + 1}. kolo ligy` })} className="shrink-0 rounded p-0.5 text-lime-300 hover:bg-white/10" aria-label={`Sledovat zápas ${CLUB_BY_ID[f.h].nick} – ${CLUB_BY_ID[f.a].nick}`} title="Sledovat zápas"><MonitorPlay className="h-3.5 w-3.5" /></button> : <span className="w-[18px] shrink-0" />}
+                    </div>
+
+//@@SUB
+              <p className="mt-2 text-xs text-slate-500">Mládežnické ligy se hrají automaticky souběžně s koly A-týmu.</p>
+=>>
+              <p className="mt-2 text-xs text-slate-500">{kid ? 'Dětské ligy a turnaje se hrají automaticky, zápasy našeho týmu si můžeš přehrát.' : 'Mládežnické ligy se hrají automaticky souběžně s koly A-týmu.'}</p>
+
+//@@SUB
+      {prof && <PlayerModal game={game} act={act} player={prof.p} onClose={() => setProfile(null)} />}
+    </div>
+  );
+}
+
+function YouthDecView
+=>>
+      {prof && <PlayerModal game={game} act={act} player={prof.p} onClose={() => setProfile(null)} />}
+      {recruitOpen && <RecruitDialog game={game} act={act} onClose={() => setRecruitOpen(false)} />}
+      {watch && <YouthMatchViewer game={game} cat={cat} x={watch.x} len={watch.len} title={watch.title} onClose={() => setWatch(null)} />}
+    </div>
+  );
+}
+
+function YouthDecView
+
+//@@SUB
+                      <td className={`${tdCls} fm-display text-right text-lg font-bold tabular-nums ${ovrTone(p.ovr)}`}>{p.ovr}</td>
+                      <td className={`${tdCls} whitespace-nowrap text-right text-xs font-semibold tabular-nums ${p.wk ? 'text-amber-300' : 'text-fuchsia-300'}`}>
+=>>
+                      <td className={`${tdCls} fm-display whitespace-nowrap text-right text-lg font-bold tabular-nums ${ovrTone(p.ovr)}`} title={p.j ? `CA ${p.j.ca} → ${p.ovr} od ${seasonLabel(p.j.s)}` : undefined}>{p.ovr}{p.j && p.ovr > p.j.ca && <sup className="ml-0.5 font-sans text-[10px] font-semibold text-emerald-300/90">+{p.ovr - p.j.ca}</sup>}</td>
+                      <td className={`${tdCls} whitespace-nowrap text-right text-xs font-semibold tabular-nums ${p.wk ? 'text-amber-300' : 'text-fuchsia-300'}`}>
+
+//@@BEFORE InboxScreen
+/* ---- Kariéra: nabídka trenérského místa ---- */
+const NAT_EXTRA = { BRA: 'Brazílie', FRA: 'Francie', SEN: 'Senegal', NGA: 'Nigérie', POR: 'Portugalsko', GHA: 'Ghana', CIV: 'Pobřeží slonoviny', ARG: 'Argentina', COL: 'Kolumbie', MAR: 'Maroko', NED: 'Nizozemsko', ESP: 'Španělsko', CMR: 'Kamerun', MLI: 'Mali' };
+const natLabel = (c) => NAT_NAME[c] || NAT_EXTRA[c] || countryName(c) || c;
+function JobOfferView({ game, m, onJob }) {
+  const J = m.job;
+  const [sure, setSure] = useState(false);
+  const c = CLUB_BY_ID[J.clubId];
+  if (!c) return null;
+  const L = LEAGUE_BY_ID[J.lg];
+  const cur = CLUB_BY_ID[game.clubId];
+  const foreign = clubNation(J.clubId) !== userNation(game);
+  const st = { accepted: J.now ? 'Nabídku jsi přijal a převzal jsi nový tým.' : 'Nabídku jsi přijal – do nového klubu nastoupíš po skončení sezóny.', declined: 'Nabídku jsi odmítl a zůstáváš v klubu.', expired: 'Nabídka už neplatí.' };
+  const rows = [
+    ['Soutěž', `${L ? L.full : ''}${foreign ? ` · ${countryName(clubNation(J.clubId))}` : ''}`, Trophy],
+    ['Očekávání vedení', `${J.exp.label} (alespoň ${J.exp.target}. místo)`, Flag],
+    ['Pokladna klubu', fmtMoney(J.cash), Landmark],
+    ['Přestupový rozpočet', `≈ ${fmtMoney(J.tb)}`, Wallet],
+    ['Mzdový rozpočet', `≈ ${fmtMoney(J.wb)} týdně`, Coins],
+    ['Smlouva', `${J.years} sezóny`, Handshake],
+  ];
+  return (
+    <div className="mt-5 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4" aria-label="Nabídka trenérského místa">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <ClubBadge club={c} size="lg" />
+        <div className="min-w-0 flex-1">
+          <div className="fm-display truncate text-2xl font-bold leading-tight text-white">{c.name}</div>
+          <div className="text-xs text-slate-400">{c.stadium || ''} · prestiž klubu <b className="text-slate-200">{J.pr}</b> (nyní {clubPrestige(game, game.clubId)})</div>
+        </div>
+        <div className="text-right">
+          <div className="text-xs text-slate-400">Plat trenéra</div>
+          <div className="fm-display text-2xl font-bold text-emerald-300">{fmtMoney(J.wage)}</div>
+          <div className="text-xs text-slate-400">týdně · nyní {fmtMoney(J.cur || 0)}</div>
+        </div>
+      </div>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {rows.map(([k, v, Icon]) => (
+          <div key={k} className="rounded-lg bg-black/25 px-2.5 py-1.5"><div className="flex items-center gap-1.5 text-xs text-slate-400"><Icon className="h-3.5 w-3.5 shrink-0 text-amber-300/80" />{k}</div><div className="text-sm font-semibold text-white">{v}</div></div>
+        ))}
+      </div>
+      <p className="mt-3 text-xs text-slate-300">{J.now ? 'Sezóna skončila – po přijetí převezmeš tým okamžitě a novou sezónu zahájíš v novém klubu.' : `Po přijetí dovedeš ${cur ? cur.name : 'současný tým'} do konce sezóny a v létě nastoupíš do nového klubu.${J.expDate ? ` Nabídka platí do ${fmtDateCz(J.expDate, true)}.` : ''}`}</p>
+      {J.status === 'pending' ? (
+        sure ? (
+          <div className="mt-3 rounded-lg border border-amber-400/40 bg-black/30 p-3 text-sm">
+            <p className="text-amber-100">Opravdu chceš {J.now ? `okamžitě opustit ${cur ? cur.name : 'klub'} a převzít ${c.name}` : `po sezóně odejít do klubu ${c.name}`}? Kádr, rozpočty, B-tým i akademie se přepnou na nový klub.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" onClick={() => { setSure(false); onJob(m.id, true); }} className={btnPrimary}><Check className="h-4 w-4" />Ano, podepsat smlouvu</button>
+              <button type="button" onClick={() => setSure(false)} className={btnGhost}>Zpět</button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={() => setSure(true)} className={btnPrimary}><Check className="h-4 w-4" />Přijmout nabídku</button>
+            <button type="button" onClick={() => onJob(m.id, false)} className={btnGhost}><X className="h-4 w-4" />Odmítnout a zůstat</button>
+          </div>
+        )
+      ) : <p className="mt-3 text-sm font-semibold text-slate-300">{st[J.status] || ''}</p>}
+    </div>
+  );
+}
+/* ---- Skauting: report s odhadem atributů ---- */
+const fmtRange = (x) => (x[0] === x[1] ? `${x[0]}` : `${x[0]}–${x[1]}`);
+function ScoutRecChip({ rec }) {
+  const R = SC_REC[rec.lvl] || SC_REC[1];
+  return <span className={`inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-xs font-bold ring-1 ${R.cls}`}>{R.label}</span>;
+}
+function ScoutReportView({ game, r, onBuy, onDismiss, locked }) {
+  const e = r.entry; const p = e.player;
+  const est = r.est;
+  const open = r.status === 'new' || r.status === 'seen';
+  const youth = p.age <= YAGE.U21 && !e.loan;
+  const cat = youth ? ycatOfAge(p.age) : null;
+  const club = e.clubId ? CLUB_BY_ID[e.clubId] : null;
+  const st = { bought: 'Hráč už je v klubu.', expired: 'Report je starý – hráč už není k dispozici za těchto podmínek.', gone: 'Hráč mezitím změnil klub.', dismissed: 'Report jsi odložil.' };
+  return (
+    <div className="mt-4 space-y-3" aria-label={`Skautský report – ${p.name}`}>
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-cyan-400/25 bg-cyan-500/5 p-3">
+        <PlayerAvatar p={p} club={club || CLUB_BY_ID[game.clubId]} size={52} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2"><PosBadge pos={p.pos} /><span className="fm-display truncate text-xl font-bold text-white">{p.name}</span><ScoutRecChip rec={r.rec} /></div>
+          <div className="mt-0.5 text-xs text-slate-400">{p.age} let · {natLabel(p.nat)} · {e.sourceName}{e.loan ? ' · hostování' : ''}</div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 text-center">
+          <div className="rounded-lg bg-black/30 px-3 py-1"><div className="text-[11px] text-slate-400">CA (odhad)</div><div className="fm-display text-xl font-bold text-white">{fmtRange(est.ca)}</div></div>
+          <div className="rounded-lg bg-black/30 px-3 py-1"><div className="text-[11px] text-slate-400">Potenciál</div><div className="fm-display text-xl font-bold text-fuchsia-300">{fmtRange(est.pa)}</div></div>
+        </div>
+      </div>
+      <p className="rounded-lg bg-black/25 px-3 py-2 text-sm text-slate-200"><b className="text-white">Doporučení skauta: {r.rec.label}.</b> {r.rec.why}</p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {ATTR_GROUPS.map((gr) => (
+          <div key={gr.label} className="rounded-lg bg-black/20 p-2">
+            <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{gr.label}</div>
+            {gr.items.map(([k, lbl]) => {
+              const [lo, hi] = est.a[k] || [0, 0];
+              return (
+                <div key={k} className="flex items-center gap-2 py-0.5 text-xs">
+                  <span className="w-24 shrink-0 truncate text-slate-300">{lbl}</span>
+                  <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800"><span className="absolute inset-y-0 rounded-full bg-cyan-400/70" style={{ left: `${(lo / ATTR_MAX) * 100}%`, width: `${Math.max(2, ((hi - lo) / ATTR_MAX) * 100)}%` }} /></span>
+                  <span className={`w-12 shrink-0 rounded px-1 text-right font-bold tabular-nums ${attrCls(Math.round((lo + hi) / 2))}`}>{fmtRange([lo, hi])}</span>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="rounded-lg bg-black/25 px-2.5 py-1 text-slate-300">{e.loan ? 'Poplatek za hostování' : 'Cena'}: <b className="text-white">{e.price ? fmtMoney(e.price) : 'zdarma'}</b></span>
+        <span className="rounded-lg bg-black/25 px-2.5 py-1 text-slate-300">Plat: <b className="text-white">{fmtMoney(p.wage)}</b> týdně{e.loan ? ` (${e.loan.share} %)` : ''}</span>
+        <span className="text-xs text-slate-500">Skaut {r.scout} · {r.date ? fmtDateCz(r.date, true) : ''} · odhady ±{est.w}</span>
+      </div>
+      {open ? (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={locked} onClick={() => onBuy(r.id, 'A')} className={btnPrimary}><UserPlus className="h-4 w-4" />{e.loan ? `Přivést na hostování${e.price ? ` (${fmtMoney(e.price)})` : ''}` : `Koupit do A-týmu${e.price ? ` (${fmtMoney(e.price)})` : ''}`}</button>
+          {youth && <button type="button" disabled={locked} onClick={() => onBuy(r.id, 'Y')} className={btnGhost}><GraduationCap className="h-4 w-4" />Do akademie ({cat})</button>}
+          <button type="button" onClick={() => onDismiss(r.id)} className={btnGhost}><X className="h-4 w-4" />Odložit</button>
+        </div>
+      ) : <p className="text-sm font-semibold text-slate-400">{st[r.status] || ''}</p>}
+    </div>
+  );
+}
+
+//@@BEFORE TransfersScreen
+/* ---- Přestupy → Skauting: skauti, vlastní zadání a reporty ---- */
+const SC_PRICE = [0, 100000, 500000, 1000000, 3000000, 10000000, 30000000, 100000000, 300000000];
+const SC_WAGE = [0, 2000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000];
+function ScoutingPanel({ game, act, locked }) {
+  const S = game.scouting || { staff: [], tasks: [], reports: [], extra: 0 };
+  const [goal, setGoal] = useState('mladez');
+  const [f, setF] = useState({ pos: '', ageMin: 14, ageMax: 18, minCa: 0, minPa: 0, maxPrice: 0, maxWage: 0, src: 'vse', country: '', nat: '', weeks: 4 });
+  const [rf, setRf] = useState('new');
+  const [sel, setSel] = useState(null);
+  useEscape(!!sel, () => setSel(null));
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const pickGoal = (k) => { setGoal(k); setF((x) => ({ ...x, ageMin: SC_GOALS[k].age[0], ageMax: SC_GOALS[k].age[1], minCa: 0, minPa: 0 })); };
+  const busy = new Set(S.tasks.filter((t) => t.active).map((t) => t.scout));
+  const free = S.staff.filter((x) => !busy.has(x.id)).length;
+  const base = scoutStaffBase(game);
+  const wageS = scoutWage(game);
+  const xi = Math.round(xiAvg(game));
+  const auto = goal === 'zaklad' ? `CA ≥ ${xi + 1}` : goal === 'rotace' ? `CA ${xi - 6}–${xi + 3}` : goal === 'mladez' ? `potenciál ≥ ${SC_GOALS.mladez.pa}` : 'bez omezení';
+  const reps = S.reports.filter((r) => (rf === 'new' ? r.status === 'new' || r.status === 'seen' : rf === 'buy' ? (r.status === 'new' || r.status === 'seen') && r.rec.lvl === 2 : true));
+  const nNew = S.reports.filter((r) => r.status === 'new' || r.status === 'seen').length;
+  const cur = sel ? S.reports.find((r) => r.id === sel) : null;
+  const scoutOf = (id) => S.staff.find((x) => x.id === id);
+  const stars = (q) => Math.max(1, Math.min(5, Math.round((q - 0.4) * 10)));
+  const inp = 'w-full rounded-lg border border-white/10 bg-slate-950 px-2 py-1.5 text-sm text-white';
+  const lab = 'mb-0.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-400';
+  const nats = [...new Set(['CZE', ...COUNTRY_LIST, ...Object.keys(CUP_NAMES).filter((k) => k !== 'MIX')])].sort((a, b) => natLabel(a).localeCompare(natLabel(b), 'cs'));
+  const submit = () => act((g) => createScoutTask(g, { goal, ...f }));
+  return (
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      <div className="space-y-4 xl:col-span-4">
+        <section className={`${cardCls} p-4`}>
+          <SectionTitle icon={Search} right={<span className="text-xs text-slate-400">{free} z {S.staff.length} volných</span>}>Skautský tým</SectionTitle>
+          <div className="space-y-1.5">
+            {S.staff.map((x, i) => {
+              const t = S.tasks.find((y) => y.active && y.scout === x.id);
+              return (
+                <div key={x.id} className="flex items-center gap-2 rounded-lg bg-black/20 px-2.5 py-1.5 text-sm">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-cyan-500/15 text-xs font-bold text-cyan-200">{initials(x.name)}</span>
+                  <div className="min-w-0 flex-1"><div className="truncate font-semibold text-white">{x.name}{i >= base && <span className="ml-1.5 text-[10px] font-bold uppercase text-amber-300">najatý</span>}</div><div className="truncate text-xs text-slate-500">{t ? scoutTaskLabel(t) : 'volný – čeká na zadání'}</div></div>
+                  <span className="shrink-0 text-xs tracking-tight text-amber-300" title={`Přesnost odhadů ${Math.round(x.q * 100)} %`}>{'★'.repeat(stars(x.q))}<span className="text-slate-600">{'★'.repeat(5 - stars(x.q))}</span></span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" disabled={(S.extra || 0) >= 2} onClick={() => act((g) => hireScout(g, true))} className={btnGhost}><UserPlus className="h-4 w-4" />Najmout skauta ({fmtMoney(wageS)}/týden)</button>
+            {(S.extra || 0) > 0 && <button type="button" onClick={() => act((g) => hireScout(g, false))} className={btnGhost}><UserMinus className="h-4 w-4" />Propustit</button>}
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Klub platí {base} {plural(base, 'skauta', 'skauty', 'skautů')} podle úrovně soutěže, další dva můžeš najmout. Každý skaut zvládne jedno zadání a zhruba jednou za 1–2 týdny pošle report do Schránky.</p>
+        </section>
+        <section className={`${cardCls} p-4`} aria-label="Nové skautské zadání">
+          <SectionTitle icon={Target}>Nové zadání</SectionTitle>
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-800 bg-slate-950/60 p-1" role="group" aria-label="Cíl zadání">
+            {Object.entries(SC_GOALS).map(([k, x]) => <button key={k} type="button" aria-pressed={goal === k} onClick={() => pickGoal(k)} className={`rounded-lg px-2 py-1.5 text-xs font-semibold ${goal === k ? 'fm-acc-bg' : 'text-slate-300 hover:bg-white/5'}`}>{x.label}</button>)}
+          </div>
+          <p className="mt-1.5 text-xs text-slate-400">{SC_GOALS[goal].desc} Automaticky: {auto}.</p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <label><span className={lab}>Pozice</span><select className={inp} value={f.pos} onChange={(e) => set('pos', e.target.value)}><option value="">Všechny</option>{POSITIONS.map((p) => <option key={p} value={p}>{POS_PLURAL[p]}</option>)}</select></label>
+            <label><span className={lab}>Zdroj</span><select className={inp} value={f.src} onChange={(e) => set('src', e.target.value)}>{Object.entries(SC_SRC).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label><span className={lab}>Věk od</span><input type="number" min={14} max={40} className={inp} value={f.ageMin} onChange={(e) => set('ageMin', +e.target.value)} /></label>
+            <label><span className={lab}>Věk do</span><input type="number" min={14} max={40} className={inp} value={f.ageMax} onChange={(e) => set('ageMax', +e.target.value)} /></label>
+            <label><span className={lab}>Min. CA (0 = auto)</span><input type="number" min={0} max={95} className={inp} value={f.minCa} onChange={(e) => set('minCa', +e.target.value)} /></label>
+            <label><span className={lab}>Min. potenciál</span><input type="number" min={0} max={99} className={inp} value={f.minPa} onChange={(e) => set('minPa', +e.target.value)} /></label>
+            <label><span className={lab}>Max. cena</span><select className={inp} value={f.maxPrice} onChange={(e) => set('maxPrice', +e.target.value)}>{SC_PRICE.map((v) => <option key={v} value={v}>{v ? fmtMoney(v) : 'Bez limitu'}</option>)}</select></label>
+            <label><span className={lab}>Max. plat týdně</span><select className={inp} value={f.maxWage} onChange={(e) => set('maxWage', +e.target.value)}>{SC_WAGE.map((v) => <option key={v} value={v}>{v ? fmtMoney(v) : 'Bez limitu'}</option>)}</select></label>
+            <label><span className={lab}>Země soutěže</span><select className={inp} value={f.country} onChange={(e) => set('country', e.target.value)}><option value="">Libovolná</option>{COUNTRY_LIST.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}</select></label>
+            <label><span className={lab}>Národnost</span><select className={inp} value={f.nat} onChange={(e) => set('nat', e.target.value)}><option value="">Libovolná</option>{nats.map((c) => <option key={c} value={c}>{natLabel(c)}</option>)}</select></label>
+            <label className="col-span-2"><span className={lab}>Délka zadání</span><select className={inp} value={f.weeks} onChange={(e) => set('weeks', +e.target.value)}>{SC_DUR.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          </div>
+          <button type="button" disabled={!free} onClick={submit} className={`${btnPrimary} mt-3 w-full`}><Search className="h-4 w-4" />{free ? 'Zadat skautovi' : 'Žádný volný skaut'}</button>
+        </section>
+      </div>
+      <div className="space-y-4 xl:col-span-8">
+        <section className={`${cardCls} p-4`}>
+          <SectionTitle icon={Activity} right={<span className="text-xs text-slate-400">{S.tasks.filter((t) => t.active).length} aktivních</span>}>Zadání skautů</SectionTitle>
+          {!S.tasks.length && <p className="py-4 text-center text-sm text-slate-500">Zatím žádné zadání. Vyber cíl a filtry vlevo a pošli skauta do terénu.</p>}
+          <div className="space-y-1.5">
+            {S.tasks.map((t) => {
+              const sc = scoutOf(t.scout);
+              const every = Math.round(6 + (1 - (sc ? sc.q : 0.6)) * 8);
+              return (
+                <div key={t.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-sm ${t.active ? 'bg-black/25' : 'bg-black/10 opacity-60'}`}>
+                  <span className="rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[11px] font-bold text-cyan-200">{SC_GOALS[t.goal] ? SC_GOALS[t.goal].short : ''}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold text-white">{scoutTaskLabel(t)}</div>
+                    <div className="truncate text-xs text-slate-500">{sc ? sc.name : 'Skaut'} · {[t.minCa ? `CA ≥ ${t.minCa}` : '', t.minPa ? `potenciál ≥ ${t.minPa}` : '', t.maxPrice ? `cena do ${fmtMoney(t.maxPrice)}` : '', t.maxWage ? `plat do ${fmtMoney(t.maxWage)}` : '', t.country ? countryName(t.country) : '', t.nat ? natLabel(t.nat) : ''].filter(Boolean).join(' · ') || 'bez dalších filtrů'}{t.until ? ` · do ${fmtDateCz(t.until, true)}` : ' · průběžně'}</div>
+                  </div>
+                  {t.active && <div className="w-24"><Bar value={(t.prog / every) * 100} cls="bg-cyan-400" /><div className="mt-0.5 text-[10px] text-slate-500">další report</div></div>}
+                  <span className="shrink-0 text-xs text-slate-300"><b className="text-white">{t.found}</b> {plural(t.found, 'report', 'reporty', 'reportů')}</span>
+                  <button type="button" onClick={() => act((g) => stopScoutTask(g, t.id))} className="shrink-0 rounded-md border border-slate-700 px-2 py-0.5 text-xs text-slate-300 hover:bg-slate-800">{t.active ? 'Ukončit' : 'Odstranit'}</button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+        <section className={`${cardCls} p-4`}>
+          <SectionTitle icon={Newspaper} right={<div className="flex gap-1">{[['new', `Aktuální (${nNew})`], ['buy', 'Doporučené'], ['all', 'Všechny']].map(([k, l]) => <button key={k} type="button" onClick={() => setRf(k)} className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${rf === k ? 'bg-slate-200 text-slate-900' : 'bg-slate-800/70 text-slate-300 hover:bg-slate-700'}`}>{l}</button>)}</div>}>Skautské reporty</SectionTitle>
+          <div className="fm-scroll overflow-x-auto">
+            <table className="w-full text-sm" style={{ minWidth: 640 }}>
+              <thead className="border-b border-slate-800"><tr><th className={thCls}>Poz.</th><th className={thCls}>Hráč</th><th className={`${thCls} text-right`}>Věk</th><th className={`${thCls} text-right`}>CA</th><th className={`${thCls} text-right`}>Pot.</th><th className={`${thCls} text-right`}>Cena · plat</th><th className={thCls}>Skaut radí</th></tr></thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {!reps.length && <tr><td colSpan={7} className="py-6 text-center text-slate-500">{S.tasks.some((t) => t.active) ? 'Skauti zatím pracují – první reporty dorazí během pár dní.' : 'Žádné reporty. Zadej skautům práci.'}</td></tr>}
+                {reps.map((r) => {
+                  const p = r.entry.player; const dim = !(r.status === 'new' || r.status === 'seen');
+                  return (
+                    <tr key={r.id} className={`hover:bg-slate-800/40 ${dim ? 'opacity-50' : ''}`}>
+                      <td className={tdCls}><PosBadge pos={p.pos} /></td>
+                      <td className={tdCls}><button type="button" onClick={() => setSel(r.id)} className="text-left font-semibold text-white hover:text-sky-300 hover:underline">{p.name}</button><div className="max-w-[240px] truncate text-xs text-slate-500">{natLabel(p.nat)} · {r.entry.sourceName}{r.entry.loan ? ' · hostování' : ''}</div></td>
+                      <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
+                      <td className={`${tdCls} whitespace-nowrap text-right font-bold tabular-nums text-white`}>{fmtRange(r.est.ca)}</td>
+                      <td className={`${tdCls} whitespace-nowrap text-right font-semibold tabular-nums text-fuchsia-300`}>{fmtRange(r.est.pa)}</td>
+                      <td className={`${tdCls} whitespace-nowrap text-right tabular-nums`}><div className="text-slate-200">{r.entry.price ? fmtMoney(r.entry.price) : 'zdarma'}</div><div className="text-xs text-slate-500">{fmtMoney(p.wage)} týdně</div></td>
+                      <td className={tdCls}><div className="flex items-center gap-1"><ScoutRecChip rec={r.rec} /><button type="button" onClick={() => setSel(r.id)} aria-label={`Detail reportu – ${p.name}`} title="Detail reportu" className="rounded-md p-1 text-cyan-200 hover:bg-cyan-500/20"><ChevronRight className="h-4 w-4" /></button></div></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Atributy jsou na škále 0–50 a jde o odhad – čím lepší skaut a starší hráč, tím přesnější. Reporty platí asi 2,5 měsíce.</p>
+        </section>
+      </div>
+      {cur && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-2 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Skautský report – ${cur.entry.player.name}`} onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
+          <div className="fm-scroll max-h-[94vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 p-4 shadow-2xl" style={{ background: 'rgba(11,15,23,.98)' }}>
+            <div className="flex items-center justify-between gap-2"><h3 className="fm-display flex items-center gap-2 text-lg font-bold text-white"><Search className="h-5 w-5 text-cyan-300" />Skautský report</h3><button type="button" onClick={() => setSel(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Zavřít"><X className="h-5 w-5" /></button></div>
+            <ScoutReportView game={game} r={cur} locked={locked} onBuy={(id, dest) => { if (act((g) => buyScouted(g, id, dest))) setSel(null); }} onDismiss={(id) => { act((g) => dismissReport(g, id)); setSel(null); }} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+//@@BEFORE YouthScreen
+function useEscape(on, fn) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  useEffect(() => {
+    if (!on) return undefined;
+    const k = (e) => { if (e.key === 'Escape') { e.stopPropagation(); ref.current(); } };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, [on]);
+}
+/* ---- Mládež: nábor dětí (1× za sezónu) ---- */
+function RecruitDialog({ game, act, onClose }) {
+  const A = game.academy;
+  const R = recruitInfo(game);
+  const pool = (A.recruit && A.recruit.pool) || [];
+  const [lo, setLo] = useState(6);
+  const [hi, setHi] = useState(11);
+  const [bud, setBud] = useState(R.ref);
+  const [picks, setPicks] = useState({});
+  useEscape(true, onClose);
+  useEffect(() => { setPicks(Object.fromEntries(pool.map((p) => [p.id, ycatOfAge(p.age)]))); }, [pool.map((p) => p.id).join(',')]);
+  const pv = recruitPreview(game, bud);
+  const step = Math.max(100, Math.round((R.max - R.min) / 100 / 100) * 100);
+  const chosen = pool.filter((p) => picks[p.id]);
+  const cnt = {};
+  chosen.forEach((p) => { cnt[picks[p.id]] = (cnt[picks[p.id]] || 0) + 1; });
+  const over = Object.entries(cnt).filter(([c, n]) => A.sq[c].length + n > ymaxOf(c)).map(([c]) => c);
+  const run = () => act((g) => runRecruit(g, lo, hi, bud));
+  const sign = (all) => { if (act((g) => signRecruits(g, all ? Object.fromEntries(chosen.map((p) => [p.id, picks[p.id]])) : {}))) onClose(); };
+  const catsFor = (age) => [...YCATS].reverse().filter((c) => YAGE[c] >= age);
+  const sel = 'rounded-md border border-white/15 bg-slate-950 px-1.5 py-1 text-xs text-white';
+  return (
+    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-2 text-sm backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Nábor dětí" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'rgba(11,15,23,.98)' }}>
+        <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-lime-500/15 text-lime-300"><Sprout className="h-5 w-5" /></span>
+          <div className="min-w-0 flex-1 leading-tight"><div className="fm-display text-lg font-bold text-white">Nábor dětí {seasonLabel(game.season)}</div><div className="text-xs text-slate-400">Jednou za sezónu · od začátku sezóny do {fmtDateCz(R.until, true)} · akademie {Math.round(academyQuality(game) * 100)} %</div></div>
+          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Zavřít"><X className="h-5 w-5" /></button>
+        </header>
+        <div className="fm-scroll min-h-0 flex-1 overflow-y-auto p-4">
+          {pool.length ? (
+            <>
+              <p className="mb-2 text-slate-300">Nábor přivedl {pool.length} {plural(pool.length, 'dítě', 'děti', 'dětí')}. Vyber, koho přijmeš, a zařaď ho do kategorie. Mladší dítě může hrát i za starší kategorii.</p>
+              <div className="fm-scroll overflow-x-auto">
+                <table className="w-full text-sm" style={{ minWidth: 560 }}>
+                  <thead className="border-b border-white/10"><tr><th className={`${thCls} w-8`}><span className="sr-only">Přijmout</span></th><th className={thCls}>Dítě</th><th className={`${thCls} text-right`}>Věk</th><th className={thCls}>Poz.</th><th className={`${thCls} text-right`}>CA</th><th className={`${thCls} text-right`}>Potenciál</th><th className={thCls}>Kategorie</th></tr></thead>
+                  <tbody className="divide-y divide-white/5">
+                    {[...pool].sort((a, b) => b.pa - a.pa).map((p) => {
+                      const [a1, b1] = paEstimate(p);
+                      const on = !!picks[p.id];
+                      return (
+                        <tr key={p.id} className={p.wk ? 'bg-amber-400/5' : ''}>
+                          <td className={tdCls}><input type="checkbox" aria-label={`Přijmout ${p.name}`} checked={on} onChange={() => setPicks((x) => ({ ...x, [p.id]: on ? null : ycatOfAge(p.age) }))} className="h-4 w-4 accent-emerald-500" /></td>
+                          <td className={tdCls}><div className="flex items-center gap-1.5 font-semibold text-white"><span className="truncate">{p.name}</span>{p.wk ? <WkBadge small /> : p.pa >= 75 ? <span className="rounded bg-fuchsia-500/20 px-1 text-[10px] font-bold text-fuchsia-200">talent</span> : null}</div><div className="text-xs text-slate-500">{natLabel(p.nat)}</div></td>
+                          <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
+                          <td className={tdCls}><PosBadge pos={p.pos} /></td>
+                          <td className={`${tdCls} text-right font-bold tabular-nums text-white`}>{p.ovr}</td>
+                          <td className={`${tdCls} text-right font-semibold tabular-nums ${p.wk ? 'text-amber-300' : 'text-fuchsia-300'}`}>{a1 === b1 ? a1 : `${a1}–${b1}`}</td>
+                          <td className={tdCls}><select aria-label={`Kategorie – ${p.name}`} disabled={!on} className={sel} value={picks[p.id] || ycatOfAge(p.age)} onChange={(e) => { const v = e.target.value; setPicks((x) => ({ ...x, [p.id]: v })); }}>{catsFor(p.age).map((c) => <option key={c} value={c}>{c}{KID_LABEL[c] ? ` · ${KID_LABEL[c]}` : ''} ({A.sq[c].length}/{ymaxOf(c)})</option>)}</select></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {over.length > 0 && <p className="mt-2 text-xs text-rose-300">Přeplněné kategorie: {over.join(', ')} – někoho zařaď jinam nebo nepřijímej.</p>}
+            </>
+          ) : (
+            <>
+              {!R.open && <div className="mb-3 flex items-center gap-2 rounded-lg border border-slate-600/40 bg-white/5 px-3 py-2 text-slate-300"><Lock className="h-4 w-4 shrink-0" />{R.why}</div>}
+              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Věk dětí</div>
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Předvolby věku">
+                {RECRUIT_PRESETS.map(([a, b, l]) => <button key={l} type="button" aria-pressed={lo === a && hi === b} onClick={() => { setLo(a); setHi(b); }} className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${lo === a && hi === b ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{l}</button>)}
+              </div>
+              <div className="mt-2 flex items-center gap-2 text-xs text-slate-300">
+                <label className="flex items-center gap-1.5">od<select aria-label="Věk od" className={sel} value={lo} onChange={(e) => { const v = +e.target.value; setLo(v); if (hi < v) setHi(v); }}>{Array.from({ length: 12 }, (_, i) => i + 6).map((v) => <option key={v} value={v}>{v} let</option>)}</select></label>
+                <label className="flex items-center gap-1.5">do<select aria-label="Věk do" className={sel} value={hi} onChange={(e) => { const v = +e.target.value; setHi(v); if (lo > v) setLo(v); }}>{Array.from({ length: 12 }, (_, i) => i + 6).map((v) => <option key={v} value={v}>{v} let</option>)}</select></label>
+                <span className="text-slate-500">→ kategorie {ycatOfAge(lo)}{ycatOfAge(hi) !== ycatOfAge(lo) ? `–${ycatOfAge(hi)}` : ''}</span>
+              </div>
+              <div className="mt-4 mb-1 flex items-center justify-between text-xs"><span className="font-semibold uppercase tracking-wide text-slate-400">Investice do náboru</span><b className="fm-display text-lg text-white">{fmtMoney(bud)}</b></div>
+              <input type="range" min={R.min} max={R.max} step={step} value={clamp(bud, R.min, R.max)} onChange={(e) => setBud(+e.target.value)} aria-label="Rozpočet náboru" className="w-full" style={{ accentColor: 'var(--acc)' }} />
+              <div className="flex justify-between text-[11px] text-slate-500"><span>{fmtMoney(R.min)}</span><span>doporučeno {fmtMoney(R.ref)}</span><span>{fmtMoney(R.max)}</span></div>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <StatTile label="Očekávaný počet dětí" value={`${pv.lo}–${pv.hi}`} />
+                <StatTile label="Šance na talent" value={`${Math.round(pv.talent * 100)} %`} tone="text-fuchsia-300" sub="potenciál 75+" />
+                <StatTile label="Zázračné dítě" value={`${(pv.wk * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} %`} tone="text-amber-300" sub="na každé dítě" />
+              </div>
+              <p className="mt-2 text-xs text-slate-500">Vyšší investice znamená víc dětí a větší šanci na talent. Kvalita akademie zvedá potenciál. Pokladna po náboru: <b className={game.balance - bud < 0 ? 'text-rose-300' : 'text-slate-300'}>{fmtMoney(game.balance - bud)}</b>.</p>
+            </>
+          )}
+        </div>
+        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-white/10 px-4 py-2.5">
+          {pool.length ? (
+            <>
+              <span className="mr-auto text-xs text-slate-400">Vybráno {chosen.length} z {pool.length}</span>
+              <button type="button" onClick={() => sign(false)} className={btnGhost}>Nepřijmout nikoho</button>
+              <button type="button" disabled={!chosen.length || over.length > 0} onClick={() => sign(true)} className={btnPrimary}><Check className="h-4 w-4" />Přijmout vybrané ({chosen.length})</button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={onClose} className={btnGhost}>Zavřít</button>
+              <button type="button" disabled={!R.open || game.balance < bud} onClick={run} className={btnPrimary}><Sprout className="h-4 w-4" />Spustit nábor ({fmtMoney(bud)})</button>
+            </>
+          )}
+        </footer>
+      </div>
+    </div>
+  );
+}
+/* ---- Mládež: přehrávání zápasu dětské / mládežnické kategorie ---- */
+function YouthMatchViewer({ game, cat, x, len, title, onClose }) {
+  const [t, setT] = useState(0);
+  const [run, setRun] = useState(true);
+  const [sp, setSp] = useState(3);
+  useEscape(true, onClose);
+  const ref = useRef({ run, sp, len });
+  ref.current = { run, sp, len };
+  useEffect(() => {
+    let raf; let last = performance.now();
+    const loop = (now) => {
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      const c = ref.current;
+      if (c.run) setT((v) => { const n = Math.min(c.len + 0.5, v + dt * c.sp); if (n >= c.len + 0.5) setRun(false); return n; });
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  const H = CLUB_BY_ID[x.h]; const Aw = CLUB_BY_ID[x.a];
+  const ev = x.ev || [];
+  const shown = ev.filter((e) => e.m <= t);
+  const hs = shown.filter((e) => e.k === 'goal' && e.s === 'h').length;
+  const as = shown.filter((e) => e.k === 'goal' && e.s === 'a').length;
+  const done = t >= len;
+  const nx = ev.find((e) => e.m > t);
+  const lastE = shown[shown.length - 1];
+  const wx = 50 + Math.sin(t * 0.9) * 26 + Math.sin(t * 2.3) * 8;
+  const wy = 32 + Math.sin(t * 1.3 + 1) * 16;
+  let bx = wx; let by = wy;
+  if (nx && nx.m - t < 1.5) { const k = clamp(1 - (nx.m - t) / 1.5, 0, 1); const gx = nx.s === 'h' ? 88 : 12; bx = wx + (gx - wx) * k; by = wy + (32 - wy) * k; }
+  const flash = lastE && lastE.k === 'goal' && t - lastE.m < 1.2;
+  if (flash) { bx = lastE.s === 'h' ? 97 : 3; by = 32; }
+  const n = isKidCat(cat) ? 7 : 11;
+  const dots = (side) => Array.from({ length: n }, (_, i) => {
+    const row = i === 0 ? 0 : Math.ceil(i / 3);
+    const col = i === 0 ? 1 : (i - 1) % 3;
+    const bx0 = i === 0 ? 4 : 14 + row * (n === 7 ? 13 : 9);
+    const y0 = i === 0 ? 32 : 12 + col * 20;
+    const x0 = side === 'h' ? bx0 : 100 - bx0;
+    return [clamp(x0 + (bx - 50) * 0.25 + Math.sin(t * 1.7 + i) * 1.5, 2, 98), clamp(y0 + (by - 32) * 0.2 + Math.cos(t * 1.4 + i) * 1.5, 3, 61)];
+  });
+  const kc = kitColors(x.h, x.a);
+  const icon = { goal: '⚽', save: '🧤', post: '🥅', chance: '•' };
+  const txt = (e) => { const tm = e.s === 'h' ? H : Aw; const nm = tm ? tm.nick : ''; return e.k === 'goal' ? `GÓL! ${e.n || ''} (${nm})` : e.k === 'save' ? `Zákrok brankáře – šance týmu ${nm}` : e.k === 'post' ? `Tyč! ${nm} těsně neskóroval` : `Šance pro ${nm}`; };
+  return (
+    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Zápas ${cat}`} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'rgba(11,15,23,.98)' }}>
+        <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-4 py-2">
+          <MonitorPlay className="h-4 w-4 text-lime-300" />
+          <div className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-200">{title} · {cat}{KID_LABEL[cat] ? ` – ${KID_LABEL[cat]}` : ''} · {len} min</div>
+          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Zavřít"><X className="h-5 w-5" /></button>
+        </header>
+        <div className="flex items-center justify-center gap-3 px-4 py-2">
+          <ClubBadge club={H} size="sm" /><span className="min-w-0 flex-1 truncate text-right font-semibold text-white">{H ? H.nick : ''}</span>
+          <span className="fm-display rounded-lg bg-black/40 px-3 py-0.5 text-2xl font-bold tabular-nums text-white" aria-live="polite">{hs}:{as}</span>
+          <span className="min-w-0 flex-1 truncate font-semibold text-white">{Aw ? Aw.nick : ''}</span><ClubBadge club={Aw} size="sm" />
+        </div>
+        <div className="relative mx-4 overflow-hidden rounded-xl border border-white/10">
+          <svg viewBox="0 0 100 64" className="block h-auto w-full" role="img" aria-label={`Minuta ${Math.min(len, Math.floor(t))}, stav ${hs}:${as}`}>
+            {Array.from({ length: 10 }, (_, i) => <rect key={i} x={i * 10} y="0" width="10" height="64" fill={i % 2 ? '#166534' : '#15803d'} />)}
+            <g fill="none" stroke="rgba(255,255,255,.55)" strokeWidth=".4"><rect x="1" y="1" width="98" height="62" /><line x1="50" y1="1" x2="50" y2="63" /><circle cx="50" cy="32" r="7" /><rect x="1" y="20" width="10" height="24" /><rect x="89" y="20" width="10" height="24" /><rect x="0" y="28" width="1" height="8" /><rect x="99" y="28" width="1" height="8" /></g>
+            {dots('h').map(([px, py], i) => <circle key={`h${i}`} cx={px} cy={py} r="1.7" fill={kc.home[0]} stroke="#0f172a" strokeWidth=".3" />)}
+            {dots('a').map(([px, py], i) => <circle key={`a${i}`} cx={px} cy={py} r="1.7" fill={kc.away[0]} stroke="#0f172a" strokeWidth=".3" />)}
+            <circle cx={bx} cy={by} r="1.1" fill="#fff" stroke="#111" strokeWidth=".25" />
+          </svg>
+          {flash && <div className="pointer-events-none absolute inset-0 grid place-items-center"><span className="fm-display rounded-xl bg-black/60 px-5 py-1 text-3xl font-black tracking-widest text-amber-300">GÓL!</span></div>}
+          <span className="absolute left-2 top-2 rounded-md bg-black/60 px-2 py-0.5 text-xs font-bold tabular-nums text-white">{done ? 'KONEC' : `${Math.floor(t)}′`}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2">
+          <button type="button" onClick={() => { if (done) { setT(0); setRun(true); } else setRun(!run); }} className={`${btnGhost} py-1`} aria-label={run ? 'Pozastavit přehrávání' : 'Přehrát'}>{run ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}{done ? 'Znovu' : run ? 'Pauza' : 'Hrát'}</button>
+          <div className="flex rounded-lg bg-black/30 p-0.5" role="group" aria-label="Rychlost">{[1, 3, 10].map((s) => <button key={s} type="button" aria-pressed={sp === s} onClick={() => setSp(s)} className={`rounded-md px-2 py-1 text-xs font-bold ${sp === s ? 'bg-emerald-500 text-slate-950' : 'text-slate-200 hover:bg-white/10'}`}>{s}×</button>)}</div>
+          <button type="button" onClick={() => { setT(len + 0.5); setRun(false); }} className={`${btnGhost} ml-auto py-1`}><SkipForward className="h-4 w-4" />Výsledek</button>
+        </div>
+        <div className="fm-scroll min-h-0 flex-1 overflow-y-auto border-t border-white/10 px-4 py-2" style={{ minHeight: 90 }}>
+          {!shown.length && <p className="py-2 text-center text-xs text-slate-500">Zápas začíná…</p>}
+          {[...shown].reverse().map((e, i) => <div key={i} className={`flex items-center gap-2 py-0.5 text-xs ${e.k === 'goal' ? 'font-bold text-amber-200' : 'text-slate-300'}`}><span className="w-8 shrink-0 text-right tabular-nums text-slate-500">{e.m}′</span><span>{icon[e.k]}</span><span className="min-w-0 truncate">{txt(e)}</span></div>)}
+          {done && x.pen && <div className="py-1 text-xs font-bold text-sky-200">Rozhodly penalty: postupuje {CLUB_BY_ID[x.pen === 'h' ? x.h : x.a] ? CLUB_BY_ID[x.pen === 'h' ? x.h : x.a].nick : ''}.</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+/* ---- Mládež: dětské turnaje kategorie ---- */
+function YouthTours({ game, cat, onWatch }) {
+  const A = game.academy;
+  const tours = (A.tours || []).filter((T) => T.cat === cat && T.season === game.season);
+  const me = game.clubId;
+  const nick = (id) => (CLUB_BY_ID[id] ? CLUB_BY_ID[id].nick : id);
+  const stL = { A: 'Sk. A', B: 'Sk. B', SF: 'Semifinále', '3': 'O 3. místo', F: 'Finále' };
+  if (!tours.length) return <p className="py-3 text-center text-xs text-slate-500">Kategorie {cat} letos žádný turnaj nehraje.</p>;
+  return (
+    <div className="space-y-2" aria-label={`Turnaje ${cat}`}>
+      {tours.map((T) => (
+        <div key={T.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+          <div className="flex items-center gap-1.5 text-xs"><Medal className="h-3.5 w-3.5 shrink-0 text-lime-300" /><span className="min-w-0 flex-1 truncate font-semibold text-white">{T.name}</span>{T.done ? <span className={`shrink-0 rounded px-1.5 font-bold ${T.place === 1 ? 'bg-amber-400 text-slate-950' : 'bg-lime-500/15 text-lime-200'}`}>{T.place}. místo</span> : <span className="shrink-0 text-slate-500">{fmtDateCz(T.date, true)}</span>}</div>
+          {!T.done && <div className="mt-1 text-[11px] text-slate-500">8 týmů: {T.teams.map(nick).join(', ')}</div>}
+          {T.done && (
+            <div className="mt-1 space-y-0.5">
+              {T.m.filter((x) => x.h === me || x.a === me || x.st === 'F').map((x, i) => {
+                const mine = x.h === me || x.a === me;
+                return (
+                  <div key={i} className={`flex items-center gap-1 rounded px-1 py-0.5 text-[11px] ${mine ? 'fm-acc-soft' : ''}`}>
+                    <span className="w-16 shrink-0 text-slate-500">{stL[x.st]}</span>
+                    <span className="min-w-0 flex-1 truncate text-slate-200">{nick(x.h)} – {nick(x.a)}</span>
+                    <b className="shrink-0 tabular-nums text-white">{x.hg}:{x.ag}{x.pen ? ' pen.' : ''}</b>
+                    {mine && x.ev && <button type="button" onClick={() => onWatch({ x, len: YT_LEN[cat] || 30, title: `${T.name} · ${stL[x.st]}` })} className="shrink-0 rounded p-0.5 text-lime-300 hover:bg-white/10" aria-label={`Sledovat zápas ${nick(x.h)} – ${nick(x.a)}`}><MonitorPlay className="h-3.5 w-3.5" /></button>}
+                  </div>
+                );
+              })}
+              <div className="pt-0.5 text-[11px] text-slate-500">Vítěz: <b className="text-slate-300">{nick(T.win)}</b></div>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}

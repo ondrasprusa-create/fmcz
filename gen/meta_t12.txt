@@ -1,0 +1,33 @@
+# file|name|nick|short|region|color|color2|base|budgetMil|stadium
+t1_slavia|SK Slavia Praha|Slavia|SLA|PHA|#dc2626|#f8fafc|76|300|Fortuna Arena
+t1_sparta|AC Sparta Praha|Sparta|SPA|PHA|#991b1b|#facc15|75.5|280|epet ARENA
+t1_plzen|FC Viktoria Plzeň|Plzeň|PLZ|PLK|#1d4ed8|#dc2626|74|190|Doosan Arena
+t1_banik|FC Baník Ostrava|Baník|BAN|MSK|#0ea5e9|#f8fafc|70|110|Městský stadion Ostrava-Vítkovice
+t1_liberec|FC Slovan Liberec|Liberec|LIB|LBK|#1e40af|#f8fafc|69|70|Stadion U Nisy
+t1_jablonec|FK Jablonec|Jablonec|JAB|LBK|#16a34a|#f8fafc|68.5|60|Stadion Střelnice
+t1_sigma|SK Sigma Olomouc|Sigma|SIG|OLK|#2563eb|#f8fafc|68|55|Andrův stadion
+t1_hradec|FC Hradec Králové|Hradec|HKR|HKK|#000000|#facc15|68|50|Malšovická aréna
+t1_boleslav|FK Mladá Boleslav|Boleslav|MBO|STC|#0f766e|#f8fafc|66.5|45|Lokotrans Aréna
+t1_bohemians|Bohemians Praha 1905|Bohemians|BOH|PHA|#15803d|#f8fafc|66|40|Ďolíček
+t1_teplice|FK Teplice|Teplice|TEP|ULK|#facc15|#1e3a8a|65.5|40|AGC Aréna Na Stínadlech
+t1_pardubice|FK Pardubice|Pardubice|PAR|PAK|#b91c1c|#f8fafc|65|45|CFIG Arena
+t1_slovacko|1. FC Slovácko|Slovácko|SLO|ZLK|#1e3a8a|#f8fafc|64|35|Městský fotbalový stadion Miroslava Valenty
+t1_zlin|FC Zlín|Zlín|ZLN|ZLK|#facc15|#1d4ed8|63.5|30|Letná
+t1_zbrojovka|FC Zbrojovka Brno|Zbrojovka|ZBR|JHM|#dc2626|#f8fafc|65|40|Městský fotbalový stadion Srbská
+t1_artis|SK Artis Brno|Artis|ART|JHM|#f97316|#0f172a|63|30|Stadion SK Líšeň
+t2_karvina|MFK Karviná|Karviná|KAR|MSK|#16a34a|#f8fafc|61|22|Městský stadion Karviná
+t2_dukla|FK Dukla Praha|Dukla|DUK|PHA|#facc15|#991b1b|60.5|20|Stadion Juliska
+t2_opava|Slezský FC Opava|Opava|OPA|MSK|#facc15|#0f172a|59|15|Stadion v Městských sadech
+t2_pribram|1. FK Příbram|Příbram|PŘÍ|STC|#1d4ed8|#f8fafc|58.5|14|Stadion Na Litavce
+t2_zizkov|FK Viktoria Žižkov|Žižkov|ŽIŽ|PHA|#dc2626|#f8fafc|57.5|12|FK Viktoria Stadion
+t2_jihlava|FC Vysočina Jihlava|Jihlava|JIH|VYS|#1e3a8a|#f8fafc|57|12|Stadion v Jiráskově ulici
+t2_taborsko|FC Silon Táborsko|Táborsko|TÁB|JHC|#1d4ed8|#f8fafc|57|10|Stadion Kvapilova
+t2_usti|FK Ústí nad Labem|Ústí|ÚST|ULK|#1d4ed8|#f8fafc|57|10|Městský stadion Ústí nad Labem
+t2_trinec|FK Fotbal Třinec|Třinec|TŘI|MSK|#dc2626|#f8fafc|57|10|Stadion Rudolfa Labaje
+t2_prostejov|1. SK Prostějov|Prostějov|PRO|OLK|#1e3a8a|#f8fafc|56|10|Stadion Za Místním nádražím
+t2_vlasim|FC Sellier & Bellot Vlašim|Vlašim|VLA|STC|#1e40af|#facc15|56|9|Stadion Kollárova
+t2_kladno|SK Kladno|Kladno|KLA|STC|#1d4ed8|#f8fafc|55.5|8|Stadion Františka Kloze
+t2_ceskalipa|FK Arsenal Česká Lípa|Česká Lípa|ČLÍ|LBK|#dc2626|#facc15|55.5|8|Městský stadion Česká Lípa
+#gen|SK Hanácká Slavia Kroměříž|Kroměříž|KRO|ZLK|#dc2626|#f8fafc|55.5|8|Stadion Kroměříž
+#gen|SK Slavia Praha B|Slavia B|SLB|PHA|#dc2626|#f8fafc|57|6|Stadion Evžena Rošického
+#gen|FC Baník Ostrava B|Baník B|BAB|MSK|#0ea5e9|#f8fafc|55|5|Stadion Bazaly

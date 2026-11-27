@@ -1,0 +1,609 @@
+//@@SUB
+  GripVertical, Undo2, Smile, Meh, Frown,
+=>>
+  GripVertical, Undo2, Smile, Meh, Frown, Dumbbell, GraduationCap,
+//@@SUB
+  const key = `${p.sd ?? p.name}|${p.ovr}|${p.age}|${p.pos}|${p.h}|${(p.tr || []).join(',')}`;
+=>>
+  const key = `${p.sd ?? p.name}|${p.ovr}|${p.age}|${p.pos}|${p.h}|${(p.tr || []).join(',')}|${p.ad ? ATTR_KEYS.map((k) => Math.round((p.ad[k] || 0) * 4)).join('.') : ''}`;
+//@@SUB
+  (p.tr || []).forEach((t) => Object.entries(TRAIT_ATTR[t] || {}).forEach(([k, v]) => { a[k] += v; }));
+=>>
+  (p.tr || []).forEach((t) => Object.entries(TRAIT_ATTR[t] || {}).forEach(([k, v]) => { a[k] += v; }));
+  if (p.ad) ATTR_KEYS.forEach((k) => { a[k] += p.ad[k] || 0; });
+//@@AFTER developmentTick
+/* ==========================================================================
+   TRÉNINK (týdenní cyklus) A AKADEMIE MLÁDEŽE U14–U19
+   ========================================================================== */
+const TEAM_FOCUS = {
+  utok: { label: 'Útočná fáze a zakončení', short: 'Útok', attrs: ['fin', 'dri', 'fir', 'cro'], att: 1.02, desc: 'Kombinace ve finální třetině a zakončení. V zápasech o kousek nebezpečnější útok.' },
+  obrana: { label: 'Obranná organizace', short: 'Obrana', attrs: ['ant', 'str', 'hea', 'dec'], def: 1.02, desc: 'Posun obrany, napadání a krytí prostoru. V zápasech pevnější obrana.' },
+  taktika: { label: 'Taktická souhra', short: 'Souhra', attrs: ['dec', 'pas', 'wor'], coh: 1.6, desc: 'Herní automatismy a pohyb bez míče. Taktická souhra týmu roste rychleji.' },
+  fyzicka: { label: 'Fyzická příprava', short: 'Fyzička', attrs: ['pac', 'sta', 'str'], drain: 0.95, rec: 0.92, desc: 'Kondice a síla. V zápasech menší únava, mezi zápasy ale pomalejší zotavení.' },
+  standardy: { label: 'Standardní situace', short: 'Standardky', attrs: ['cro', 'hea', 'fin'], att: 1.01, def: 1.01, desc: 'Rohy, volné kopy a jejich bránění. Drobný bonus v útoku i v obraně.' },
+  regenerace: { label: 'Regenerace', short: 'Regenerace', attrs: [], rec: 1.3, inj: 0.4, growth: 0.35, desc: 'Lehký trénink, masáže a odpočinek. Rychlé zotavení a malé riziko zranění, hráči se ale skoro nezlepšují.' },
+};
+const TRAIN_INT = {
+  low: { label: 'Nízká', growth: 0.7, inj: 0.5, rec: 1.12, tired: 0, desc: 'Šetří síly a snižuje riziko zranění, hráči se zlepšují pomaleji.' },
+  mid: { label: 'Střední', growth: 1, inj: 1, rec: 1, tired: 1.5, desc: 'Vyvážený poměr mezi zlepšováním a únavou.' },
+  high: { label: 'Vysoká', growth: 1.35, inj: 1.9, rec: 0.85, tired: 4, desc: 'Atributy rostou rychleji, hráči jsou ale unavenější a častěji se zraní.' },
+};
+const IND_FOCUS = {
+  '': { label: 'Bez zaměření', attrs: [] },
+  fin: { label: 'Zakončení', attrs: ['fin'] },
+  pas: { label: 'Přihrávky', attrs: ['pas', 'dec'] },
+  pac: { label: 'Rychlost', attrs: ['pac', 'sta'] },
+  def: { label: 'Bránění', attrs: ['ant', 'str'] },
+  dri: { label: 'Vedení míče', attrs: ['dri', 'fir'] },
+  cro: { label: 'Centry', attrs: ['cro'] },
+  hea: { label: 'Hlavičkování', attrs: ['hea', 'str'] },
+  men: { label: 'Mentální síla', attrs: ['dec', 'ant', 'lea', 'wor'] },
+};
+const AD_CAP = 14;
+const trainOf = (g) => g.training || { focus: 'taktika', int: 'mid' };
+const focusOf = (g) => TEAM_FOCUS[trainOf(g).focus] || TEAM_FOCUS.taktika;
+const intOf = (g) => TRAIN_INT[trainOf(g).int] || TRAIN_INT.mid;
+function trainPrep(g) { const F = focusOf(g); return { att: F.att || 1, def: F.def || 1, drain: F.drain || 1 }; }
+function trainRecovery(g) { return intOf(g).rec * (focusOf(g).rec || 1); }
+function trainInjK(g) { return intOf(g).inj * (focusOf(g).inj || 1); }
+function trainCohK(g) { return focusOf(g).coh || 1; }
+function ageGrowthF(age) { return age <= 15 ? 1.6 : age <= 17 ? 1.4 : age <= 19 ? 1.2 : age <= 21 ? 1 : age <= 23 ? 0.7 : age <= 26 ? 0.35 : age <= 29 ? 0.15 : 0.05; }
+function bumpAttr(p, k, d, iso) {
+  if (!p.ad) p.ad = {};
+  const cur = p.ad[k] || 0;
+  const nv = Math.min(AD_CAP, cur + d);
+  if (nv - cur > 0.001) { p.ad[k] = Math.round(nv * 100) / 100; if (!p.up) p.up = {}; p.up[k] = iso; }
+}
+function trainPlayer(g, p, opts = {}) {
+  const I = intOf(g); const F = focusOf(g);
+  const iso = g.date;
+  const ageF = ageGrowthF(p.age);
+  const gap = Math.max(0, (p.pa || p.ovr) - p.ovr);
+  const injF = p.injury > 0 ? 0.25 : 1;
+  if (gap > 0) {
+    const pts = 0.045 * ageF * clamp(gap / 10, 0.15, 1.6) * I.growth * (F.growth || 1) * injF * (opts.youth ? 1.15 : 1) * (opts.mentor ? 1.15 : 1) * (isSpec(g, 'mladez') && p.age <= 21 ? 1.25 : 1) * rand(0.6, 1.4);
+    p.tp = Math.round(((p.tp || 0) + pts) * 1000) / 1000;
+    if (p.tp >= 1) {
+      p.tp -= 1;
+      p.ovr = Math.min(p.pa || 99, p.ovr + 1);
+      p.value = calcValue(p.ovr, p.age);
+      if (!p.up) p.up = {};
+      p.up.ca = iso;
+    }
+  }
+  const step = 0.28 * Math.max(0.25, ageF) * I.growth * (F.growth || 1) * injF;
+  (IND_FOCUS[p.tf] || IND_FOCUS['']).attrs.forEach((k) => bumpAttr(p, k, step * rand(0.6, 1.3), iso));
+  (F.attrs || []).forEach((k) => { if (rnd() < 0.5) bumpAttr(p, k, step * 0.35, iso); });
+  if (opts.mentor) ['dec', 'ant', 'wor', 'lea'].forEach((k) => bumpAttr(p, k, step * 0.45, iso));
+}
+function trainingWeek(g) {
+  if (!g.training) g.training = { focus: 'taktika', int: 'mid' };
+  const I = intOf(g); const regen = trainOf(g).focus === 'regenerace';
+  [g.clubId, g.reserveId].filter((id) => id && g.players[id]).forEach((cid) => g.players[cid].forEach((p) => {
+    trainPlayer(g, p);
+    if (cid === g.clubId && I.tired && !regen) p.fitness = clamp(Math.round(p.fitness - I.tired * rand(0.5, 1.2)), 40, 100);
+  }));
+  if (g.academy) {
+    const first = g.players[g.clubId] || [];
+    YCATS.forEach((c) => (g.academy.sq[c] || []).forEach((p) => {
+      const m = p.mentor && first.some((x) => x.id === p.mentor);
+      if (p.mentor && !m) delete p.mentor;
+      trainPlayer(g, p, { youth: true, mentor: m });
+    }));
+  }
+  g.training.week = g.date;
+}
+function setTeamTraining(g, patch) {
+  g.training = { ...trainOf(g), ...patch };
+  const t = trainOf(g);
+  return { ok: `Trénink na tento týden: ${focusOf(g).label}, intenzita ${intOf(g).label.toLowerCase()}.${t.focus === 'regenerace' ? '' : ''}` };
+}
+
+/* ---- Akademie ---- */
+const YCATS = ['U21', 'U19', 'U18', 'U17', 'U16', 'U15', 'U14'];
+// YAGE = nejvyšší věk v kategorii (U21: hráči 19–21 let, přechodový stupeň mezi akademií a A/B-týmem)
+const YAGE = { U14: 14, U15: 15, U16: 16, U17: 17, U18: 18, U19: 19, U21: 21 };
+const YNEXT = { U14: 'U15', U15: 'U16', U16: 'U17', U17: 'U18', U18: 'U19', U19: 'U21', U21: null };
+const YPOS = ['BR', 'BR', 'OBR', 'OBR', 'OBR', 'OBR', 'OBR', 'ZÁL', 'ZÁL', 'ZÁL', 'ZÁL', 'ZÁL', 'ÚTO', 'ÚTO', 'ÚTO'];
+const ycatOfAge = (age) => (age <= 14 ? 'U14' : age >= 20 ? 'U21' : `U${age}`);
+const yAgeLabel = (c) => (c === 'U21' ? '19–21 let' : c === 'U14' ? 'do 14 let' : `${YAGE[c]} let`);
+const YMAX = 26;
+const ymaxOf = (c) => (c === 'U21' ? 36 : YMAX);
+const ykeepOf = (c) => (c === 'U21' ? 30 : YMAX);
+const yAgeFor = (c) => (c === 'U21' ? pick([19, 20, 20, 21, 21]) : YAGE[c]);
+const academyWages = (g) => (g.academy ? YCATS.reduce((s, c) => s + (g.academy.sq[c] || []).reduce((t, p) => t + (p.wage || 0), 0), 0) : 0);
+function academyQuality(g) { return clamp((clubStrength(g, g.clubId) - 45) / 35, 0, 1); }
+function makeYouth(g, age, used, opts = {}) {
+  const q = academyQuality(g);
+  const wk = opts.wk !== undefined ? opts.wk : rnd() < (opts.wkChance ?? 0.03);
+  const pos = opts.pos || pick(YPOS);
+  const pa = wk ? randInt(90, 99) : clamp(Math.round(50 + q * 16 + gauss() * 9 + (isSpec(g, 'mladez') ? 3 : 0)), 38, 89);
+  const prog = clamp(0.4 + (age - 14) * 0.1, 0.4, age >= 20 ? 0.96 : 0.92);
+  const ovr = clamp(Math.round(pa * prog * (wk ? 1.08 : 1) + gauss() * 3), 18, pa);
+  const p = makePlayer(pos, ovr, used, { age, ovr, ...natPick(clubNation(g.clubId), 0.92) });
+  Object.assign(p, { pa, wage: 0, value: calcValue(ovr, age), yapps: 0, ygoals: 0, yrs: 0, yrn: 0, morale: randInt(60, 80), sh: 80 });
+  if (wk) p.wk = true;
+  return p;
+}
+function youthTeams(g) {
+  const lg = userLeague(g);
+  let ids = shuffle(((g.leagues[lg] && g.leagues[lg].clubs) || []).filter((id) => id !== g.clubId && !RESERVE_PARENT[id])).slice(0, 11);
+  if (ids.length < 11) {
+    const more = Object.keys(g.clubs).filter((id) => id !== g.clubId && !ids.includes(id) && !RESERVE_PARENT[id] && clubNation(id) === userNation(g));
+    ids = [...ids, ...shuffle(more).slice(0, 11 - ids.length)];
+  }
+  return [g.clubId, ...ids];
+}
+function youthPool(id) {
+  const np = natPick(clubNation(id), 0.9);
+  const used = new Set();
+  return [0, 1, 2, 3].map(() => uniqueName(used, np.first, np.last));
+}
+const yProg = (c) => (c === 'U21' ? 0.97 : clamp(0.4 + (YAGE[c] - 14) * 0.1, 0.4, 0.92));
+function setupYouthLeague(g, c, ids) {
+  const strOf = (id) => (g.clubs[id] && g.clubs[id].str) || 55;
+  const rr = roundRobin(ids);
+  g.academy.lg[c] = {
+    teams: ids.map((id) => ({ id, s: id === g.clubId ? null : Math.round((50 + clamp((strOf(id) - 45) / 35, 0, 1) * 16) * yProg(c) + 3 + gauss() * 3) })),
+    fx: rr.map((round) => round.map(([h, a]) => ({ h, a, hg: null, ag: null }))),
+    r: 0,
+    pool: Object.fromEntries(ids.filter((id) => id !== g.clubId).map((id) => [id, youthPool(id)])),
+    sc: {},
+  };
+}
+function setupYouthLeagues(g) {
+  const ids = youthTeams(g);
+  YCATS.forEach((c) => setupYouthLeague(g, c, ids));
+}
+function youthScorers(g, c, n = 10) {
+  const L = g.academy && g.academy.lg[c];
+  if (!L || !L.sc) return [];
+  return Object.values(L.sc).map((x) => {
+    const loc = x.id ? findUserPlayer(g, x.id) : null;
+    return { ...x, n: loc ? loc.p.name : x.n };
+  }).sort((a, b) => b.g - a.g || a.n.localeCompare(b.n, 'cs')).slice(0, n);
+}
+function u21Guests(g) {
+  const A = g.academy;
+  if (!A || !A.guests) return [];
+  return A.guests.map((id) => { const l = findUserPlayer(g, id); return l && (l.where === 'A' || l.where === 'B') && !(l.p.injury > 0) ? l.p : null; }).filter(Boolean);
+}
+function nextYouthRound(g, c) {
+  const L = g.academy && g.academy.lg[c];
+  if (!L || L.r >= L.fx.length) return null;
+  const R = Math.max(1, roundsOf(g));
+  const k = Math.max(g.round + 1, Math.ceil(((L.r + 1) * R) / L.fx.length));
+  return { round: k, date: k <= R ? roundDateISO(g, k) : null };
+}
+function toggleU21Guest(g, pid) {
+  const loc = findUserPlayer(g, pid);
+  if (!loc || (loc.where !== 'A' && loc.where !== 'B')) return { error: 'Do zápasu U21 lze poslat jen hráče A-týmu nebo B-týmu.' };
+  const A = g.academy;
+  if (!A) return { error: 'Akademie není k dispozici.' };
+  if (!A.guests) A.guests = [];
+  const p = loc.p;
+  if (A.guests.includes(pid)) { A.guests = A.guests.filter((x) => x !== pid); return { ok: `${p.name} už nenastoupí za U21.` }; }
+  if (p.injury > 0) return { error: `${p.name} je zraněný – za U21 může nastoupit až po uzdravení.` };
+  if (A.guests.length >= 5) return { error: 'Do jednoho zápasu U21 lze poslat nejvýš 5 hráčů z A/B-týmu.' };
+  A.guests.push(pid);
+  const nx = nextYouthRound(g, 'U21');
+  return { ok: `${p.name} nastoupí v příštím zápase U21${nx && nx.date ? ` (${fmtDateCz(nx.date)})` : ''} a nabere zápasovou kondici.` };
+}
+function initAcademy(g) {
+  const used = allNames(g);
+  const A = { sq: {}, lg: {}, intake: g.season };
+  g.academy = A;
+  YCATS.forEach((c) => { A.sq[c] = (c === 'U21' ? [...YPOS, 'OBR', 'ZÁL', 'ÚTO'] : YPOS).map((pos) => makeYouth(g, yAgeFor(c), used, { pos, wkChance: 0.006 })); });
+  A.guests = [];
+  setupYouthLeagues(g);
+  const wks = YCATS.flatMap((c) => A.sq[c].filter((p) => p.wk).map((p) => `${p.name} (${c}, ${POS_LABEL[p.pos].toLowerCase()})`));
+  addMsg(g, 'kadr', 'Akademie mládeže U14–U21', `Šéf akademie posílá přehled mládežnických kategorií U14 až U19 a přechodového týmu U21 (hráči 19–21 let). Každá kategorie hraje vlastní ligu, která se hraje souběžně s A-týmem.\n\nV záložce Mládež můžeš talentům nastavit individuální trénink, přidělit jim mentora z A-týmu a posouvat je do vyšších kategorií až do B-týmu nebo A-týmu. Hráče A-týmu bez zápasové praxe nebo po zranění můžeš poslat odehrát zápas za U21.${wks.length ? `\n\nZvláštní pozornost si zaslouží zázračné dítě: ${wks.join(', ')}.` : ''}`);
+}
+function youthLineup(g, c) {
+  const guests = c === 'U21' ? u21Guests(g) : [];
+  const own = [...((g.academy && g.academy.sq[c]) || [])].filter((p) => !(p.injury > 0)).sort((a, b) => b.ovr - a.ovr);
+  return [...guests, ...own].slice(0, 11);
+}
+function youthTeamStr(g, c) {
+  const top = youthLineup(g, c).map((p) => p.ovr);
+  while (top.length < 11) top.push(16);
+  return top.reduce((s, v) => s + v, 0) / 11;
+}
+function youthTable(g, c) {
+  const L = g.academy && g.academy.lg[c];
+  if (!L) return [];
+  const rows = {};
+  L.teams.forEach((t) => { rows[t.id] = { id: t.id, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, form: [] }; });
+  L.fx.forEach((round) => round.forEach((f) => {
+    if (f.hg === null || !rows[f.h] || !rows[f.a]) return;
+    const H = rows[f.h]; const A2 = rows[f.a];
+    H.p += 1; A2.p += 1; H.gf += f.hg; H.ga += f.ag; A2.gf += f.ag; A2.ga += f.hg;
+    if (f.hg > f.ag) { H.w += 1; H.pts += 3; A2.l += 1; H.form.push('V'); A2.form.push('P'); } else if (f.hg < f.ag) { A2.w += 1; A2.pts += 3; H.l += 1; H.form.push('P'); A2.form.push('V'); } else { H.d += 1; A2.d += 1; H.pts += 1; A2.pts += 1; H.form.push('R'); A2.form.push('R'); }
+  }));
+  return Object.values(rows).sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf).map((r, i) => ({ ...r, form: r.form.slice(-5), pos: i + 1 }));
+}
+function youthMatchStats(g, c, gf, ga) {
+  const sq = youthLineup(g, c);
+  if (!sq.length) return [];
+  const L = g.academy.lg[c];
+  const guestIds = new Set(c === 'U21' ? u21Guests(g).map((p) => p.id) : []);
+  const avg = sq.reduce((s, p) => s + p.ovr, 0) / sq.length;
+  const scored = {};
+  for (let i = 0; i < gf; i++) {
+    const s = weightedPick(sq, (p) => ({ 'ÚTO': 5, 'ZÁL': 2.4, OBR: 0.6, BR: 0.02 }[p.pos] || 1) * Math.pow(1.04, p.ovr - avg));
+    if (!s) continue;
+    scored[s.id] = (scored[s.id] || 0) + 1;
+    if (L && L.sc) { const k = `p:${s.id}`; L.sc[k] = { id: s.id, n: s.name, t: g.clubId, g: ((L.sc[k] && L.sc[k].g) || 0) + 1 }; }
+    if (!guestIds.has(s.id)) s.ygoals = (s.ygoals || 0) + 1;
+  }
+  const res = gf > ga ? 0.35 : gf < ga ? -0.35 : 0;
+  const report = [];
+  sq.forEach((p) => {
+    if (guestIds.has(p.id)) {
+      const sh0 = Math.round(p.sh ?? 70);
+      p.sh = clamp(sh0 + randInt(14, 22), 0, 100);
+      p.fitness = clamp(Math.round(p.fitness - randInt(6, 12)), 50, 100);
+      p.gapps = (p.gapps || 0) + 1;
+      if (scored[p.id]) p.ggoals = (p.ggoals || 0) + scored[p.id];
+      report.push(`${p.name}: zápasová kondice ${sh0} % → ${Math.round(p.sh)} %${scored[p.id] ? `, ${scored[p.id]} ${scored[p.id] === 1 ? 'gól' : 'góly'}` : ''}`);
+      return;
+    }
+    p.yapps = (p.yapps || 0) + 1;
+    const r = clamp(6.5 + res + (scored[p.id] || 0) * 0.85 + (p.ovr - avg) / 25 + (p.pos === 'BR' || p.pos === 'OBR' ? (ga === 0 ? 0.4 : ga >= 3 ? -0.4 : 0) : 0) + gauss() * 0.35, 4.5, 9.8);
+    p.yrs = Math.round(((p.yrs || 0) + r) * 100) / 100; p.yrn = (p.yrn || 0) + 1;
+    p.morale = clamp(Math.round(p.morale + res * 6), 20, 100);
+  });
+  return report;
+}
+function aiYouthGoals(L, id, n) {
+  if (!n || id === undefined) return;
+  if (!L.pool[id]) L.pool[id] = youthPool(id);
+  for (let i = 0; i < n; i++) {
+    const x = rnd(); const idx = x < 0.36 ? 0 : x < 0.62 ? 1 : x < 0.82 ? 2 : 3;
+    const k = `${id}:${idx}`;
+    L.sc[k] = { n: L.pool[id][idx], t: id, g: ((L.sc[k] && L.sc[k].g) || 0) + 1 };
+  }
+}
+function playYouthRound(g, c, ri) {
+  const L = g.academy.lg[c];
+  const round = L.fx[ri];
+  if (!round) return;
+  if (!L.pool) L.pool = {};
+  if (!L.sc) L.sc = {};
+  const sOf = (id) => (id === g.clubId ? youthTeamStr(g, c) : ((L.teams.find((t) => t.id === id) || {}).s || 40));
+  let report = null;
+  round.forEach((f) => {
+    const d = (sOf(f.h) + 1.5 - sOf(f.a)) / 8;
+    f.hg = Math.min(9, poisson(clamp(1.45 * Math.exp(d * 0.45), 0.2, 5)));
+    f.ag = Math.min(9, poisson(clamp(1.45 * Math.exp(-d * 0.45), 0.2, 5)));
+    if (f.h === g.clubId) report = youthMatchStats(g, c, f.hg, f.ag); else aiYouthGoals(L, f.h, f.hg);
+    if (f.a === g.clubId) report = youthMatchStats(g, c, f.ag, f.hg); else aiYouthGoals(L, f.a, f.ag);
+  });
+  if (c === 'U21' && g.academy.guests && g.academy.guests.length) {
+    const f = round.find((x) => x.h === g.clubId || x.a === g.clubId);
+    if (report && report.length && f) {
+      const opp = CLUB_BY_ID[f.h === g.clubId ? f.a : f.h];
+      addMsg(g, 'kadr', 'Zápas U21: hráči A-týmu nabrali kondici', `Tým U21 hrál s ${opp ? opp.nick || opp.name : 'soupeřem'} ${f.h === g.clubId ? `${f.hg}:${f.ag}` : `${f.ag}:${f.hg}`}.\n\n${report.join('\n')}\n\nHráči jsou zpět k dispozici A-týmu.`);
+    }
+    g.academy.guests = [];
+  }
+  L.teams.forEach((t) => { if (t.s !== null && rnd() < 0.09) t.s += 1; });
+}
+function academyRounds(g) {
+  if (!g.academy) return;
+  const R = roundsOf(g);
+  YCATS.forEach((c) => {
+    const L = g.academy.lg[c];
+    if (!L) return;
+    const target = Math.min(L.fx.length, Math.floor((g.round * L.fx.length) / Math.max(1, R)));
+    while (L.r < target) { playYouthRound(g, c, L.r); L.r += 1; }
+  });
+}
+function seniorize(p) {
+  p.wage = Math.max(400, Math.round((calcWage(p.ovr) * 0.45) / 100) * 100);
+  Object.assign(p, { bench: 0, fitness: 100, sh: p.sh ?? 70, injury: p.injury || 0, suspended: 0 });
+  delete p.mentor;
+  return p;
+}
+function signYouth(g, p, from, target) {
+  if (target === 'B' && !(g.reserveId && g.players[g.reserveId])) return { error: 'Klub nemá B-tým.' };
+  if (target === 'B' && g.players[g.reserveId].length >= MAX_SQUAD) return { error: `B-tým je plný (maximálně ${MAX_SQUAD} hráčů).` };
+  if (target === 'A' && g.players[g.clubId].length >= MAX_SQUAD) return { error: `A-tým je plný (maximálně ${MAX_SQUAD} hráčů).` };
+  g.academy.sq[from] = g.academy.sq[from].filter((x) => x.id !== p.id);
+  if (!p.wage) seniorize(p); else delete p.mentor;
+  p.morale = clamp(p.morale + 8, 5, 100);
+  (target === 'A' ? g.players[g.clubId] : g.players[g.reserveId]).push(p);
+  youthDecMark(g, p, target);
+  return { ok: `${p.name} (${p.age} let) podepsal profesionální smlouvu a míří do ${target === 'A' ? 'A-týmu' : 'B-týmu'}.` };
+}
+function youthDecMark(g, p, how) {
+  if (!p.ydec) return;
+  const m = g.inbox.find((x) => x.id === p.ydec);
+  if (m && m.youthDec) { m.youthDec.done[p.id] = how; if (m.youthDec.ids.every((id) => m.youthDec.done[id])) m.youthDec.status = 'done'; }
+  delete p.ydec;
+}
+function releaseYouth(g, p, from) {
+  g.academy.sq[from] = g.academy.sq[from].filter((x) => x.id !== p.id);
+  youthDecMark(g, p, 'release');
+}
+function youthDecide(g, mid, pid, action) {
+  const m = g.inbox.find((x) => x.id === mid);
+  if (!m || !m.youthDec || m.youthDec.status !== 'pending') return { error: 'O těchto smlouvách už je rozhodnuto.' };
+  const D = m.youthDec;
+  const ids = pid === 'all' ? D.ids.filter((id) => !D.done[id]) : [pid];
+  const names = [];
+  for (const id of ids) {
+    const loc = findUserPlayer(g, id);
+    if (!loc || !YAGE[loc.where]) { D.done[id] = D.done[id] || 'gone'; continue; }
+    if (action === 'release') { releaseYouth(g, loc.p, loc.where); names.push(loc.p.name); continue; }
+    const r = signYouth(g, loc.p, loc.where, action);
+    if (r.error) return r;
+    names.push(loc.p.name);
+  }
+  if (D.ids.every((id) => D.done[id])) D.status = 'done';
+  if (!names.length) return {};
+  if (action === 'release') return { ok: `${names.join(', ')} ${names.length === 1 ? 'opouští' : 'opouštějí'} klub.` };
+  return { ok: `${names.join(', ')} ${names.length === 1 ? 'podepsal' : 'podepsali'} profesionální smlouvu (${action === 'A' ? 'A-tým' : 'B-tým'}).` };
+}
+function youthDecisionTick(g) {
+  const m = g.inbox.find((x) => x.youthDec && x.youthDec.status === 'pending');
+  if (!m || !g.date || g.date < m.youthDec.due) return;
+  const left = m.youthDec.ids.filter((id) => !m.youthDec.done[id]).map((id) => findUserPlayer(g, id)).filter((l) => l && YAGE[l.where]);
+  left.forEach((l) => releaseYouth(g, l.p, l.where));
+  m.youthDec.status = 'done';
+  if (left.length) addMsg(g, 'kadr', 'Mládežnické smlouvy vypršely', `Do ${fmtDateCz(m.youthDec.due)} jsi nerozhodl o budoucnosti těchto hráčů U21, a tak klub opustili: ${left.map((l) => l.p.name).join(', ')}.`);
+}
+function academySeason(g) {
+  if (!g.academy) { initAcademy(g); return; }
+  const A = g.academy;
+  ensureU21(g);
+  const used = allNames(g);
+  // nevyřízená rozhodnutí z minulé sezóny vyprší
+  g.inbox.forEach((m) => { if (m.youthDec && m.youthDec.status === 'pending') m.youthDec.status = 'done'; });
+  const lines = YCATS.map((c) => { const r = youthTable(g, c).find((x) => x.id === g.clubId); return r && r.p ? `${c}: ${r.pos}. místo, ${r.pts} b., skóre ${r.gf}:${r.ga}` : null; }).filter(Boolean);
+  const tops = YCATS.map((c) => { const t = youthScorers(g, c, 1)[0]; return t ? `${c}: ${t.n} (${CLUB_BY_ID[t.t] ? CLUB_BY_ID[t.t].nick : ''}) ${t.g} g.` : null; }).filter(Boolean);
+  const all = [];
+  YCATS.forEach((c) => { (A.sq[c] || []).forEach((p) => all.push([c, p])); A.sq[c] = []; });
+  const grads = [];
+  all.forEach(([c, p]) => {
+    delete p.ydec;
+    p.age += 1;
+    const gap = Math.max(0, (p.pa || p.ovr) - p.ovr);
+    const dev = gap > 0 ? Math.min(gap, Math.round(rand(0.6, 2.6) * ageGrowthF(p.age) * clamp(gap / 15, 0.3, 1.2))) : 0;
+    p.ovr += dev;
+    p.value = calcValue(p.ovr, p.age);
+    Object.assign(p, { yapps: 0, ygoals: 0, yrs: 0, yrn: 0, fitness: 100 });
+    if (p.age > YAGE.U21) { grads.push(p); return; }
+    const ci = Math.min(YCATS.indexOf(c), YCATS.indexOf(ycatOfAge(p.age)));
+    A.sq[YCATS[ci]].push(p);
+  });
+  const cut = [];
+  YCATS.forEach((c) => {
+    if (A.sq[c].length <= ykeepOf(c)) return;
+    const keep = [...A.sq[c]].sort((a, b) => (b.wk ? 1 : 0) - (a.wk ? 1 : 0) || (b.pa - a.pa) || (b.ovr - a.ovr));
+    keep.slice(ykeepOf(c)).forEach((p) => cut.push(`${p.name} (${c})`));
+    A.sq[c] = keep.slice(0, ykeepOf(c));
+  });
+  // absolventi starší 21 let: nejlepší rovnou do B/A-týmu, o ostatních rozhoduje trenér
+  const moved = [];
+  const B = g.reserveId && g.players[g.reserveId];
+  const ref = [...(B || g.players[g.clubId])].map((x) => x.ovr).sort((a, b) => b - a);
+  const bar = (ref[Math.min(ref.length - 1, 15)] || 40) - 2;
+  const pend = [];
+  [...grads].sort((a, b) => (b.ovr + (b.pa - b.ovr) * 0.5) - (a.ovr + (a.pa - a.ovr) * 0.5)).forEach((p) => {
+    const good = p.wk || p.ovr >= bar;
+    if (good && moved.length < 3 && B && B.length < MAX_SQUAD - 4) { B.push(p.wage ? p : seniorize(p)); delete p.mentor; moved.push(`${p.name} (CA ${p.ovr}) → B-tým`); return; }
+    if (good && moved.length < 3 && !B && g.players[g.clubId].length < MAX_SQUAD) { g.players[g.clubId].push(p.wage ? p : seniorize(p)); delete p.mentor; moved.push(`${p.name} (CA ${p.ovr}) → A-tým`); return; }
+    pend.push(p);
+  });
+  const n = randInt(12, 15);
+  const fresh = [];
+  for (let i = 0; i < n; i++) fresh.push(makeYouth(g, 14, used, { pos: i < 2 ? 'BR' : YPOS[2 + ((i - 2) % 13)], wkChance: 0.015 }));
+  A.sq.U14.push(...fresh);
+  A.guests = [];
+  A.intake = g.season;
+  setupYouthLeagues(g);
+  const wks = fresh.filter((p) => p.wk);
+  const best = [...fresh].sort((a, b) => b.pa - a.pa).slice(0, 3);
+  addMsg(g, 'kadr', wks.length ? `Zázračné dítě v akademii: ${wks[0].name}!` : 'Nový ročník akademie U14', `Do kategorie U14 nastoupilo ${n} nových čtrnáctiletých hráčů. Ročník U19 se posunul do týmu U21.${wks.length ? `\n\n${wks.map((p) => `${p.name} (${POS_LABEL[p.pos].toLowerCase()})`).join(', ')} je podle trenérů mimořádný talent – zázračné dítě s potenciálem na hráče světové úrovně.` : ''}\n\nNejvětší příslib: ${best.map((p) => `${p.name} (${p.pos})`).join(', ')}.${lines.length ? `\n\nMládežnické ligy v minulé sezóně:\n${lines.join('\n')}` : ''}${tops.length ? `\n\nNejlepší střelci soutěží:\n${tops.join('\n')}` : ''}${moved.length ? `\n\nAbsolventi U21 s profesionální smlouvou:\n${moved.join('\n')}` : ''}${cut.length ? `\n\nKvůli kapacitě kategorií akademii opouštějí: ${cut.join(', ')}.` : ''}`);
+  if (pend.length) {
+    A.sq.U21.push(...pend);
+    const due = addDays(g.date || seasonStartISO(g), 21);
+    addMsg(g, 'kadr', `Končí mládežnické smlouvy (${pend.length})`, `${pend.length === 1 ? 'Jeden hráč U21 překročil' : `${pend.length} hráčů U21 překročilo`} věk 21 let a končí ${pend.length === 1 ? 'mu' : 'jim'} mládežnická smlouva. Rozhodni, kdo dostane profesionální smlouvu v B-týmu nebo A-týmu a kdo klub opustí.\n\nDo ${fmtDateCz(due)} zůstávají v týmu U21. Hráči, o kterých do té doby nerozhodneš, z klubu odejdou.`, { imp: true, youthDec: { ids: pend.map((p) => p.id), names: Object.fromEntries(pend.map((p) => [p.id, p.name])), status: 'pending', due, done: {} } });
+    const mid = g.inbox[0].id;
+    pend.forEach((p) => { p.ydec = mid; });
+  }
+}
+function findUserPlayer(g, pid) {
+  if (!g) return null;
+  const a = (g.players[g.clubId] || []).find((x) => x.id === pid);
+  if (a) return { p: a, where: 'A' };
+  const b = g.reserveId && (g.players[g.reserveId] || []).find((x) => x.id === pid);
+  if (b) return { p: b, where: 'B' };
+  if (g.academy) for (const c of YCATS) { const y = (g.academy.sq[c] || []).find((x) => x.id === pid); if (y) return { p: y, where: c }; }
+  return null;
+}
+function promoteYouth(g, pid, dest) {
+  const loc = findUserPlayer(g, pid);
+  if (!loc || !YAGE[loc.where]) return { error: 'Hráč není v akademii.' };
+  const A = g.academy; const p = loc.p; const c = loc.where;
+  const target = dest || YNEXT[c] || (g.reserveId && g.players[g.reserveId] ? 'B' : 'A');
+  if (YAGE[target]) {
+    if (target === c) return {};
+    if (p.age > YAGE[target]) return { error: `Za ${target} mohou hrát jen hráči do ${YAGE[target]} let.` };
+    if (A.sq[target].length >= ymaxOf(target)) return { error: `Kategorie ${target} je plná (maximálně ${ymaxOf(target)} hráčů).` };
+    A.sq[c] = A.sq[c].filter((x) => x.id !== pid);
+    A.sq[target].push(p);
+    const up = YCATS.indexOf(target) < YCATS.indexOf(c);
+    if (up) p.morale = clamp(p.morale + 5, 5, 100);
+    return { ok: up ? `${p.name} se posunul z ${c} do kategorie ${target}.` : `${p.name} přeřazen z ${c} do kategorie ${target}.` };
+  }
+  return signYouth(g, p, c, target);
+}
+function demoteToYouth(g, pid, cat) {
+  const loc = findUserPlayer(g, pid);
+  if (!loc || YAGE[loc.where]) return { error: 'Hráč nenalezen.' };
+  const p = loc.p;
+  if (p.age > YAGE.U21) return { error: 'Do akademie (U21) lze přeřadit jen hráče do 21 let. Starší hráče pošli za U21 jen na jeden zápas.' };
+  const c = YAGE[cat] ? cat : ycatOfAge(p.age);
+  if (p.age > YAGE[c]) return { error: `Za ${c} mohou hrát jen hráči do ${YAGE[c]} let.` };
+  if (g.academy.sq[c].length >= ymaxOf(c)) return { error: `Kategorie ${c} je plná (maximálně ${ymaxOf(c)} hráčů).` };
+  if (loc.where === 'A') {
+    const Aq = g.players[g.clubId];
+    if (Aq.length <= MIN_SQUAD) return { error: `V A-týmu musí zůstat alespoň ${MIN_SQUAD} hráčů.` };
+    if (p.pos === 'BR' && Aq.filter((x) => x.pos === 'BR').length <= 1) return { error: 'V A-týmu musí zůstat alespoň jeden brankář.' };
+    g.players[g.clubId] = Aq.filter((x) => x.id !== pid);
+    g.lineup = g.lineup.map((id) => (id === pid ? null : id));
+    g.bench = g.bench.filter((id) => id !== pid);
+    repairLineup(g);
+  } else {
+    g.players[g.reserveId] = g.players[g.reserveId].filter((x) => x.id !== pid);
+    refillSquad(g, g.reserveId, 16);
+  }
+  g.academy.sq[c].push(p);
+  delete p.listed;
+  if (g.academy.guests) g.academy.guests = g.academy.guests.filter((x) => x !== pid);
+  g.inbox.forEach((m) => { if (m.offer && m.offer.playerId === pid && m.offer.status === 'pending') m.offer.status = 'expired'; });
+  return { ok: `${p.name} se vrací do akademie (${c}).` };
+}
+function movePlayerTo(g, pid, dest) {
+  const loc = findUserPlayer(g, pid);
+  if (!loc) return { error: 'Hráč nenalezen.' };
+  if (loc.where === dest) return {};
+  if (YAGE[loc.where]) return promoteYouth(g, pid, dest);
+  if (YAGE[dest]) return demoteToYouth(g, pid, dest);
+  if (loc.where === 'A' && dest === 'B') return moveToReserve(g, pid);
+  if (loc.where === 'B' && dest === 'A') return moveToFirst(g, pid);
+  return { error: 'Tento přesun není možný.' };
+}
+function setTrainFocus(g, pid, key) {
+  const loc = findUserPlayer(g, pid);
+  if (!loc) return { error: 'Hráč nenalezen.' };
+  if (key) loc.p.tf = key; else delete loc.p.tf;
+  return { ok: `${loc.p.name}: individuální trénink – ${IND_FOCUS[key || ''].label.toLowerCase()}.` };
+}
+function setMentor(g, pid, mid) {
+  const loc = findUserPlayer(g, pid);
+  if (!loc || !YAGE[loc.where]) return { error: 'Mentora lze přidělit jen hráči akademie.' };
+  if (!mid) { delete loc.p.mentor; return { ok: `${loc.p.name} už nemá mentora.` }; }
+  const m = g.players[g.clubId].find((x) => x.id === mid);
+  if (!m) return { error: 'Mentor musí být hráčem A-týmu.' };
+  const load = YCATS.reduce((s, c) => s + g.academy.sq[c].filter((x) => x.mentor === mid && x.id !== pid).length, 0);
+  if (load >= 3) return { error: `${m.name} už vede tři svěřence.` };
+  loc.p.mentor = mid;
+  return { ok: `${loc.p.name} má nového mentora: ${m.name}.` };
+}
+function toggleListed(g, pid) {
+  const p = g.players[g.clubId].find((x) => x.id === pid);
+  if (!p) return { error: 'Na přestupovou listinu lze dát jen hráče A-týmu.' };
+  p.listed = !p.listed;
+  return { ok: p.listed ? `${p.name} je na přestupové listině – kluby o něj budou mít větší zájem.` : `${p.name} už není na prodej.` };
+}
+function editPlayer(g, pid, patch) {
+  const loc = findUserPlayer(g, pid);
+  if (!loc) return { error: 'Hráč nenalezen.' };
+  const p = loc.p;
+  if (patch.name) p.name = String(patch.name).trim().replace(/\s+/g, ' ').slice(0, 40) || p.name;
+  if (patch.h) p.h = clamp(Math.round(+patch.h), 150, 210);
+  if (patch.ft && FOOT_LABEL[patch.ft]) p.ft = patch.ft;
+  return { ok: `Údaje hráče ${p.name} uloženy.` };
+}
+function ensureU21(g) {
+  const A = g.academy;
+  if (!A || (A.sq.U21 && A.lg.U21)) return;
+  const used = allNames(g);
+  if (!A.sq.U21) A.sq.U21 = [...YPOS, 'OBR', 'ZÁL', 'ÚTO'].map((pos) => makeYouth(g, pick([20, 20, 21, 21, 19]), used, { pos, wkChance: 0.004 }));
+  if (!A.lg.U21) {
+    const ref = A.lg.U19 || A.lg[YCATS.find((c) => A.lg[c])];
+    setupYouthLeague(g, 'U21', ref ? ref.teams.map((t) => t.id) : youthTeams(g));
+  }
+  if (!A.guests) A.guests = [];
+}
+function ensureV8(g) {
+  if (!g.training) g.training = { focus: 'taktika', int: 'mid', week: null };
+  if (!g.academy) initAcademy(g); else ensureU21(g);
+}
+//@@SUB
+  ensureV7(g);
+}
+=>>
+  ensureV7(g);
+  ensureV8(g);
+}
+//@@SUB
+  seasonSetup(g);
+  const club = CLUB_BY_ID[clubId];
+=>>
+  seasonSetup(g);
+  ensureV8(g);
+  const club = CLUB_BY_ID[clubId];
+//@@SUB
+  if (g.souhra !== undefined) g.souhra = clamp(Math.round((g.souhra + (isSpec(g, 'taktik') ? 0.15 : 0.1) * Math.max(0, 100 - g.souhra) / 55) * 100) / 100, 20, 100);
+  if (d.getUTCDay() === 1) { const w = wageBill(g); g.balance -= w; finAdd(g, 'wages', w); }
+=>>
+  if (g.souhra !== undefined) g.souhra = clamp(Math.round((g.souhra + (isSpec(g, 'taktik') ? 0.15 : 0.1) * trainCohK(g) * Math.max(0, 100 - g.souhra) / 55) * 100) / 100, 20, 100);
+  if (d.getUTCDay() === 1) { const w = wageBill(g); g.balance -= w; finAdd(g, 'wages', w); trainingWeek(g); }
+  youthDecisionTick(g);
+//@@SUB
+  if (tw.open && !matchDay && !g.seasonOver && rnd() < (tw.until && daysBetween(iso, tw.until) <= 5 ? 0.07 : 0.03)) { const id = maybeOffer(g, true); if (id) stops.push(id); }
+  if (!matchDay && g.round < roundsOf(g) && !g.seasonOver && rnd() < 0.0045) {
+=>>
+  if (tw.open && !matchDay && !g.seasonOver && rnd() < (tw.until && daysBetween(iso, tw.until) <= 5 ? 0.07 : 0.03) * (g.players[user].some((p) => p.listed) ? 2 : 1)) { const id = maybeOffer(g, true); if (id) stops.push(id); }
+  if (!matchDay && g.round < roundsOf(g) && !g.seasonOver && rnd() < 0.0045 * trainInjK(g)) {
+//@@SUB
+  const p = weightedPick(squad, (x) => Math.pow(1.12, x.ovr - 60) * (x.age <= 25 ? 1.5 : 1));
+=>>
+  const p = weightedPick(squad, (x) => Math.pow(1.12, x.ovr - 60) * (x.age <= 25 ? 1.5 : 1) * (x.listed ? 6 : 1));
+//@@SUB
+  Object.values(g.players).forEach((sq) => sq.forEach((p) => { p.fitness = clamp(Math.round(p.fitness + (100 - p.fitness) * 0.5 + 5), 0, 100); }));
+=>>
+  const recK = trainRecovery(g);
+  Object.entries(g.players).forEach(([cid, sq]) => { const k = cid === user || cid === g.reserveId ? recK : 1; sq.forEach((p) => { p.fitness = clamp(Math.round(p.fitness + ((100 - p.fitness) * 0.5 + 5) * k), 0, 100); }); });
+//@@SUB
+  g.round = ri + 1;
+  cupsTick(g);
+=>>
+  g.round = ri + 1;
+  academyRounds(g);
+  cupsTick(g);
+//@@SUB
+    let youth = isUser ? 2 : Math.max(0, 21 - kept.length);
+=>>
+    let youth = isUser ? 0 : Math.max(0, 21 - kept.length);
+//@@SUB
+      Object.assign(p, { goals: 0, assists: 0, apps: 0, bapps: 0, eapps: 0, egoals: 0, tk: 0,
+=>>
+      Object.assign(p, { rs: 0, rn: 0, goals: 0, assists: 0, apps: 0, bapps: 0, eapps: 0, egoals: 0, tk: 0,
+//@@SUB
+  addMsg(g, 'vedeni', `Startuje sezóna ${seasonLabel(g.season)}`, `${moved}Hráči prošli letní přípravou, mladíci se zlepšili a zkušení borci o kousek zestárli.
+=>>
+  academySeason(g);
+  addMsg(g, 'vedeni', `Startuje sezóna ${seasonLabel(g.season)}`, `${moved}Hráči prošli letní přípravou, mladíci se zlepšili a zkušení borci o kousek zestárli.
+//@@SUB
+        p.apps += 1;
+        p.goals += e.goals;
+        p.assists += e.assists;
+=>>
+        p.apps += 1;
+        p.goals += e.goals;
+        p.assists += e.assists;
+        if (e.rt !== undefined) { p.rs = Math.round(((p.rs || 0) + e.rt) * 100) / 100; p.rn = (p.rn || 0) + 1; }
+//@@SUB
+coh: isUser ? cohFactor(g) : 1, mgr:
+=>>
+coh: isUser ? cohFactor(g) : 1, prep: isUser ? trainPrep(g) : null, mgr:
+//@@SUB
+  if (T.coh && T.coh !== 1) { pw.att *= T.coh; pw.def *= T.coh; pw.mid *= T.coh; }
+  return pw;
+=>>
+  if (T.coh && T.coh !== 1) { pw.att *= T.coh; pw.def *= T.coh; pw.mid *= T.coh; }
+  if (T.prep) { pw.att *= T.prep.att || 1; pw.def *= T.prep.def || 1; }
+  return pw;
+//@@SUB
+* (T.shoutDrain || 1);
+=>>
+* (T.shoutDrain || 1) * ((T.prep && T.prep.drain) || 1);
+//@@SUB
+const wageBill = (g) => g.players[g.clubId].reduce((s, p) => s + p.wage, 0) + reserveWages(g);
+=>>
+const wageBill = (g) => g.players[g.clubId].reduce((s, p) => s + p.wage, 0) + reserveWages(g) + academyWages(g);

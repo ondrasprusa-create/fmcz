@@ -1,0 +1,19 @@
+node_modules/
+dist/
+fotbalunas_cache/
+.DS_Store
+gen/__pycache__/
+.engine-src.jsx
+data/pack/cache.json
+data/pack/neoficialni-balicek-osobni.json
+data/pack/fm-wikimedia-balicek.json
+
+# osobní a zdrojová data – nepublikovat
+data/pack/
+data/import/
+data/bak_r19/
+data/*.pred-importem.jsx
+data/pack-run.log
+tests/engine.mjs
+.claude/settings.local.json
+*.log

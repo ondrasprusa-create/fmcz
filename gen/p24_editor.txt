@@ -1,0 +1,497 @@
+//@@SUB
+  GripVertical, Undo2, Smile, Meh, Frown, Dumbbell, GraduationCap,
+=>>
+  GripVertical, Undo2, Smile, Meh, Frown, Dumbbell, GraduationCap,
+  Wrench, Camera, Upload, Link2, Palette, Trash2,
+//@@SUB
+  const pool = [...dom, ...shuffle(abroad).slice(0, Math.max(2, Math.ceil(dom.length / 2)))];
+=>>
+  const pool = [...dom, ...shuffle(abroad).slice(0, Math.max(2, Math.ceil(dom.length / 2)))].filter((id) => clubCanAfford(id, p));
+//@@SUB
+  const amount = Math.max(10000, Math.round((p.value * rand(foreign ? 1.15 : 1.0, foreign ? 1.7 : 1.45)) / 10000) * 10000);
+=>>
+  const amount0 = Math.max(10000, Math.round((p.value * rand(foreign ? 1.15 : 1.0, foreign ? 1.7 : 1.45)) / 10000) * 10000);
+  const amount = buyer.tb !== undefined ? Math.max(10000, Math.min(amount0, Math.floor(buyer.tb / 10000) * 10000)) : amount0;
+//@@SUB
+  return { id: p.id, name: p.name, pos: p.pos, age: p.age, ovr: p.ovr, fitness: p.fitness, morale: p.morale, sh: p.sh ?? 85, slot, yellow: 0, sentOff: false, straightRed: false, injured: false, injuryWeeks: 0, goals: 0, assists: 0, subIn: false, sd: p.sd, h: p.h, ft: p.ft, nat: p.nat, tr: p.tr || [], at: playerAttrs(p) };
+=>>
+  return { id: p.id, name: p.name, pos: p.pos, age: p.age, ovr: p.ovr, fitness: p.fitness, morale: p.morale, sh: p.sh ?? 85, slot, yellow: 0, sentOff: false, straightRed: false, injured: false, injuryWeeks: 0, goals: 0, assists: 0, subIn: false, sd: p.sd, h: p.h, ft: p.ft, nat: p.nat, tr: p.tr || [], at: playerAttrs(p), ...(p.look ? { look: p.look } : {}), ...(p.avk ? { avk: p.avk } : {}) };
+//@@AFTER ensureV8
+/* ==========================================================================
+   EDITOR – úpravy hráčů (kariéra) a klubů (databáze platná pro všechny kariéry)
+   ========================================================================== */
+const HEX_RE = /^#[0-9a-f]{6}$/i;
+const cleanText = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
+function splitName(name) {
+  const t = cleanText(name, 60);
+  const i = t.indexOf(' ');
+  return i < 0 ? [t, ''] : [t.slice(0, i), t.slice(i + 1)];
+}
+function cleanImageSrc(s, max) {
+  const v = String(s || '').trim();
+  if (!v) return null;
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=]+$/i.test(v)) return v.length <= max ? v : null;
+  if (/^https?:\/\/[^\s"'<>]+$/i.test(v) && v.length <= 2000) return v;
+  return null;
+}
+
+/* Vzhled hráče: portrét (SVG) i 3D postava používají stejné hodnoty */
+const AV_STYLES = [['short', 'Krátké'], ['buzz', 'Na ježka'], ['quiff', 'Patka'], ['spiky', 'Střapaté'], ['long', 'Dlouhé'], ['bun', 'Drdol'], ['afro', 'Afro'], ['mohawk', 'Číro'], ['bald', 'Holá']];
+const AV_STYLE_KEYS = AV_STYLES.map(([k]) => k);
+const AV_STYLE_LEGACY = ['short', 'buzz', 'quiff', 'afro', 'long', 'mohawk', 'bald', 'spiky'];
+const AV_BEARDS = [['none', 'Oholený'], ['stubble', 'Strniště'], ['full', 'Plnovous']];
+function sanitizeLook(L) {
+  if (!L) return null;
+  const out = {};
+  ['skin', 'hair', 'beardC'].forEach((k) => { if (HEX_RE.test(L[k] || '')) out[k] = L[k].toLowerCase(); });
+  if (AV_STYLE_KEYS.includes(L.style)) out.style = L.style;
+  if (AV_BEARDS.some(([k]) => k === L.beard)) out.beard = L.beard;
+  return Object.keys(out).length ? out : null;
+}
+
+function findAnyPlayer(g, pid) {
+  if (!g || !pid) return null;
+  const u = findUserPlayer(g, pid);
+  if (u) return { ...u, clubId: u.where === 'B' ? g.reserveId : g.clubId };
+  const ids = Object.keys(g.players);
+  for (let i = 0; i < ids.length; i++) {
+    const p = (g.players[ids[i]] || []).find((x) => x.id === pid);
+    if (p) return { p, where: 'X', clubId: ids[i] };
+  }
+  return null;
+}
+
+function editorPlayer(g, pid, patch) {
+  const loc = findAnyPlayer(g, pid);
+  if (!loc) return { error: 'Hráč nenalezen.' };
+  const p = loc.p;
+  if ('first' in patch || 'last' in patch) {
+    const [f0, l0] = splitName(p.name);
+    const first = 'first' in patch ? cleanText(patch.first, 24) : f0;
+    const last = 'last' in patch ? cleanText(patch.last, 32) : l0;
+    const nm = cleanText(`${first} ${last}`, 50);
+    if (nm && nm !== p.name) {
+      if (!p.avk) p.avk = `av:${p.id || ''}:${p.name}`;
+      p.name = nm;
+    }
+  }
+  if ('age' in patch) p.age = clamp(Math.round(+patch.age) || p.age, 14, 45);
+  if ('h' in patch) p.h = clamp(Math.round(+patch.h) || p.h, 150, 215);
+  if ('ft' in patch && FOOT_LABEL[patch.ft]) p.ft = patch.ft;
+  if ('pos' in patch && POSITIONS.includes(patch.pos)) p.pos = patch.pos;
+  if ('nat' in patch && /^[A-Z]{3}$/.test(patch.nat || '')) p.nat = patch.nat;
+  if ('ovr' in patch) { p.ovr = clamp(Math.round(+patch.ovr) || p.ovr, 1, 99); if ((p.pa || 0) < p.ovr) p.pa = p.ovr; }
+  if ('pa' in patch) p.pa = clamp(Math.round(+patch.pa) || p.pa || p.ovr, p.ovr, 99);
+  if ('value' in patch) p.value = Math.max(0, Math.round(+patch.value || 0));
+  if ('wage' in patch) p.wage = Math.max(0, Math.round(+patch.wage || 0));
+  if ('tr' in patch) p.tr = (patch.tr || []).filter((t, i, arr) => TRAITS[t] && arr.indexOf(t) === i);
+  if ('wk' in patch) { if (patch.wk) p.wk = true; else delete p.wk; }
+  if (patch.attrs) {
+    const base = playerAttrs({ ...p, ad: undefined });
+    if (!p.ad) p.ad = {};
+    Object.entries(patch.attrs).forEach(([k, n]) => {
+      if (!ATTR_KEYS.includes(k)) return;
+      const v = clamp(Math.round(+n) || 1, 1, 20) * 5;
+      p.ad[k] = Math.round((v - base[k]) * 100) / 100;
+    });
+  }
+  if ('look' in patch) { const L = sanitizeLook(patch.look); if (L) p.look = L; else delete p.look; }
+  if ('photo' in patch) {
+    if (!patch.photo) delete p.photo;
+    else {
+      const src = cleanImageSrc(patch.photo, 400000);
+      if (!src) return { error: 'Obrázek nelze použít. Nahraj PNG, JPG nebo WebP, případně vlož adresu začínající http:// nebo https://.' };
+      p.photo = src;
+    }
+  }
+  if (patch.recalc) { p.value = calcValue(p.ovr, p.age); p.wage = YAGE[loc.where] ? 0 : calcWage(p.ovr); }
+  return {};
+}
+
+function editorCreatePlayer(g, clubId, where, pos, id) {
+  const used = allNames(g);
+  const ps = POSITIONS.includes(pos) ? pos : 'ZÁL';
+  let p; let label;
+  if (YAGE[where]) {
+    if (!g.academy) return { error: 'Akademie není k dispozici.' };
+    const sq = g.academy.sq[where];
+    if (sq.length >= ymaxOf(where)) return { error: `Kategorie ${where} je plná (maximálně ${ymaxOf(where)} hráčů).` };
+    p = makeYouth(g, yAgeFor(where), used, { pos: ps, wk: false });
+    sq.push(p); label = `akademie ${where}`;
+  } else {
+    const cid = where === 'B' ? g.reserveId : clubId;
+    if (!cid || !CLUB_BY_ID[cid]) return { error: 'Klub nenalezen.' };
+    if (!g.players[cid]) materializeClub(g, cid, used);
+    const sq = g.players[cid];
+    if (sq.length >= MAX_SQUAD) return { error: `Kádr je plný (maximálně ${MAX_SQUAD} hráčů).` };
+    const base = Math.round(sq.reduce((s, x) => s + x.ovr, 0) / Math.max(1, sq.length));
+    p = makePlayer(ps, base, used, { age: 24, ...natPick(clubNation(cid)) });
+    sq.push(p); label = CLUB_BY_ID[cid].name;
+  }
+  if (id) p.id = id;
+  return { ok: `Nový hráč ${p.name} přidán (${label}).`, id: p.id };
+}
+
+/* ---- Kluby: přepisy se ukládají zvlášť a platí ve všech kariérách ---- */
+const CLUB_EDIT_KEY = 'fotbalovy-manazer-cz-kluby';
+const CLUB_EDIT_FIELDS = ['name', 'nick', 'short', 'stadium', 'color', 'color2', 'crest', 'logo', 'tb', 'wb'];
+let CLUB_EDITS = {};
+const CLUB_ORIG = {};
+let CLUB_EDIT_VER = 0;
+function clubOrig(id) {
+  const c = CLUB_BY_ID[id];
+  if (!c) return null;
+  if (!CLUB_ORIG[id]) { const o = {}; CLUB_EDIT_FIELDS.forEach((k) => { o[k] = c[k]; }); CLUB_ORIG[id] = o; }
+  return CLUB_ORIG[id];
+}
+function applyClubEdits() {
+  new Set([...Object.keys(CLUB_ORIG), ...Object.keys(CLUB_EDITS)]).forEach((id) => {
+    const c = CLUB_BY_ID[id];
+    const o = clubOrig(id);
+    if (!c || !o) return;
+    CLUB_EDIT_FIELDS.forEach((k) => { if (o[k] === undefined) delete c[k]; else c[k] = o[k]; });
+    Object.assign(c, CLUB_EDITS[id] || {});
+  });
+  CLUB_EDIT_VER += 1;
+}
+function loadClubEdits() {
+  try {
+    const raw = typeof window !== 'undefined' && window.localStorage ? window.localStorage.getItem(CLUB_EDIT_KEY) : null;
+    const data = raw ? JSON.parse(raw) : {};
+    CLUB_EDITS = data && typeof data === 'object' ? data : {};
+  } catch (e) {
+    CLUB_EDITS = {};
+  }
+  applyClubEdits();
+}
+function persistClubEdits() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return true;
+    if (Object.keys(CLUB_EDITS).length) window.localStorage.setItem(CLUB_EDIT_KEY, JSON.stringify(CLUB_EDITS));
+    else window.localStorage.removeItem(CLUB_EDIT_KEY);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+const clubEdited = (id) => !!CLUB_EDITS[id];
+function clubBudgets(g, id) {
+  if (g && id === g.clubId) { const b = g.budget || { transfer: Math.max(0, g.balance), wage: wageBill(g) }; return { tb: b.transfer, wb: b.wage, est: false, own: true }; }
+  const c = CLUB_BY_ID[id] || {};
+  const str = (g && g.clubs[id] && g.clubs[id].str) || c.base || 55;
+  const estT = Math.round((calcValue(str + 2, 26) * 2.5) / 100000) * 100000;
+  const estW = Math.round((calcWage(str) * 22) / 1000) * 1000;
+  return { tb: c.tb ?? estT, wb: c.wb ?? estW, est: c.tb === undefined || c.wb === undefined, own: false };
+}
+function clubCanAfford(id, p) {
+  const c = CLUB_BY_ID[id];
+  if (!c) return false;
+  if (c.tb !== undefined && c.tb < p.value * 0.8) return false;
+  if (c.wb !== undefined && p.wage > c.wb * 0.35) return false;
+  return true;
+}
+function setClubEdit(g, id, patch) {
+  const o = clubOrig(id);
+  if (!o) return { error: 'Klub nenalezen.' };
+  const e = { ...(CLUB_EDITS[id] || {}) };
+  const put = (k, v) => { if (v === undefined || v === null || v === '' || JSON.stringify(v) === JSON.stringify(o[k])) delete e[k]; else e[k] = v; };
+  if ('name' in patch) { const v = cleanText(patch.name, 40); if (v) put('name', v); }
+  if ('nick' in patch) { const v = cleanText(patch.nick, 24); if (v) put('nick', v); }
+  if ('short' in patch) { const v = String(patch.short || '').toUpperCase().replace(/[^0-9A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]/g, '').slice(0, 3); if (v) put('short', v); }
+  if ('stadium' in patch) { const v = cleanText(patch.stadium, 48); if (v) put('stadium', v); }
+  ['color', 'color2'].forEach((k) => { if (k in patch && HEX_RE.test(patch[k] || '')) put(k, patch[k].toLowerCase()); });
+  if ('crest' in patch) {
+    if (!patch.crest) put('crest', null);
+    else {
+      const cr = { ...(e.crest || {}), ...patch.crest };
+      const ok = {};
+      if (CREST_SHAPES[cr.shape]) ok.shape = cr.shape;
+      if (CREST_PATTERNS.includes(cr.pattern)) ok.pattern = cr.pattern;
+      if (CREST_EMBLEMS.includes(cr.emblem)) ok.emblem = cr.emblem;
+      put('crest', Object.keys(ok).length ? ok : null);
+    }
+  }
+  if ('logo' in patch) {
+    if (!patch.logo) put('logo', null);
+    else {
+      const src = cleanImageSrc(patch.logo, 300000);
+      if (!src || !src.startsWith('data:')) return { error: 'Logo musí být obrázek (PNG nebo JPG) nahraný z počítače.' };
+      put('logo', src);
+    }
+  }
+  const money = (v) => Math.max(0, Math.round(+v || 0));
+  if (g && id === g.clubId && ('tb' in patch || 'wb' in patch)) {
+    if (!g.budget) g.budget = { transfer: Math.max(0, g.balance), wage: wageBill(g) };
+    if ('tb' in patch) g.budget.transfer = money(patch.tb);
+    if ('wb' in patch) g.budget.wage = money(patch.wb);
+  } else {
+    if ('tb' in patch) put('tb', patch.tb === null ? null : money(patch.tb));
+    if ('wb' in patch) put('wb', patch.wb === null ? null : money(patch.wb));
+  }
+  if (Object.keys(e).length) CLUB_EDITS[id] = e; else delete CLUB_EDITS[id];
+  applyClubEdits();
+  if (!persistClubEdits()) return { error: 'Změna platí, ale nepodařilo se ji uložit – úložiště prohlížeče je plné. Zkus menší obrázek nebo odstraň některé logo.' };
+  return {};
+}
+function resetClubEdit(id) {
+  delete CLUB_EDITS[id];
+  applyClubEdits();
+  persistClubEdits();
+  return { ok: `Klub ${CLUB_BY_ID[id] ? CLUB_BY_ID[id].name : ''} má zpět původní údaje.` };
+}
+
+function resetAllClubEdits() {
+  const n = Object.keys(CLUB_EDITS).length;
+  CLUB_EDITS = {};
+  applyClubEdits();
+  persistClubEdits();
+  return { ok: n ? `Obnoveny původní údaje ${n} ${n === 1 ? 'klubu' : 'klubů'}.` : 'Žádné kluby nebyly upravené.' };
+}
+const clubEditCount = () => Object.keys(CLUB_EDITS).length;
+
+/* Rejstřík fotek a vzhledů pro kopie hráčů (zápasové sestavy, přestupový trh) */
+let LOOK_IDX = new Map();
+let LOOK_SRC = null;
+function syncLooks(g) {
+  if (LOOK_SRC === g) return;
+  LOOK_SRC = g;
+  LOOK_IDX = new Map();
+  const add = (p) => { if (p && (p.photo || p.look || p.avk)) LOOK_IDX.set(p.id, { photo: p.photo, look: p.look, avk: p.avk }); };
+  Object.values(g.players || {}).forEach((arr) => (arr || []).forEach(add));
+  if (g.academy) YCATS.forEach((c) => (g.academy.sq[c] || []).forEach(add));
+}
+const lookExtra = (p) => (p && p.id ? LOOK_IDX.get(p.id) : null);
+//@@REPLACE crestDesign
+const CREST_EMBLEMS = ['star', 'ball', 'stars', 'none'];
+function crestDesign(club) {
+  const h = strHash(`crest:${club.id}`) >>> 0;
+  const shapes = Object.keys(CREST_SHAPES);
+  const ov = club.crest || {};
+  const shape = CREST_SHAPES[ov.shape] ? ov.shape : shapes[h % shapes.length];
+  const pattern = CREST_PATTERNS.includes(ov.pattern) ? ov.pattern : CREST_PATTERNS[Math.floor(h / 7) % CREST_PATTERNS.length];
+  const emblem = CREST_EMBLEMS.includes(ov.emblem) ? ov.emblem : ['star', 'ball', 'none', 'stars', 'none'][Math.floor(h / 61) % 5];
+  let c1 = club.color || '#334155';
+  let c2 = club.color2 || '#f8fafc';
+  if (colorDist(c1, c2) < 40) c2 = hexLum(c1) > 128 ? '#0f172a' : '#f8fafc';
+  if (hexLum(c1) > 215 && hexLum(c2) < 200) { const t = c1; c1 = c2; c2 = t; }
+  return { shape, pattern, emblem, c1, c2 };
+}
+
+/* Erb jako samostatný SVG řetězec – pro vykreslení do canvasu (obrazovka na stadionu) */
+function crestSvgString(club) {
+  const d = crestDesign(club);
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const txt = esc((club.short || '?').slice(0, 4));
+  const n = (club.short || '?').slice(0, 4).length;
+  const ink = hexLum(d.c1) > 150 ? '#0b1220' : '#ffffff';
+  const halo = ink === '#ffffff' ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.7)';
+  const round = d.shape === 'round';
+  const pat = {
+    stripes: [1, 3, 5].map((k) => `<rect x="${k * 14.3}" y="0" width="14.3" height="112" fill="${d.c2}"/>`).join(''),
+    sash: `<path d="M-8 30 L22 -2 L112 86 L82 118 Z" fill="${d.c2}"/>`,
+    halves: `<rect x="50" y="0" width="50" height="112" fill="${d.c2}"/>`,
+    border: '',
+    band: `<rect x="0" y="40" width="100" height="24" fill="${d.c2}"/>`,
+    chevron: `<path d="M0 34 L50 66 L100 34 L100 54 L50 86 L0 54 Z" fill="${d.c2}"/>`,
+    quarters: `<g fill="${d.c2}"><rect x="50" y="0" width="50" height="56"/><rect x="0" y="56" width="50" height="56"/></g>`,
+    plain: `<path d="M0 84 L100 84 L100 112 L0 112 Z" fill="${d.c2}" opacity=".9"/>`,
+  }[d.pattern];
+  const sh = CREST_SHAPES[d.shape];
+  const emb = d.emblem === 'star' ? `<path d="M50 17 L53.5 26 L63 26 L55.5 31.5 L58.5 40.5 L50 35 L41.5 40.5 L44.5 31.5 L37 26 L46.5 26 Z" fill="${ink}" stroke="${halo}" stroke-width="1.5"/>`
+    : d.emblem === 'stars' ? [36, 50, 64].map((x) => `<circle cx="${x}" cy="27" r="3.6" fill="${ink}" stroke="${halo}" stroke-width="1.2"/>`).join('')
+      : d.emblem === 'ball' ? '<circle cx="50" cy="28" r="9" fill="#fff" stroke="#0b1220" stroke-width="2"/><path d="M50 22.5 L54.5 26 L52.8 31.2 L47.2 31.2 L45.5 26 Z" fill="#0b1220"/>' : '';
+  const ty = round ? 66 : d.emblem === 'none' ? 64 : 72;
+  const fs = n > 3 ? 22 : n === 3 ? 27 : 32;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 112" width="200" height="224"><defs><clipPath id="c"><path d="${sh}"/></clipPath></defs><g clip-path="url(#c)"><rect width="100" height="112" fill="${d.c1}"/>${pat}${round ? `<circle cx="50" cy="56" r="33" fill="${d.c1}" stroke="${d.c2}" stroke-width="5"/>` : ''}</g><path d="${sh}" fill="none" stroke="${d.pattern === 'border' ? d.c2 : 'rgba(255,255,255,.28)'}" stroke-width="${d.pattern === 'border' ? 9 : 2}" clip-path="url(#c)"/><path d="${sh}" fill="none" stroke="#0b1220" stroke-width="3.5" stroke-linejoin="round"/>${emb}<text x="50" y="${ty}" text-anchor="middle" font-family="Arial Narrow, Arial, sans-serif" font-weight="700" font-size="${fs}" fill="${ink}" stroke="${halo}" stroke-width="3" paint-order="stroke">${txt}</text></svg>`;
+}
+const CREST_IMG = new Map();
+function crestImage(club) {
+  if (!club || typeof Image === 'undefined' || typeof document === 'undefined') return null;
+  const key = `${club.id}|${club.logo ? `${club.logo.length}:${club.logo.slice(-32)}` : ''}|${club.color}|${club.color2}|${club.short}|${JSON.stringify(club.crest || {})}`;
+  let e = CREST_IMG.get(key);
+  if (!e) {
+    const img = new Image();
+    e = { img, ok: false };
+    img.onload = () => {
+      try {
+        const t = document.createElement('canvas'); t.width = 4; t.height = 4;
+        const cx = t.getContext('2d'); cx.drawImage(img, 0, 0, 4, 4); cx.getImageData(0, 0, 1, 1);
+        e.ok = true;
+      } catch (err) { e.ok = false; }
+    };
+    img.src = club.logo && club.logo.startsWith('data:image/') ? club.logo : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(crestSvgString(club))}`;
+    CREST_IMG.set(key, e);
+    if (CREST_IMG.size > 48) CREST_IMG.delete(CREST_IMG.keys().next().value);
+  }
+  return e;
+}
+//@@REPLACE ClubBadge
+function ClubBadge({ club, size = 'md' }) {
+  const w = { sm: 26, md: 40, lg: 60, xl: 84, xxl: 120 }[size] || size;
+  const [bad, setBad] = useState(null);
+  if (club.logo && bad !== club.logo) {
+    return <img src={club.logo} alt="" aria-hidden="true" width={w} height={Math.round(w * 1.12)} className="shrink-0" style={{ width: w, height: Math.round(w * 1.12), objectFit: 'contain', filter: w >= 40 ? 'drop-shadow(0 2px 3px rgba(0,0,0,.45))' : undefined }} onError={() => setBad(club.logo)} />;
+  }
+  const d = crestDesign(club);
+  const cid = `cr-${d.shape}`;
+  const txt = (club.short || '?').slice(0, 4);
+  const ink = hexLum(d.c1) > 150 ? '#0b1220' : '#ffffff';
+  const halo = ink === '#ffffff' ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.7)';
+  const round = d.shape === 'round';
+  const pat = {
+    stripes: [0, 1, 2, 3, 4, 5, 6].map((k) => (k % 2 ? <rect key={k} x={k * 14.3} y="0" width="14.3" height="112" fill={d.c2} /> : null)),
+    sash: <path d="M-8 30 L22 -2 L112 86 L82 118 Z" fill={d.c2} />,
+    halves: <rect x="50" y="0" width="50" height="112" fill={d.c2} />,
+    border: null,
+    band: <rect x="0" y="40" width="100" height="24" fill={d.c2} />,
+    chevron: <path d="M0 34 L50 66 L100 34 L100 54 L50 86 L0 54 Z" fill={d.c2} />,
+    quarters: <g fill={d.c2}><rect x="50" y="0" width="50" height="56" /><rect x="0" y="56" width="50" height="56" /></g>,
+    plain: <path d="M0 84 L100 84 L100 112 L0 112 Z" fill={d.c2} opacity=".9" />,
+  }[d.pattern];
+  return (
+    <svg viewBox="0 0 100 112" width={w} height={Math.round(w * 1.12)} className="shrink-0" aria-hidden="true" style={{ filter: w >= 40 ? 'drop-shadow(0 2px 3px rgba(0,0,0,.45))' : undefined }}>
+      <defs>
+        <clipPath id={cid}><path d={CREST_SHAPES[d.shape]} /></clipPath>
+        <linearGradient id="cr-gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".32" /><stop offset=".45" stopColor="#fff" stopOpacity="0" /></linearGradient>
+      </defs>
+      <g clipPath={`url(#${cid})`}>
+        <rect width="100" height="112" fill={d.c1} />
+        {pat}
+        {round && <circle cx="50" cy="56" r="33" fill={d.c1} stroke={d.c2} strokeWidth="5" />}
+        <rect width="100" height="112" fill="url(#cr-gloss)" />
+      </g>
+      <path d={CREST_SHAPES[d.shape]} fill="none" stroke={d.pattern === 'border' ? d.c2 : 'rgba(255,255,255,.28)'} strokeWidth={d.pattern === 'border' ? 9 : 2} clipPath={`url(#${cid})`} />
+      <path d={CREST_SHAPES[d.shape]} fill="none" stroke="#0b1220" strokeWidth="3.5" strokeLinejoin="round" />
+      {d.emblem === 'star' && <path d="M50 17 L53.5 26 L63 26 L55.5 31.5 L58.5 40.5 L50 35 L41.5 40.5 L44.5 31.5 L37 26 L46.5 26 Z" fill={ink} stroke={halo} strokeWidth="1.5" />}
+      {d.emblem === 'stars' && [36, 50, 64].map((x) => <circle key={x} cx={x} cy="27" r="3.6" fill={ink} stroke={halo} strokeWidth="1.2" />)}
+      {d.emblem === 'ball' && <g><circle cx="50" cy="28" r="9" fill="#fff" stroke="#0b1220" strokeWidth="2" /><path d="M50 22.5 L54.5 26 L52.8 31.2 L47.2 31.2 L45.5 26 Z" fill="#0b1220" /></g>}
+      <text x="50" y={round ? 66 : d.emblem === 'none' ? 64 : 72} textAnchor="middle" fontFamily="'Barlow Condensed', Arial, sans-serif" fontWeight="700" fontSize={txt.length > 3 ? 22 : txt.length === 3 ? 27 : 32} fill={ink} stroke={halo} strokeWidth="3" paintOrder="stroke" letterSpacing=".5">{txt}</text>
+    </svg>
+  );
+}
+//@@REPLACE PlayerAvatar
+const AV_SKIN_ALL = [...AV_SKIN, '#ecc79f'];
+const AV_HAIR_ALL = [...AV_HAIR, '#e6c88a', '#e5e7eb', '#b4532a', '#1d4ed8', '#be185d'];
+function avatarLook(p) {
+  const ex = lookExtra(p);
+  const h = strHash(p.avk || (ex && ex.avk) || `av:${p.id || ''}:${p.name}`) >>> 0;
+  const pickN = (k, n) => Math.floor(h / k) % n;
+  const dark = DARK_NATS.has(p.nat);
+  const mixed = MIXED_NATS.has(p.nat);
+  const skin = dark ? AV_SKIN[4 + pickN(7, 3)] : mixed ? AV_SKIN[pickN(7, 6)] : AV_SKIN[pickN(7, 4)];
+  const style = AV_STYLE_LEGACY[pickN(11, 8)];
+  const hair = dark ? AV_HAIR[pickN(13, 2)] : (p.age || 25) >= 33 && pickN(17, 3) === 0 ? AV_HAIR[6] : AV_HAIR[pickN(13, 7)];
+  const beard = (p.age || 25) >= 20 ? ['full', 'stubble', 'none', 'none', 'stubble', 'none'][pickN(19, 6)] : 'none';
+  const def = { skin, hair, style, beard, beardC: hair };
+  const L = p.look || (ex && ex.look);
+  return L ? { ...def, ...L, beardC: L.beardC || L.hair || hair } : def;
+}
+
+function PlayerAvatar({ p, club, size = 40, gk, look }) {
+  const [bad, setBad] = useState(null);
+  const ex = lookExtra(p);
+  const photo = look ? null : p.photo || (ex && ex.photo);
+  const kitC = gk || (club ? club.color : '#475569');
+  const trim = club ? (colorDist(club.color, club.color2) < 40 ? '#f8fafc' : club.color2) : '#94a3b8';
+  const bg = club ? mixHex(club.color, '#0b1220', 0.62) : '#1e293b';
+  if (photo && bad !== photo) {
+    return <img src={photo} alt={`Fotka hráče ${p.name}`} width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size, background: bg, boxShadow: '0 0 0 1.5px rgba(255,255,255,.14)' }} onError={() => setBad(photo)} />;
+  }
+  const L = look ? { ...avatarLook(p), ...look } : avatarLook(p);
+  const skin = L.skin;
+  const hair = L.hair;
+  const st = L.style;
+  const legacy = { short: 0, buzz: 1, quiff: 2, long: 4, mohawk: 5, spiky: 7, bun: 0 }[st];
+  const shade = mixHex(skin, '#000000', 0.18);
+  const cid = 'av-clip';
+  return (
+    <svg viewBox="0 0 64 64" width={size} height={size} className="shrink-0 rounded-full" role="img" aria-label={`Portrét hráče ${p.name}`} style={{ boxShadow: '0 0 0 1.5px rgba(255,255,255,.14)' }}>
+      <defs><clipPath id={cid}><circle cx="32" cy="32" r="32" /></clipPath></defs>
+      <g clipPath={`url(#${cid})`}>
+        <rect width="64" height="64" fill={bg} />
+        <circle cx="32" cy="18" r="26" fill="#fff" opacity=".05" />
+        <path d="M4 66 C6 51 17 45.5 32 45.5 C47 45.5 58 51 60 66 Z" fill={kitC} />
+        <path d="M4 66 C6 51 17 45.5 32 45.5 L32 66 Z" fill="#000" opacity=".12" />
+        <rect x="27" y="35.5" width="10" height="12" rx="3.5" fill={shade} />
+        <path d="M24.5 45.8 L32 53.5 L39.5 45.8" fill="none" stroke={trim} strokeWidth="2.6" strokeLinejoin="round" />
+        <ellipse cx="20.2" cy="28.5" rx="2.4" ry="3.6" fill={shade} />
+        <ellipse cx="43.8" cy="28.5" rx="2.4" ry="3.6" fill={shade} />
+        <ellipse cx="32" cy="27" rx="12.2" ry="14.2" fill={skin} />
+        {st === 'afro' ? (
+          <g fill={hair}>{[[22, 17, 6.2], [28, 12.5, 6.5], [36, 12.5, 6.5], [42, 17, 6.2], [19.8, 23, 4.6], [44.2, 23, 4.6], [32, 11, 6]].map(([x, y, r]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={r} />)}</g>
+        ) : legacy !== undefined && HAIR_PATHS[legacy] ? (
+          <path d={HAIR_PATHS[legacy]} fill={hair} opacity={st === 'buzz' ? 0.6 : 1} />
+        ) : null}
+        {st === 'mohawk' && <path d="M19.5 25 C19 13 45 13 44.5 25 C42 18 22 18 19.5 25 Z" fill={hair} opacity=".35" />}
+        {st === 'bun' && <circle cx="32" cy="9.6" r="5.4" fill={hair} />}
+        <rect x="24" y="22.6" width="6.2" height="1.7" rx=".85" fill={hair} opacity=".9" />
+        <rect x="33.8" y="22.6" width="6.2" height="1.7" rx=".85" fill={hair} opacity=".9" />
+        <circle cx="27.2" cy="27.4" r="1.45" fill="#111827" />
+        <circle cx="36.8" cy="27.4" r="1.45" fill="#111827" />
+        <path d="M32 28.5 L30.4 32.8 L33.2 32.8" fill="none" stroke={shade} strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+        {L.beard && L.beard !== 'none' && <path d="M20.5 30 C21 38 26 41.5 32 41.5 C38 41.5 43 38 43.5 30 C42 35 39 37.5 32 37.6 C25 37.5 22 35 20.5 30 Z" fill={L.beardC || hair} opacity={L.beard === 'full' ? 0.92 : 0.32} />}
+        <path d="M28.6 35.6 Q32 37.6 35.4 35.6" fill="none" stroke="#7f1d1d" strokeWidth="1.2" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
+//@@SUB
+  return { skin: SKIN_TONES[skin], hair: HAIR_TONES[hair], style, beard: r() < (NAT_ASIA.has(nat) ? 0.08 : 0.33), boot: BOOT_TONES[Math.floor(r() * BOOT_TONES.length)], bw: 0.95 + r() * 0.1 };
+=>>
+  const base = { skin: SKIN_TONES[skin], hair: HAIR_TONES[hair], style, beard: r() < (NAT_ASIA.has(nat) ? 0.08 : 0.33), boot: BOOT_TONES[Math.floor(r() * BOOT_TONES.length)], bw: 0.95 + r() * 0.1 };
+  const L = p.look;
+  if (!L) return base;
+  // vlastní vzhled z editoru – stejný jako na portrétu hráče
+  const sk = L.skin || base.skin;
+  const hr = L.hair || base.hair;
+  const bd = L.beard ? L.beard !== 'none' : base.beard;
+  const bc = L.beardC || hr;
+  return { ...base, skin: sk, hair: hr, style: L.style || base.style, beard: bd, beardC: L.beard === 'stubble' ? mixHex(bc, sk, 0.45) : bc };
+//@@SUB
+  if (look.beard) out.push(geoPart(new THREE.SphereGeometry(0.102, 12, 6, Math.PI / 2 - 1.05, 2.1, Math.PI * 0.56, Math.PI * 0.3), hex, { s: [0.9, 1.08, 0.98], y: 0.648 }));
+=>>
+  if (st === 'mohawk') {
+    out.push(cap(0.1015, Math.PI * 0.4, 0.648, -0.002, -0.2));
+    out.push(geoPart(new THREE.BoxGeometry(0.034, 0.062, 0.2), hex, { rx: -0.2, y: 0.742, z: -0.012 }));
+  }
+  if (st === 'spiky') {
+    out.push(cap(0.107, Math.PI * 0.47, 0.652, -0.008, -0.28));
+    [[-0.04, 0.03], [0, 0.045], [0.04, 0.03], [-0.025, -0.03], [0.025, -0.03]].forEach(([x, z]) => out.push(geoPart(new THREE.CylinderGeometry(0, 0.022, 0.05, 5), hex, { x, y: 0.758, z })));
+  }
+  if (look.beard) out.push(geoPart(new THREE.SphereGeometry(0.102, 12, 6, Math.PI / 2 - 1.05, 2.1, Math.PI * 0.56, Math.PI * 0.3), look.beardC || hex, { s: [0.9, 1.08, 0.98], y: 0.648 }));
+//@@REPLACE drawScreen
+function drawScreen(ctx, w, h, m, kits, crests) {
+  ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, w, h);
+  const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#111a2e'); g.addColorStop(1, '#070b14');
+  ctx.fillStyle = g; ctx.fillRect(6, 6, w - 12, h - 12);
+  if (!m || !m.teams) return;
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  ctx.fillStyle = kits.home[0]; ctx.fillRect(18, 30, 12, h - 60);
+  ctx.fillStyle = kits.away[0]; ctx.fillRect(w - 30, 30, 12, h - 60);
+  const ch = 78; const cw = Math.round(ch / 1.12);
+  const drawC = (img, x) => { if (!img) return; try { ctx.drawImage(img, x, (h - ch) / 2, cw, ch); } catch (e) { /* obrázek nelze vykreslit */ } };
+  if (crests) { drawC(crests.home, 38); drawC(crests.away, w - 38 - cw); }
+  const sh = (side) => ((CLUB_BY_ID[m.teams[side].clubId] || {}).short || m.teams[side].short);
+  const fit = (txt, x, y, size, maxW) => {
+    ctx.font = `bold ${size}px "Barlow Condensed", Arial, sans-serif`;
+    const mw = ctx.measureText(txt).width;
+    if (mw > maxW) ctx.font = `bold ${Math.max(18, Math.floor((size * maxW) / mw))}px "Barlow Condensed", Arial, sans-serif`;
+    ctx.fillText(txt, x, y);
+  };
+  ctx.fillStyle = '#f8fafc';
+  fit(sh('home'), crests ? w * 0.295 : w * 0.24, h / 2 + 2, 54, crests ? w * 0.165 : w * 0.28);
+  fit(sh('away'), crests ? w * 0.705 : w * 0.76, h / 2 + 2, 54, crests ? w * 0.165 : w * 0.28);
+  fit(`${m.score.home}–${m.score.away}`, w / 2, h / 2 - 4, 74, w * 0.22);
+  ctx.font = 'bold 26px "Barlow Condensed", Arial, sans-serif';
+  ctx.fillStyle = '#86efac';
+  ctx.fillText(`${m.minute}′`, w / 2, h - 22);
+}
+//@@SUB
+      const key = `${m.score.home}:${m.score.away}:${m.minute}`;
+      if (key !== scrKey) { scrKey = key; drawScreen(scrCtx, 512, 160, m, kitsAll); scrTex.needsUpdate = true; }
+=>>
+      const crH = crestImage(CLUB_BY_ID[m.teams.home.clubId]);
+      const crA = crestImage(CLUB_BY_ID[m.teams.away.clubId]);
+      const crOk = !!(crH && crH.ok && crA && crA.ok);
+      const key = `${m.score.home}:${m.score.away}:${m.minute}:${crOk ? 1 : 0}`;
+      if (key !== scrKey) { scrKey = key; drawScreen(scrCtx, 512, 160, m, kitsAll, crOk ? { home: crH.img, away: crA.img } : null); scrTex.needsUpdate = true; }

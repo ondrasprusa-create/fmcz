@@ -1,0 +1,233 @@
+//@@REPLACE createGame,boardEvaluation,fireManager
+function createGame(clubId, managerName) {
+  const { clubs, leagues } = initWorld();
+  const g = {
+    version: SAVE_VERSION, managerName: managerName.trim() || 'Neznámý trenér', clubId, season: 1, round: 0,
+    clubs, leagues, players: {}, aiTactics: {}, outPool: {}, formation: '4-4-2', style: 'bal', lineup: [], bench: [],
+    fixtures: [], balance: CLUB_BY_ID[clubId].budget, finances: [], board: 65, inbox: [], market: [], history: [],
+    seasonOver: false, gameOver: null, pending: null, expect: null,
+  };
+  materializeActive(g);
+  Object.keys(g.players).forEach((id) => { if (!g.clubs[id]) return; g.clubs[id].str = Math.round(clubStrength(g, id) * 10) / 10; });
+  g.fixtures = leagueFixtures(g);
+  ({ lineup: g.lineup, bench: g.bench } = autoLineup(g.players[clubId], '4-4-2'));
+  g.market = generateMarket(g);
+  g.expect = computeExpect(g);
+  const club = CLUB_BY_ID[clubId];
+  const L = LEAGUE_BY_ID[userLeague(g)];
+  const exp = g.expect;
+  const best = [...g.players[clubId]].sort((a, b) => b.ovr - a.ovr)[0];
+  const first = g.fixtures[0].find((f) => f.home === clubId || f.away === clubId);
+  const opp = first ? CLUB_BY_ID[first.home === clubId ? first.away : first.home] : null;
+  addMsg(g, 'kadr', 'Zpráva od asistenta trenéra', `Připravil jsem základní sestavu v rozestavení 4-4-2. Nejlepším hráčem kádru je ${best.name} (${POS_LABEL[best.pos].toLowerCase()}, OVR ${best.ovr}). Sestavu i taktiku můžeš kdykoli upravit v záložce Kádr a taktika. Jména hráčů lze opravit tužkou u každého hráče.`);
+  addMsg(g, 'liga', `Los soutěže ${L.full} ${seasonLabel(1)} je hotový`, `Ročník má ${roundsOf(g)} kol a hraje se v něm ${g.leagues[userLeague(g)].clubs.length} týmů.${opp ? ` V úvodním kole nás čeká ${opp.name} (${first.home === clubId ? 'doma' : 'venku'}).` : ''}\n\n${L.tier > 1 ? `Nejlepší ${promoSpots(userLeague(g)) === 1 ? 'tým postupuje' : `${promoSpots(userLeague(g))} týmy postupují`} do vyšší soutěže.` : 'Mistr ligy získá titul, poslední dva týmy sestupují.'}`);
+  addMsg(g, 'vedeni', `Vítejte v klubu ${club.name}!`, `Představenstvo vás jmenovalo hlavním trenérem. Pro sezónu ${seasonLabel(1)} v soutěži ${L.full} očekáváme: ${exp.label} (alespoň ${exp.target}. místo).\n\nKlubová pokladna: ${fmtFull(g.balance)}. Hospodařte rozumně – trvale záporný zůstatek vedení nebude tolerovat.`);
+  return g;
+}
+
+function boardEvaluation(g, pos) {
+  const exp = g.expect;
+  const b = g.board;
+  const posText = pos <= exp.target ? `Aktuální ${pos}. místo odpovídá cíli (${exp.label}).` : `Aktuální ${pos}. místo zaostává za cílem (${exp.label}, alespoň ${exp.target}. místo).`;
+  if (b >= 75) return `${posText} Představenstvo je s vaší prací nadmíru spokojeno a fanoušci jsou nadšení.`;
+  if (b >= 50) return `${posText} Vedení je spokojené, ale očekává, že tým udrží výkonnost.`;
+  if (b >= 30) return `${posText} Vedení začíná být nervózní. Potřebujeme lepší výsledky.`;
+  return `${posText} Vaše pozice je vážně ohrožena. Další série neúspěchů může znamenat konec.`;
+}
+
+function fireManager(g, reason) {
+  if (g.gameOver) return;
+  g.gameOver = { reason, season: g.season, round: Math.min(g.round + 1, roundsOf(g)) };
+  addMsg(g, 'vedeni', 'Odvolání z funkce', reason);
+}
+//@@SUB
+function advanceRound(g, m) {
+  const ri = g.round;
+  const fixtures = g.fixtures[ri];
+  const user = g.clubId;
+  const club = CLUB_BY_ID[user];
+  const uf = fixtures.find((f) => f.home === user || f.away === user);
+  const userSide = uf.home === user ? 'home' : 'away';
+
+  const sims = fixtures.filter((f) => f.id !== uf.id).map((f) => ({ f, sm: simulateSilentMatch(g, f) }));
+=>>
+function advanceRound(g, m) {
+  const ri = g.round;
+  const fixtures = g.fixtures[ri];
+  const user = g.clubId;
+  const ulg = userLeague(g);
+  const uf = m ? fixtures.find((f) => f.id === m.fixtureId) : null;
+  const userSide = uf ? (uf.home === user ? 'home' : 'away') : null;
+
+  const sims = fixtures.filter((f) => !uf || f.id !== uf.id).map((f) => ({ f, sm: simulateSilentMatch(g, f) }));
+  LEAGUE_DEFS.forEach((L) => { if (L.id !== ulg) simulateLeagueRound(g, L.id, ri); });
+//@@SUB
+  record(uf, m);
+  applyMatchToPlayers(g, m);
+  sims.forEach(({ f, sm }) => { record(f, sm); applyMatchToPlayers(g, sm); });
+
+  const gf = m.score[userSide]; const ga = m.score[other(userSide)];
+  const result = gf > ga ? 'V' : gf < ga ? 'P' : 'R';
+  const played = new Set([...m.teams[userSide].onPitch, ...m.teams[userSide].out].map((e) => e.id));
+=>>
+  if (uf) { record(uf, m); applyMatchToPlayers(g, m); }
+  sims.forEach(({ f, sm }) => { record(f, sm); applyMatchToPlayers(g, sm); });
+  g.leagues[ulg].res[ri] = fixtures.map((f) => [f.hg, f.ag]);
+
+  const gf = uf ? m.score[userSide] : 0; const ga = uf ? m.score[other(userSide)] : 0;
+  const result = !uf ? 'X' : gf > ga ? 'V' : gf < ga ? 'P' : 'R';
+  const played = new Set(uf ? [...m.teams[userSide].onPitch, ...m.teams[userSide].out].map((e) => e.id) : []);
+//@@SUB
+    let d = 0;
+    if (result === 'V') d = inMatch ? 7 + (gf - ga >= 3 ? 3 : 0) : 2;
+=>>
+    let d = 0;
+    if (result === 'X') d = 0;
+    else if (result === 'V') d = inMatch ? 7 + (gf - ga >= 3 ? 3 : 0) : 2;
+//@@SUB
+    if (inMatch) p.bench = 0; else if (isAvailable(p) || p.suspended > 0) p.bench += 1;
+=>>
+    if (inMatch) p.bench = 0; else if (result !== 'X' && (isAvailable(p) || p.suspended > 0)) p.bench += 1;
+//@@SUB
+  const table = computeTable(g);
+  const row = table.find((r) => r.id === user);
+  const sponsor = Math.round(club.rep * club.rep * 60);
+  const tv = 250000;
+  const gate = userSide === 'home' ? Math.round(club.rep * club.rep * 260 * rand(0.85, 1.15) * (1 + (6.5 - row.pos) / 25)) : 0;
+  const wages = squad.reduce((s, p) => s + p.wage, 0);
+=>>
+  const table = computeTable(g);
+  const row = table.find((r) => r.id === user);
+  const bill = financeBase(g);
+  const sponsor = Math.round((bill * 0.55) / 100) * 100;
+  const tv = Math.round((bill * 0.25) / 100) * 100;
+  const gate = userSide === 'home' ? Math.round((bill * 0.85 * rand(0.85, 1.15) * (1 + (table.length / 2 + 0.5 - row.pos) / 30)) / 100) * 100 : 0;
+  const wages = squad.reduce((s, p) => s + p.wage, 0);
+//@@SUB
+  const exp = EXPECT[club.expect];
+  const pts = result === 'V' ? 3 : result === 'R' ? 1 : 0;
+  const expected = clamp(1.35 + (m.strength[userSide] - m.strength[other(userSide)]) * 0.09 + (userSide === 'home' ? 0.15 : -0.15), 0.3, 2.6);
+  g.board = clamp(g.board + (pts - expected) * 1.8 + (55 - g.board) * 0.04, 0, 100);
+  if (g.balance < 0) g.board = clamp(g.board - 3, 0, 100);
+  if ((ri + 1) % 4 === 0 && ri + 1 < ROUNDS) {
+=>>
+  const exp = g.expect;
+  const R = roundsOf(g);
+  if (uf) {
+    const pts = result === 'V' ? 3 : result === 'R' ? 1 : 0;
+    const expected = clamp(1.35 + (m.strength[userSide] - m.strength[other(userSide)]) * 0.09 + (userSide === 'home' ? 0.15 : -0.15), 0.3, 2.6);
+    g.board = clamp(g.board + (pts - expected) * 1.8 + (55 - g.board) * 0.04, 0, 100);
+  }
+  if (g.balance < 0) g.board = clamp(g.board - 3, 0, 100);
+  if ((ri + 1) % 4 === 0 && ri + 1 < R) {
+//@@SUB
+  const lines = fixtures.map((f) => `${CLUB_BY_ID[f.home].name} ${f.hg}:${f.ag} ${CLUB_BY_ID[f.away].name}`).join('\n');
+  const opp = CLUB_BY_ID[userSide === 'home' ? uf.away : uf.home];
+  const scorers = m.goals.filter((x) => x.side === userSide).map((x) => `${x.name} (${x.minute}.${x.pen ? ', pen.' : ''})`).join(', ');
+  const verdict = result === 'V' ? 'Výhra' : result === 'R' ? 'Remíza' : 'Prohra';
+  addMsg(g, 'liga', `${ri + 1}. kolo: ${verdict} ${gf}:${ga} s týmem ${opp.name}`, `${scorers ? `Naši střelci: ${scorers}.\n` : ''}Po ${ri + 1}. kole jsme na ${row.pos}. místě s ${row.pts} ${plural(row.pts, 'bodem', 'body', 'body')}. Tabulku vede ${leader.name} (${table[0].pts} b.).\n\nVýsledky kola:\n${lines}`);
+=>>
+  const lines = fixtures.map((f) => `${CLUB_BY_ID[f.home].name} ${f.hg}:${f.ag} ${CLUB_BY_ID[f.away].name}`).join('\n');
+  if (uf) {
+    const opp = CLUB_BY_ID[userSide === 'home' ? uf.away : uf.home];
+    const scorers = m.goals.filter((x) => x.side === userSide).map((x) => `${x.name} (${x.minute}.${x.pen ? ', pen.' : ''})`).join(', ');
+    const verdict = result === 'V' ? 'Výhra' : result === 'R' ? 'Remíza' : 'Prohra';
+    addMsg(g, 'liga', `${ri + 1}. kolo: ${verdict} ${gf}:${ga} s týmem ${opp.name}`, `${scorers ? `Naši střelci: ${scorers}.\n` : ''}Po ${ri + 1}. kole jsme na ${row.pos}. místě s ${row.pts} ${plural(row.pts, 'bodem', 'body', 'body')}. Tabulku vede ${leader.name} (${table[0].pts} b.).\n\nVýsledky kola:\n${lines}`);
+  } else addMsg(g, 'liga', `${ri + 1}. kolo: volný los`, `V tomto kole jsme podle rozpisu nehráli. Po ${ri + 1}. kole jsme na ${row.pos}. místě s ${row.pts} ${plural(row.pts, 'bodem', 'body', 'body')}.\n\nVýsledky kola:\n${lines}`);
+//@@SUB
+  if ((ri + 1) % 3 === 0 && ri + 1 < ROUNDS) {
+=>>
+  if ((ri + 1) % 3 === 0 && ri + 1 < R) {
+//@@SUB
+  CLUBS.forEach((c) => { if (c.id !== user) refillSquad(g, c.id); });
+
+  if (g.balance < -20000000) fireManager(g, `Klub je v hluboké finanční krizi (${fmtFull(g.balance)}). Představenstvo vás odvolalo z funkce hlavního trenéra.`);
+=>>
+  Object.keys(g.players).forEach((id) => { if (id !== user) refillSquad(g, id); });
+
+  if (g.balance < -Math.max(1000000, bill * 25)) fireManager(g, `Klub je v hluboké finanční krizi (${fmtFull(g.balance)}). Představenstvo vás odvolalo z funkce hlavního trenéra.`);
+//@@SUB
+  g.round = ri + 1;
+  if (g.round >= ROUNDS && !g.gameOver) endSeason(g);
+}
+=>>
+  g.round = ri + 1;
+  if (g.round >= R && !g.gameOver) endSeason(g);
+}
+//@@REPLACE endSeason,startNewSeason
+function endSeason(g) {
+  finishWorldSeason(g);
+  const lg = userLeague(g);
+  const L = LEAGUE_BY_ID[lg];
+  const table = computeTable(g, lg);
+  const row = table.find((r) => r.id === g.clubId);
+  const exp = g.expect;
+  const prize = prizeFor(L.tier, row.pos, table.length);
+  g.balance += prize;
+  const mv = computeMovements(g);
+  g.pending = mv;
+  const up = mv.promoted[g.clubId]; const down = mv.relegated[g.clubId];
+  let delta; let verdict;
+  if (row.pos <= exp.target) { delta = 18; verdict = `Cíl sezóny (${exp.label}) jste splnil. Představenstvo je nadšené a pevně za vámi stojí.`; } else if (row.pos <= exp.target + 2) { delta = -6; verdict = `Cíl (${exp.label}) se těsně nepodařilo splnit. Vedení v příští sezóně očekává zlepšení.`; } else { delta = -18; verdict = `Sezóna skončila hluboko pod očekáváním (${exp.label}). Vaše pozice je vážně ohrožena.`; }
+  if (up) { delta += 15; verdict += ` Tým navíc slaví POSTUP do vyšší soutěže!`; }
+  if (down) { delta -= 15; verdict += ' Tým bohužel sestupuje o soutěž níž.'; }
+  g.board = clamp(g.board + delta, 0, 100);
+  const champion = CLUB_BY_ID[table[0].id];
+  const t1 = mv.tables.L1[0];
+  g.history.push({ season: g.season, league: L.short, tier: L.tier, pos: row.pos, pts: row.pts, w: row.w, d: row.d, l: row.l, gf: row.gf, ga: row.ga, champion: champion.name, move: up ? 'up' : down ? 'down' : null });
+  g.seasonOver = true;
+  const best = topScorers(g, 1, lg)[0];
+  const ups = table.filter((r) => mv.promoted[r.id]).map((r) => CLUB_BY_ID[r.id].name);
+  const downs = table.filter((r) => mv.relegated[r.id] || mv.removed.includes(r.id)).map((r) => CLUB_BY_ID[r.id].name);
+  addMsg(g, 'liga', `${champion.name} vyhrál soutěž ${L.short}!`, `${champion.name} ovládl ročník ${seasonLabel(g.season)} se ziskem ${table[0].pts} bodů.${best ? ` Králem střelců se stal ${best.name} (${CLUB_BY_ID[best.clubId].name}) s ${best.goals} ${plural(best.goals, 'gólem', 'góly', 'góly')}.` : ''}\n\n${ups.length ? `Postupují: ${ups.join(', ')}.` : ''}${downs.length ? `\nSestupují: ${downs.join(', ')}.` : ''}${L.tier > 1 ? `\n\nMistrem 1. ligy se stal ${CLUB_BY_ID[t1.id].name} (${t1.pts} b.).` : ''}`);
+  addMsg(g, 'vedeni', `Hodnocení sezóny ${seasonLabel(g.season)}`, `Konečné umístění: ${row.pos}. místo (${row.pts} b., skóre ${row.gf}:${row.ga}). Prémie za umístění: ${fmtFull(prize)}.\n\n${verdict}\n\nDůvěra vedení: ${Math.round(g.board)} %.`);
+  if (g.board <= 0) fireManager(g, 'Po nepovedené sezóně se představenstvo rozhodlo s vámi ukončit spolupráci.');
+}
+
+function startNewSeason(g) {
+  const oldLg = userLeague(g);
+  if (g.pending) applyMovements(g, g.pending);
+  g.pending = null;
+  Object.keys(g.players).forEach((id) => {
+    if (id !== g.clubId && (!g.clubs[id] || !isDetailed(g, g.clubs[id].lg))) { delete g.players[id]; delete g.aiTactics[id]; }
+  });
+  g.season += 1;
+  g.round = 0;
+  g.seasonOver = false;
+  const used = allNames(g);
+  Object.keys(g.players).forEach((cid) => {
+    if (!g.clubs[cid]) { delete g.players[cid]; return; }
+    const isUser = cid === g.clubId;
+    const base = g.clubs[cid].str;
+    const kept = [];
+    g.players[cid].forEach((p) => {
+      p.age += 1;
+      const dev = p.age <= 21 ? randInt(1, 5) : p.age <= 24 ? randInt(0, 3) : p.age <= 28 ? randInt(-1, 2) : p.age <= 31 ? randInt(-3, 1) : randInt(-5, -1);
+      p.ovr = clamp(p.ovr + dev, 30, 92);
+      p.value = calcValue(p.ovr, p.age);
+      p.wage = Math.round(Math.max(p.wage, calcWage(p.ovr) * 0.9) / 100) * 100;
+      Object.assign(p, { goals: 0, assists: 0, apps: 0, yellows: 0, reds: 0, suspended: 0, injury: 0, fitness: 100, bench: 0, morale: Math.round((p.morale + 65) / 2) });
+      const retire = p.age >= 37 || (p.age >= 34 && rnd() < (p.age - 32) * 0.2);
+      if (retire) { if (isUser) addMsg(g, 'kadr', `${p.name} ukončil kariéru`, `${p.name} (${p.age} let) se rozhodl pověsit kopačky na hřebík. Děkujeme za odvedenou práci!`); } else kept.push(p);
+    });
+    g.players[cid] = kept;
+    let youth = isUser ? 2 : Math.max(0, 21 - kept.length);
+    if (isUser && kept.length + youth > MAX_SQUAD) youth = Math.max(0, MAX_SQUAD - kept.length);
+    if (isUser && kept.length + youth < MIN_SQUAD + 2) youth = MIN_SQUAD + 2 - kept.length;
+    for (let i = 0; i < youth; i++) {
+      const y = makePlayer(neededPosition(kept), base - 7, used, { age: randInt(17, 19) });
+      kept.push(y);
+      if (isUser) addMsg(g, 'kadr', `Talent z akademie: ${y.name}`, `Do A-týmu se z juniorky posunul ${y.name} (${POS_LABEL[y.pos].toLowerCase()}, ${y.age} let, OVR ${y.ovr}).`);
+    }
+    if (!isUser && g.aiTactics[cid] && rnd() < 0.4) g.aiTactics[cid].formation = pick(Object.keys(FORMATIONS));
+  });
+  materializeActive(g);
+  Object.keys(g.players).forEach((id) => { if (g.clubs[id]) g.clubs[id].str = Math.round(clubStrength(g, id) * 10) / 10; });
+  g.fixtures = leagueFixtures(g);
+  g.market = generateMarket(g);
+  repairLineup(g);
+  g.expect = computeExpect(g);
+  const L = LEAGUE_BY_ID[userLeague(g)];
+  const moved = oldLg !== userLeague(g) ? (L.tier < LEAGUE_BY_ID[oldLg].tier ? `Po postupu nás čeká soutěž ${L.full}. ` : `Po sestupu hrajeme soutěž ${L.full}. `) : '';
+  addMsg(g, 'vedeni', `Startuje sezóna ${seasonLabel(g.season)}`, `${moved}Hráči prošli letní přípravou, mladíci se zlepšili a zkušení borci o kousek zestárli. Cíl vedení: ${g.expect.label} (alespoň ${g.expect.target}. místo). Důvěra vedení: ${Math.round(g.board)} %.`);
+}

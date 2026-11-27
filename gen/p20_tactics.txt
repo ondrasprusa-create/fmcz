@@ -1,0 +1,745 @@
+//@@SUB
+  Megaphone, Rocket, Wind, Timer, Video, ChartColumn, ChevronDown, ChevronUp, Settings2, SkipForward,
+=>>
+  Megaphone, Rocket, Wind, Timer, Video, ChartColumn, ChevronDown, ChevronUp, Settings2, SkipForward,
+  GripVertical, Undo2,
+//@@SUB
+const MAX_SUBS = 3;
+=>>
+const MAX_SUBS = 5;
+//@@SUB
+  att: { label: 'Útočný', desc: 'Více střel a šancí, ale otevřená obrana a rychlejší únava.', att: 1.22, conc: 1.16, drain: 1.12, poss: 0.03, cards: 0.9 },
+=>>
+  att: { label: 'Útočný', desc: 'Více střel a šancí, ale otevřená obrana a rychlejší únava.', att: 1.22, conc: 1.16, drain: 1.12, poss: 0.03, cards: 0.9 },
+  vabank: { label: 'Vabank', desc: 'Všechno do útoku – nejvíc šancí, ale obrana zůstává dokořán a tým se rychle unaví.', att: 1.4, conc: 1.36, drain: 1.22, poss: 0.04, cards: 0.95 },
+//@@SUB
+  const tiredF = act.reduce((s, e) => s + (e.fitness < 55 ? 2 : 1), 0) / 11;
+=>>
+  const tiredF = act.reduce((s, e) => s + (e.fitness < 55 ? 2 : e.fitness < 65 ? 1.5 : 1), 0) / 11;
+//@@AFTER changeTactics
+/* Potvrzení plánu z taktického okna: střídání, přeskupení hráčů, rozestavení i pokyny najednou. */
+function applyMatchPlan(m, side, plan) {
+  const T = m.teams[side];
+  if (!plan || !T || m.status === 'finished') return { subs: 0, changed: false };
+  let subs = 0;
+  (plan.subs || []).forEach((s) => { if (doSub(m, side, s.out, s.in)) subs += 1; });
+  let moved = false;
+  const pos = plan.pos || {};
+  T.onPitch.forEach((e) => {
+    const p = pos[e.id];
+    if (!p || e.sentOff) return;
+    if (p.slot !== e.slot || p.sx !== e.sx || p.sy !== e.sy) moved = true;
+    e.slot = p.slot; e.role = p.role; e.sx = p.sx; e.sy = p.sy;
+  });
+  const parts = [];
+  if (plan.formation && plan.formation !== T.formation) { T.formation = plan.formation; parts.push(`rozestavení ${formationLabel(T.formation)}`); } else if (moved) parts.push('přeskupení hráčů');
+  if (plan.style && plan.style !== T.style && STYLES[plan.style]) { T.style = plan.style; parts.push(`mentalita ${mentalityLabel(T.style).toLowerCase()}`); }
+  if (plan.tac) {
+    const t0 = tacOf(T);
+    if (Object.keys(plan.tac).some((k) => plan.tac[k] !== t0[k])) { T.tac = { ...t0, ...plan.tac }; parts.push('nové pokyny k tempu a presinku'); }
+  }
+  if (parts.length) pushEvent(m, 'tactic', side, `${T.nick} upravuje taktiku: ${parts.join(', ')}.`);
+  return { subs, changed: subs > 0 || parts.length > 0 };
+}
+//@@AFTER hudPing
+/* Virtuální čas přenosu: při pauze z taktického okna se čas, míč i hráči zastaví okamžitě. */
+function vclock(c, rnow, ctl) {
+  if (c.v === null) { c.v = rnow; c.last = rnow; return rnow; }
+  const d = rnow - c.last;
+  c.last = rnow;
+  if (!(ctl && ctl.frozen)) c.v += clamp(d, 0, 250);
+  return c.v;
+}
+function lineupSig(m) {
+  return ['home', 'away'].map((s) => {
+    const T = m.teams[s]; const t = tacOf(T);
+    return `${T.formation}:${t.line}:${active(T).map((e) => `${e.id}@${e.sx},${e.sy}`).join(';')}`;
+  }).join('/');
+}
+//@@SUB
+  if (m && m.teams) {
+    const tk = mTick(m);
+=>>
+  if (m && m.teams) {
+    if (m !== st.lastM) {
+      st.lastM = m;
+      const sig = lineupSig(m);
+      if (st.sig !== undefined && sig !== st.sig) syncPlayers(st, m);
+      st.sig = sig;
+    }
+    const tk = mTick(m);
+//@@SUB
+function MatchPitch2D({ match, running, speed, vmode, onPhaseDone, onHud }) {
+=>>
+function MatchPitch2D({ match, running, speed, vmode, onPhaseDone, onHud, frozen }) {
+//@@SUB
+function MatchPitch3D({ match, running, speed, vmode, onPhaseDone, cam, onError, onHud }) {
+=>>
+function MatchPitch3D({ match, running, speed, vmode, onPhaseDone, cam, onError, onHud, frozen }) {
+//@@SUB 2
+  ctlRef.current = { running, speed, vmode, done: onPhaseDone, onHud };
+=>>
+  ctlRef.current = { running, speed, vmode, done: onPhaseDone, onHud, frozen };
+//@@SUB
+    let raf;
+    const loop = (now) => {
+      directorTick(st, now, matchRef.current, ctlRef.current);
+=>>
+    let raf;
+    const clk = { v: null, last: 0 };
+    const loop = (rnow) => {
+      const now = vclock(clk, rnow, ctlRef.current);
+      directorTick(st, now, matchRef.current, ctlRef.current);
+//@@SUB
+      let lastOverlay = null;
+      const loop = (now) => {
+        if (stopped) return;
+=>>
+      let lastOverlay = null;
+      const clk = { v: null, last: 0 };
+      const loop = (rnow) => {
+        if (stopped) return;
+        const now = vclock(clk, rnow, ctlRef.current);
+//@@SUB
+const fitHex = (v) => (v >= 75 ? '#22c55e' : v >= 55 ? '#f59e0b' : '#ef4444');
+=>>
+const fitHex = (v) => { const r = Math.round(v); return r > 75 ? '#22c55e' : r >= 60 ? '#f59e0b' : '#ef4444'; };
+//@@REPLACE MatchTacticsPanel
+/* ==========================================================================
+   TAKTICKÉ OKNO BĚHEM ZÁPASU (FM26)
+   Všechny úpravy se drží v rozpracovaném návrhu a do zápasu se propíšou až po potvrzení.
+   ========================================================================== */
+const MENTALITY = [
+  { id: 'def', label: 'Opatrná', hint: 'Hlubší blok, méně rizika a nižší únava.' },
+  { id: 'bal', label: 'Vyvážená', hint: 'Rovnováha mezi útokem a obranou.' },
+  { id: 'att', label: 'Útočná', hint: 'Víc hráčů do útoku – víc šancí na obou stranách.' },
+  { id: 'vabank', label: 'Vabank', hint: 'Všechno do útoku – nejvíc šancí, obrana dokořán a rychlá únava.' },
+];
+const mentalityLabel = (s) => (MENTALITY.find((x) => x.id === s) || MENTALITY[1]).label;
+const TEMPO_OPTS = [{ id: 'slow', label: 'Pomalé', tempo: 30 }, { id: 'norm', label: 'Normální', tempo: 50 }, { id: 'fast', label: 'Rychlé', tempo: 75 }];
+const PRESS_OPTS = [{ id: 'low', label: 'Nízko', press: 25, line: 35 }, { id: 'mid', label: 'Středně', press: 50, line: 50 }, { id: 'high', label: 'Vysoko', press: 80, line: 68 }];
+const nearestOpt = (opts, key, v) => opts.reduce((b, o) => (Math.abs(o[key] - v) < Math.abs(b[key] - v) ? o : b));
+const TIRED_AT = 65;
+function suitOf(pos, slot) {
+  const f = posFactor(pos, slot);
+  if (f >= 1) return { f, pct: 100, label: 'Přirozená pozice', short: 'Přirozená', c: '#22c55e' };
+  if (f >= 0.85) return { f, pct: 85, label: 'Dobrá vhodnost', short: 'Dobrá', c: '#a3e635' };
+  if (f >= 0.7) return { f, pct: 70, label: 'Nevhodná pozice', short: 'Nevhodná', c: '#f59e0b' };
+  return { f, pct: 35, label: 'Zcela nevhodná pozice', short: 'Zcela nevhodná', c: '#ef4444' };
+}
+const splitKey = (s) => { const i = s.indexOf(':'); return [s.slice(0, i), s.slice(i + 1)]; };
+const posOf = (e) => ({ slot: e.slot, role: e.role, sx: e.sx, sy: e.sy });
+
+function makeDraft(T) {
+  return { onPitch: T.onPitch.map((e) => ({ ...e })), bench: T.bench.map((e) => ({ ...e })), outs: [], subs: [], formation: T.formation, style: T.style, tac: { ...tacOf(T) } };
+}
+function draftSwap(d, a, b) {
+  const A = d.onPitch.find((e) => e.id === a); const B = d.onPitch.find((e) => e.id === b);
+  if (!A || !B || A.sentOff || B.sentOff || a === b) return d;
+  const pa = posOf(A); const pb = posOf(B);
+  return { ...d, onPitch: d.onPitch.map((e) => (e.id === a ? { ...e, ...pb } : e.id === b ? { ...e, ...pa } : e)) };
+}
+function draftMove(d, id, s) {
+  return { ...d, onPitch: d.onPitch.map((e) => (e.id === id && !e.sentOff ? { ...e, slot: s.pos, role: s.role, sx: s.x, sy: s.y } : e)) };
+}
+function draftSub(d, outId, inId, left) {
+  const oi = d.onPitch.findIndex((e) => e.id === outId);
+  const IN0 = d.bench.find((e) => e.id === inId);
+  if (oi < 0 || !IN0) return { d };
+  const O = d.onPitch[oi];
+  if (O.sentOff) return { d, err: `${surname(O.name)} byl vyloučen – za vyloučeného hráče střídat nelze.` };
+  const prev = d.subs.find((s) => s.in === outId);
+  if (!prev && left <= 0) return { d, err: 'Už ti nezbývá žádné střídání.' };
+  const onPitch = d.onPitch.slice();
+  onPitch[oi] = { ...IN0, ...posOf(O) };
+  const bench = d.bench.filter((e) => e.id !== inId);
+  if (prev) return { d: { ...d, onPitch, bench: [...bench, { ...O }], subs: d.subs.map((s) => (s === prev ? { ...s, in: inId } : s)) } };
+  return { d: { ...d, onPitch, bench, outs: [...d.outs, O], subs: [...d.subs, { out: outId, in: inId }] } };
+}
+function draftUndo(d, inId) {
+  const s = d.subs.find((x) => x.in === inId);
+  if (!s) return d;
+  const I = d.onPitch.find((e) => e.id === inId); const O = d.outs.find((e) => e.id === s.out);
+  if (!I || !O) return d;
+  return { ...d, onPitch: d.onPitch.map((e) => (e.id === inId ? { ...O, ...posOf(I) } : e)), bench: [...d.bench, { ...I }], outs: d.outs.filter((e) => e.id !== O.id), subs: d.subs.filter((x) => x !== s) };
+}
+function draftFormation(d, f) {
+  const slots = fslots(f).map((s) => ({ ...s, used: false }));
+  const act = d.onPitch.filter((e) => !e.sentOff);
+  const map = reassignSlots(act, f);
+  const pairs = [];
+  act.forEach((e) => slots.forEach((s) => { if (s.pos === map.get(e.id)) pairs.push({ e, s, dist: Math.hypot((e.sx ?? 50) - s.x, (e.sy ?? 50) - s.y) }); }));
+  pairs.sort((a, b) => a.dist - b.dist);
+  const pos = {};
+  pairs.forEach(({ e, s }) => { if (pos[e.id] || s.used) return; s.used = true; pos[e.id] = { slot: s.pos, role: s.role, sx: s.x, sy: s.y }; });
+  return { ...d, formation: f, onPitch: d.onPitch.map((e) => (pos[e.id] ? { ...e, ...pos[e.id] } : e)) };
+}
+function freeSlotsOf(d) {
+  const act = d.onPitch.filter((e) => !e.sentOff);
+  if (act.length >= 11) return [];
+  const free = fslots(d.formation).filter((s) => !act.some((e) => e.sx === s.x && e.sy === s.y));
+  return free.length <= 11 - act.length ? free : [];
+}
+
+const TAC_CSS = `
+.fm-tpitch{aspect-ratio:68/92;width:100%;max-width:520px}
+@media (min-width:1024px){.fm-tpitch{max-width:none}}
+@keyframes fmTacIn{from{opacity:0}to{opacity:1}}
+.fm-tac-in{animation:fmTacIn .18s ease-out}
+`;
+
+function ShirtIcon({ kit, num, size = 30 }) {
+  const fg = lumOf(kit[0]) > 150 ? '#0f172a' : '#f8fafc';
+  const stroke = lumOf(kit[0]) < 70 ? 'rgba(255,255,255,0.75)' : (kit[1] && kit[1] !== kit[0] ? kit[1] : 'rgba(0,0,0,.45)');
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+      <path d="M10 5 L13.5 3.5 Q16 6.5 18.5 3.5 L22 5 L28.5 10.5 L25 14.5 L23 12.8 L23 29 L9 29 L9 12.8 L7 14.5 L3.5 10.5 Z" fill={kit[0]} stroke={stroke} strokeWidth="1.4" strokeLinejoin="round" />
+      <text x="16" y="21.5" textAnchor="middle" fontSize="10.5" fontWeight="800" fill={fg}>{num}</text>
+    </svg>
+  );
+}
+
+function ShirtRing({ fit, kit, num }) {
+  const c = 2 * Math.PI * 21; const v = clamp(fit, 0, 100);
+  return (
+    <span className="relative grid h-[48px] w-[48px] place-items-center rounded-full bg-slate-950/70">
+      <svg width="48" height="48" viewBox="0 0 48 48" className="absolute inset-0" aria-hidden="true">
+        <circle cx="24" cy="24" r="21" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="3.2" />
+        <circle cx="24" cy="24" r="21" fill="none" stroke={fitHex(v)} strokeWidth="3.2" strokeLinecap="round" strokeDasharray={`${(c * v) / 100} ${c}`} transform="rotate(-90 24 24)" />
+      </svg>
+      <ShirtIcon kit={kit} num={num} size={32} />
+    </span>
+  );
+}
+
+function PitchToken({ e, kit, isIn, selected, target, dragging, onDown, onClick }) {
+  const suit = suitOf(e.pos, e.slot);
+  const r = ratingOf(e);
+  const fit = Math.round(e.fitness);
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      data-drop={`pitch:${e.id}`}
+      onPointerDown={onDown}
+      onClick={onClick}
+      onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onClick(); } }}
+      aria-label={`${e.name}, ${ROLE_LABEL[e.role] || e.slot}, kondice ${fit} %, hodnocení ${r.toFixed(1)}, ${suit.label}`}
+      aria-pressed={selected}
+      className={`absolute flex w-[74px] -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none select-none flex-col items-center outline-none transition-[left,top] duration-300 focus-visible:z-20 ${selected ? 'z-20' : 'z-[1]'} ${dragging ? 'opacity-35' : ''}`}
+      style={{ left: `${e.sx}%`, top: `${e.sy}%` }}
+    >
+      <span className={`relative rounded-full transition-shadow ${selected ? 'shadow-[0_0_0_3px_#fff,0_0_18px_rgba(255,255,255,.55)]' : target ? 'shadow-[0_0_0_3px_#34d399,0_0_16px_rgba(52,211,153,.6)]' : 'shadow-lg'}`}>
+        <ShirtRing fit={e.fitness} kit={kit} num={e.num || '–'} />
+        <span className={`absolute -right-[18px] -top-0.5 rounded px-1 text-[11px] font-bold leading-4 tabular-nums shadow ${ratingTone(r)}`}>{r.toFixed(1)}</span>
+        {e.yellow > 0 && <span className="absolute -left-1 top-0 h-3.5 w-2.5 rounded-[2px] bg-yellow-400 shadow ring-1 ring-black/40" title="Žlutá karta" />}
+        {e.injured && <HeartPulse className="absolute -left-2 bottom-0 h-4 w-4 rounded-full bg-slate-950 p-0.5 text-rose-400" />}
+        {isIn && <span className="absolute -bottom-0.5 -right-1.5 grid h-4 w-4 place-items-center rounded-full bg-emerald-500 text-slate-950 shadow" title="Naplánovaný příchod"><ArrowUp className="h-3 w-3" /></span>}
+      </span>
+      <span className="mt-0.5 w-full overflow-hidden rounded-md bg-slate-950/85 px-1 pb-0.5 pt-0.5 text-center shadow" style={{ boxShadow: `inset 0 -2px 0 ${suit.c}` }}>
+        <span className="block truncate text-[11px] font-bold leading-tight text-white">{surname(e.name)}</span>
+        <span className="flex items-center justify-center gap-1 text-[10px] font-bold leading-tight">
+          <span style={{ color: suit.c }} title={suit.label}>{e.role || e.slot}</span>
+          <span className="tabular-nums" style={{ color: fitHex(e.fitness) }}>{fit}%</span>
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function TacticalPitch({ d, kitOf, sel, over, dragKey, isIn, freeSlots, onDown, onClick, size }) {
+  return (
+    <div className="fm-pitch fm-tpitch relative shrink-0 select-none overflow-hidden rounded-xl shadow-inner ring-1 ring-emerald-950" style={size || undefined}>
+      <div className="pointer-events-none absolute inset-3 rounded-sm border-2 border-white/25" />
+      <div className="pointer-events-none absolute left-3 right-3 top-1/2 border-t-2 border-white/25" />
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[18%] w-[26%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/25" />
+      <div className="pointer-events-none absolute left-1/2 top-3 h-[13%] w-1/2 -translate-x-1/2 border-2 border-t-0 border-white/25" />
+      <div className="pointer-events-none absolute bottom-3 left-1/2 h-[13%] w-1/2 -translate-x-1/2 border-2 border-b-0 border-white/25" />
+      <div className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded bg-black/25 px-2 text-[10px] font-bold uppercase tracking-widest text-white/55">▲ Směr útoku</div>
+      {freeSlots.map((s, i) => (
+        <div key={`f${i}`} data-drop={`slot:${i}`} className={`absolute grid h-12 w-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-dashed text-[11px] font-bold ${over === `slot:${i}` ? 'border-emerald-300 bg-emerald-400/25 text-white' : 'border-white/50 bg-black/20 text-white/70'}`} style={{ left: `${s.x}%`, top: `${s.y}%` }} title={`Volná pozice: ${ROLE_LABEL[s.role] || s.role}`}>{s.role}</div>
+      ))}
+      {d.onPitch.filter((e) => !e.sentOff).map((e) => {
+        const k = `pitch:${e.id}`;
+        return <PitchToken key={e.id} e={e} kit={kitOf(e)} isIn={isIn(e.id)} selected={sel === k} target={over === k} dragging={dragKey === k} onDown={(ev) => onDown(ev, k)} onClick={() => onClick(k)} />;
+      })}
+    </div>
+  );
+}
+
+function QuickTactics({ d, setD }) {
+  const tempo = nearestOpt(TEMPO_OPTS, 'tempo', d.tac.tempo);
+  const press = nearestOpt(PRESS_OPTS, 'press', d.tac.press);
+  const seg = (on, danger) => `flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-bold transition-colors sm:px-2.5 sm:text-[13px] ${on ? (danger ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-slate-950') : 'text-slate-200 hover:bg-white/10'}`;
+  const group = (label, items, cls = '') => (
+    <div className={`min-w-0 ${cls}`}>
+      <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
+      <div className="flex rounded-lg bg-black/40 p-0.5 ring-1 ring-white/10" role="group" aria-label={label}>{items}</div>
+    </div>
+  );
+  return (
+    <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+      {group('Mentalita', MENTALITY.map((x) => <button key={x.id} type="button" title={x.hint} aria-pressed={d.style === x.id} onClick={() => setD((c) => ({ ...c, style: x.id }))} className={seg(d.style === x.id, x.id === 'vabank')}>{x.label}</button>), 'w-full sm:w-auto')}
+      {group('Tempo hry', TEMPO_OPTS.map((x) => <button key={x.id} type="button" aria-pressed={tempo.id === x.id} onClick={() => setD((c) => ({ ...c, tac: { ...c.tac, tempo: x.tempo } }))} className={seg(tempo.id === x.id)}>{x.label}</button>), 'w-full sm:w-auto')}
+      {group('Výška presinku', PRESS_OPTS.map((x) => <button key={x.id} type="button" aria-pressed={press.id === x.id} onClick={() => setD((c) => ({ ...c, tac: { ...c.tac, press: x.press, line: x.line } }))} className={seg(press.id === x.id)}>{x.label}</button>), 'w-full sm:w-auto')}
+      <label className="flex items-center gap-2 pb-2 text-xs font-semibold text-slate-200"><input type="checkbox" checked={!!d.tac.counter} onChange={(ev) => { const v = ev.target.checked; setD((c) => ({ ...c, tac: { ...c.tac, counter: v } })); }} className="h-4 w-4 accent-emerald-500" />Protiútoky</label>
+    </div>
+  );
+}
+
+function TacticalOverlay({ match, preset, onCancel, onConfirm }) {
+  const us = match.userSide;
+  const U = match.teams[us];
+  const H = match.teams.home; const A = match.teams.away;
+  const kits = kitColors(match.homeId, match.awayId);
+  const [d, setD] = useState(() => makeDraft(U));
+  const [sel, setSel] = useState(preset ? `pitch:${preset}` : null);
+  const [drag, setDrag] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const justDragged = useRef(false);
+  const scrollRef = useRef(null);
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
+  const benchOrder = useMemo(() => Object.fromEntries(U.bench.map((e, i) => [e.id, i])), [U]);
+  const orig = useMemo(() => Object.fromEntries(U.onPitch.map((e) => [e.id, e])), [U]);
+  const max = U.maxSubs || MAX_SUBS;
+  const left = max - U.subs - d.subs.length;
+  const halftime = match.status === 'halftime';
+  const freeSlots = freeSlotsOf(d);
+  const boxRef = useRef(null);
+  const [box, setBox] = useState(null);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => { const rc = el.getBoundingClientRect(); setBox({ w: rc.width, h: rc.height, lg: window.innerWidth >= 1024 }); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const pitchSize = box && box.lg && box.h > 200 ? { width: Math.floor(Math.min(box.w, (box.h * 68) / 92)), height: Math.floor(Math.min(box.h, (box.w * 92) / 68)) } : null;
+
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const key = (ev) => { if (ev.key === 'Escape') cancelRef.current(); };
+    window.addEventListener('keydown', key);
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', key); };
+  }, []);
+  useEffect(() => {
+    if (!msg) return undefined;
+    const t = setTimeout(() => setMsg(null), 3600);
+    return () => clearTimeout(t);
+  }, [msg]);
+
+  const say = (text, tone = 'warn') => setMsg({ text, tone, id: Math.random() });
+  const find = (k) => {
+    const [kind, id] = splitKey(k);
+    if (kind === 'pitch') return d.onPitch.find((e) => e.id === id) || null;
+    if (kind === 'bench') return d.bench.find((e) => e.id === id) || null;
+    return null;
+  };
+  const isIn = (id) => d.subs.some((s) => s.in === id);
+  const kitOf = (e) => (e.slot === 'BR' ? [kits.gk[us], '#0f172a'] : kits[us]);
+  const benchKit = (e) => (e.pos === 'BR' ? [kits.gk[us], '#0f172a'] : kits[us]);
+
+  const planSub = (outId, inId) => {
+    const r = draftSub(d, outId, inId, left);
+    if (r.err) { say(r.err); return; }
+    if (r.d === d) return;
+    const O = d.onPitch.find((e) => e.id === outId); const I = d.bench.find((e) => e.id === inId);
+    setD(r.d);
+    if (O && I) {
+      const s = suitOf(I.pos, O.slot);
+      say(`Naplánované střídání – přichází ${surname(I.name)}, odchází ${surname(O.name)} (${ROLE_LABEL[O.role] || O.slot}: ${s.label.toLowerCase()}, ${s.pct} %).`, s.f >= 0.85 ? 'ok' : 'warn');
+    }
+  };
+  const perform = (a, b) => {
+    const [ka, ia] = splitKey(a); const [kb, ib] = splitKey(b);
+    if (ka === 'pitch' && kb === 'pitch') {
+      if (ia === ib) return;
+      const A1 = d.onPitch.find((e) => e.id === ia); const B1 = d.onPitch.find((e) => e.id === ib);
+      setD(draftSwap(d, ia, ib));
+      if (A1 && B1) say(`Pozice prohozeny – ${surname(A1.name)}: ${(ROLE_LABEL[B1.role] || B1.slot).toLowerCase()} (${suitOf(A1.pos, B1.slot).pct} %), ${surname(B1.name)}: ${(ROLE_LABEL[A1.role] || A1.slot).toLowerCase()} (${suitOf(B1.pos, A1.slot).pct} %).`, 'ok');
+      return;
+    }
+    if (ka === 'bench' && kb === 'pitch') { planSub(ib, ia); return; }
+    if (ka === 'pitch' && kb === 'bench') { planSub(ia, ib); return; }
+    if (ka === 'pitch' && kb === 'slot') { const s = freeSlots[+ib]; if (s) setD(draftMove(d, ia, s)); return; }
+    if (ka === 'bench' && kb === 'slot') say('Náhradník musí vystřídat konkrétního hráče – přetáhni ho přímo na hráče na hřišti.');
+  };
+  const clickKey = (k) => {
+    if (justDragged.current) return;
+    const p = find(k);
+    if (p && p.sentOff) { say(`${surname(p.name)} byl vyloučen a do hry už zasáhnout nemůže.`); return; }
+    if (!sel) { setSel(k); return; }
+    if (sel === k) { setSel(null); return; }
+    if (sel.startsWith('bench:') && k.startsWith('bench:')) { setSel(k); return; }
+    perform(sel, k);
+    setSel(null);
+  };
+  const startDrag = (ev, k) => {
+    if (ev.button > 0) return;
+    if (ev.pointerType !== 'mouse' && k.startsWith('bench:') && !(ev.target.closest && ev.target.closest('[data-handle]'))) return;
+    const p = find(k);
+    if (!p || p.sentOff) return;
+    if (ev.pointerType === 'mouse') ev.preventDefault();
+    const st = { k, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, moved: false, over: null };
+    const at = (x, y) => {
+      const el = document.elementFromPoint(x, y);
+      const t = el && el.closest ? el.closest('[data-drop]') : null;
+      const v = t ? t.getAttribute('data-drop') : null;
+      return v && v !== k ? v : null;
+    };
+    let timer = null;
+    const autoScroll = () => {
+      const sc = scrollRef.current;
+      if (!sc || sc.scrollHeight <= sc.clientHeight + 2) return;
+      const rc = sc.getBoundingClientRect();
+      const dy = st.y < rc.top + 70 ? -14 : st.y > rc.bottom - 70 ? 14 : 0;
+      if (dy) { sc.scrollTop += dy; st.over = at(st.x, st.y); setDrag({ ...st }); }
+    };
+    const move = (e) => {
+      if (!st.moved && Math.hypot(e.clientX - st.x0, e.clientY - st.y0) < 6) return;
+      if (!st.moved && !timer) timer = setInterval(autoScroll, 30);
+      st.moved = true;
+      if (e.cancelable) e.preventDefault();
+      st.x = e.clientX; st.y = e.clientY; st.over = at(e.clientX, e.clientY);
+      setDrag({ ...st });
+    };
+    const finish = (e, ok) => {
+      if (timer) clearInterval(timer);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      setDrag(null);
+      if (!st.moved) return;
+      justDragged.current = true;
+      setTimeout(() => { justDragged.current = false; }, 0);
+      if (ok) { const t = at(e.clientX, e.clientY); if (t) { perform(k, t); setSel(null); } }
+    };
+    const up = (e) => finish(e, true);
+    const cancel = (e) => finish(e, false);
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+  };
+
+  const ghost = drag ? (() => {
+    const p = find(drag.k);
+    if (!p) return null;
+    const [kk] = splitKey(drag.k);
+    let text = kk === 'bench' ? 'Pusť na hráče, kterého má vystřídat' : 'Pusť na spoluhráče, náhradníka nebo volnou pozici';
+    let suit = null;
+    if (drag.over) {
+      const [ko, io] = splitKey(drag.over); const t = find(drag.over);
+      if (kk === 'bench' && ko === 'pitch' && t) { suit = suitOf(p.pos, t.slot); text = `Střídání – přichází ${surname(p.name)}, odchází ${surname(t.name)}`; }
+      else if (kk === 'pitch' && ko === 'bench' && t) { suit = suitOf(t.pos, p.slot); text = `Střídání – přichází ${surname(t.name)}, odchází ${surname(p.name)}`; }
+      else if (kk === 'pitch' && ko === 'pitch' && t) { suit = suitOf(p.pos, t.slot); text = `Prohodit pozice: ${surname(t.name)} · ${ROLE_LABEL[t.role] || t.slot}`; }
+      else if (kk === 'pitch' && ko === 'slot') { const s = freeSlots[+io]; if (s) { suit = suitOf(p.pos, s.pos); text = `Přesunout na pozici ${ROLE_LABEL[s.role] || s.role}`; } }
+    }
+    return { p, text, suit, kit: kk === 'bench' ? benchKit(p) : kitOf(p) };
+  })() : null;
+
+  const selP = sel ? find(sel) : null;
+  const hint = selP
+    ? (sel.startsWith('bench:')
+      ? `Vybrán náhradník ${surname(selP.name)} – klikni na hráče na hřišti, kterého má vystřídat.`
+      : `Vybrán ${surname(selP.name)} (${ROLE_LABEL[selP.role] || selP.slot}) – klikni na náhradníka pro střídání, nebo na spoluhráče pro výměnu pozic.`)
+    : 'Přetáhni náhradníka na hráče na hřišti, nebo klikni na hráče a pak na náhradníka. Přetažením hráčů na hřišti prohodíš jejich pozice.';
+
+  const t0 = tacOf(U);
+  const formChanged = d.formation !== U.formation;
+  const posChanged = d.onPitch.some((e) => { const o = orig[e.id]; return o && (o.sx !== e.sx || o.sy !== e.sy); });
+  const tacChanged = d.style !== U.style || ['tempo', 'press', 'line'].some((k) => d.tac[k] !== t0[k]) || !!d.tac.counter !== !!t0.counter;
+  const changes = [d.subs.length ? `${d.subs.length}× střídání` : null, formChanged ? 'rozestavení' : posChanged ? 'pozice hráčů' : null, tacChanged ? 'pokyny' : null].filter(Boolean);
+  const confirm = () => onConfirm({
+    subs: d.subs,
+    formation: d.formation,
+    style: d.style,
+    tac: { tempo: d.tac.tempo, press: d.tac.press, line: d.tac.line, counter: !!d.tac.counter },
+    pos: Object.fromEntries(d.onPitch.filter((e) => !e.sentOff).map((e) => [e.id, posOf(e)])),
+  });
+
+  const formations = [...PRESET_KEYS, ...(FORMATIONS['vlastní'] ? ['vlastní'] : [])];
+  if (!formations.includes(d.formation)) formations.push(d.formation);
+  const COLS = 'grid grid-cols-[30px_minmax(0,1fr)_36px_50px_38px_30px_16px] items-center gap-x-1.5 sm:grid-cols-[34px_minmax(0,1fr)_42px_112px_44px_38px_18px] sm:gap-x-2';
+  const onRows = [...d.onPitch].sort((a, b) => (a.sentOff - b.sentOff) || (b.sy - a.sy) || (a.sx - b.sx));
+  const benchRows = [...d.bench].sort((a, b) => (benchOrder[a.id] ?? 99) - (benchOrder[b.id] ?? 99));
+  const head = (title, right) => (
+    <div className={`${COLS} sticky top-0 z-[2] border-b border-white/10 bg-slate-900/95 px-1.5 pb-1.5 pt-2 text-[10px] font-bold uppercase tracking-wide text-slate-400 backdrop-blur`}>
+      <span className="col-span-2 normal-case tracking-normal"><span className="text-sm font-bold text-white">{title}</span>{right}</span>
+      <span className="text-center">Poz.</span>
+      <span className="text-right sm:text-left">Kondice</span>
+      <span className="text-center">Hodn.</span>
+      <span className="text-center" title="Góly / asistence">G/A</span>
+      <span />
+    </div>
+  );
+  const fitCell = (e) => {
+    const f = Math.round(e.fitness);
+    return (
+      <span className="flex items-center gap-1.5">
+        <span className="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-white/10 sm:block"><span className="block h-full rounded-full" style={{ width: `${clamp(f, 0, 100)}%`, background: fitHex(f) }} /></span>
+        <span className="w-full text-right text-xs font-bold tabular-nums sm:w-9" style={{ color: fitHex(f) }}>{f} %</span>
+      </span>
+    );
+  };
+  const warnCell = (e) => (Math.round(e.fitness) < TIRED_AT && !e.sentOff
+    ? <span title="Únava pod 65 % – zvýšené riziko svalového zranění" aria-label="Zvýšené riziko svalového zranění" className={Math.round(e.fitness) < 55 ? 'text-rose-400' : 'text-amber-400'}><AlertTriangle className="h-4 w-4" /></span>
+    : <span />);
+  const rowCls = (k, e) => `${COLS} cursor-pointer select-none rounded-lg px-1.5 py-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sky-400 ${sel === k ? 'bg-sky-500/20 ring-1 ring-sky-400' : drag && drag.over === k ? 'bg-emerald-500/15 ring-1 ring-emerald-400' : 'hover:bg-white/[0.06]'} ${drag && drag.k === k ? 'opacity-40' : ''} ${e.sentOff ? 'cursor-not-allowed opacity-45' : ''}`;
+  const keyAct = (k) => (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); clickKey(k); } };
+
+  return (
+    <div className="fm-tac-in fixed inset-0 z-[70] flex flex-col bg-slate-950/45 text-slate-100 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Taktika a střídání">
+      <style>{TAC_CSS}</style>
+      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-white/10 bg-slate-950/70 px-3 py-2.5 sm:px-5">
+        <div className="flex items-center gap-2">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300"><SlidersHorizontal className="h-5 w-5" /></span>
+          <div>
+            <h2 className="fm-display text-lg font-bold leading-tight text-white sm:text-xl">Taktika a střídání</h2>
+            <div className="flex items-center gap-1.5 text-xs text-slate-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+              {halftime ? 'Poločasová přestávka' : 'Zápas pozastaven'} · <b className="text-white">{H.short} {match.score.home}:{match.score.away} {A.short}</b> · {halftime ? 'poločas' : clockOf(match)}
+            </div>
+          </div>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          {changes.length > 0 && <span className="hidden rounded-lg bg-amber-400/10 px-2 py-1 text-xs font-semibold text-amber-200 ring-1 ring-amber-400/30 md:inline">Neuložené změny: {changes.join(', ')}</span>}
+          <span className={`rounded-lg px-2.5 py-1 text-sm font-bold tabular-nums ring-1 ${left > 0 ? 'bg-emerald-500/15 text-emerald-200 ring-emerald-500/40' : 'bg-rose-500/15 text-rose-200 ring-rose-500/40'}`}>Zbývající střídání: {left}/{max}</span>
+          <button type="button" onClick={onCancel} aria-label="Zavřít bez uložení změn" title="Zavřít bez uložení (Esc)" className="rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white"><X className="h-5 w-5" /></button>
+        </div>
+      </header>
+
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-white/5 bg-slate-950/40 px-3 py-1.5 text-xs sm:px-5">
+        {d.subs.map((s) => {
+          const I = d.onPitch.find((e) => e.id === s.in); const O = d.outs.find((e) => e.id === s.out);
+          if (!I || !O) return null;
+          return (
+            <span key={s.out} className="flex items-center gap-1 rounded-lg bg-white/[0.06] py-0.5 pl-2 pr-0.5 font-semibold ring-1 ring-white/10">
+              <ArrowDown className="h-3.5 w-3.5 text-rose-400" /><span className="text-rose-100">{surname(O.name)}</span>
+              <ArrowUp className="ml-1 h-3.5 w-3.5 text-emerald-400" /><span className="text-emerald-100">{surname(I.name)}</span>
+              <button type="button" onClick={() => setD(draftUndo(d, s.in))} aria-label={`Zrušit střídání ${surname(I.name)} za ${surname(O.name)}`} title="Zrušit toto střídání" className="ml-0.5 rounded p-1 text-slate-300 hover:bg-white/10 hover:text-white"><X className="h-3 w-3" /></button>
+            </span>
+          );
+        })}
+        <span key={msg ? msg.id : 'hint'} className={`line-clamp-2 w-full min-w-0 sm:w-auto sm:flex-1 ${msg ? (msg.tone === 'ok' ? 'font-semibold text-emerald-300' : 'font-semibold text-amber-300') : 'text-slate-400'}`} role="status" aria-live="polite">{msg ? msg.text : hint}</span>
+      </div>
+
+      <div ref={scrollRef} className="fm-scroll min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
+        <div className="mx-auto grid max-w-[1560px] gap-3 p-2.5 sm:p-4 lg:h-full lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
+          <section className="flex min-h-0 flex-col rounded-2xl bg-slate-900/80 p-2.5 ring-1 ring-white/10 sm:p-3">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <label htmlFor="fm-tac-form" className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Rozestavení</label>
+              <select id="fm-tac-form" value={d.formation} onChange={(ev) => setD(draftFormation(d, ev.target.value))} className="rounded-lg border border-white/15 bg-slate-950 px-2 py-1 text-sm font-bold text-white">
+                {formations.map((f) => <option key={f} value={f}>{formationLabel(f)}</option>)}
+              </select>
+              <span className="ml-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-400" aria-label="Vhodnost pozice">
+                {[['#22c55e', 'přirozená'], ['#a3e635', 'dobrá'], ['#f59e0b', 'nevhodná'], ['#ef4444', 'zcela nevhodná']].map(([c, l]) => <span key={l} className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-full" style={{ background: c }} />{l}</span>)}
+              </span>
+            </div>
+            <div ref={boxRef} className="flex min-h-0 flex-1 items-start justify-center">
+              <TacticalPitch d={d} kitOf={kitOf} sel={sel} over={drag ? drag.over : null} dragKey={drag ? drag.k : null} isIn={isIn} freeSlots={freeSlots} onDown={startDrag} onClick={clickKey} size={pitchSize} />
+            </div>
+          </section>
+
+          <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-slate-900/80 ring-1 ring-white/10">
+            <div className="fm-scroll min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 sm:px-2.5" data-drop-zone="table">
+              {head(`Hráči na hřišti (${d.onPitch.filter((e) => !e.sentOff).length})`)}
+              <div className="space-y-0.5 py-1">
+                {onRows.map((e) => {
+                  const k = `pitch:${e.id}`;
+                  const suit = suitOf(e.pos, e.slot);
+                  const r = ratingOf(e);
+                  const sub = d.subs.find((s) => s.in === e.id);
+                  const O = sub ? d.outs.find((x) => x.id === sub.out) : null;
+                  return (
+                    <div key={e.id} data-drop={e.sentOff ? undefined : k} role="button" tabIndex={e.sentOff ? -1 : 0} aria-pressed={sel === k} onPointerDown={(ev) => startDrag(ev, k)} onClick={() => clickKey(k)} onKeyDown={keyAct(k)} className={rowCls(k, e)}>
+                      <span className="grid place-items-center"><ShirtIcon kit={kitOf(e)} num={e.num || '–'} size={28} /></span>
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1">
+                          <span className="truncate font-semibold text-white">{e.name}</span>
+                          {sub && <span className="flex shrink-0 items-center rounded bg-emerald-500/20 px-1 text-[10px] font-bold text-emerald-300" title={O ? `Naplánovaný příchod – odchází ${O.name}` : 'Naplánovaný příchod'}><ArrowUp className="h-3 w-3" />{O ? surname(O.name) : ''}</span>}
+                          {e.yellow > 0 && !e.sentOff && <span className="h-3.5 w-2.5 shrink-0 rounded-[2px] bg-yellow-400" title="Žlutá karta" />}
+                          {e.sentOff && <span className="h-3.5 w-2.5 shrink-0 rounded-[2px] bg-rose-500" title="Vyloučen" />}
+                          {e.injured && <HeartPulse className="h-3.5 w-3.5 shrink-0 text-rose-400" />}
+                        </span>
+                        <span className="block truncate text-[11px] font-semibold" style={{ color: e.sentOff ? '#94a3b8' : suit.c }}>{e.sentOff ? 'Vyloučen' : `${ROLE_LABEL[e.role] || e.slot} · ${suit.short} ${suit.pct} %`}</span>
+                      </span>
+                      <span className={`justify-self-center rounded border px-1 text-[11px] font-bold ${POS_STYLE[e.pos]}`}>{e.pos}</span>
+                      {fitCell(e)}
+                      <span className="justify-self-center"><span className={`rounded px-1 text-[11px] font-bold tabular-nums ${ratingTone(r)}`}>{r.toFixed(1)}</span></span>
+                      <span className="text-center text-xs tabular-nums text-slate-300">{e.goals || e.assists ? `${e.goals}/${e.assists}` : '–'}</span>
+                      {warnCell(e)}
+                    </div>
+                  );
+                })}
+              </div>
+              {head(`Lavička náhradníků (${benchRows.length})`, <span className="ml-2 text-[11px] font-normal text-slate-400">přetáhni na hráče</span>)}
+              <div className="space-y-0.5 py-1">
+                {!benchRows.length && <p className="px-2 py-3 text-xs text-slate-500">Na lavičce už nikdo není.</p>}
+                {benchRows.map((e) => {
+                  const k = `bench:${e.id}`;
+                  return (
+                    <div key={e.id} data-drop={k} role="button" tabIndex={0} aria-pressed={sel === k} onPointerDown={(ev) => startDrag(ev, k)} onClick={() => clickKey(k)} onKeyDown={keyAct(k)} className={`${rowCls(k, e)} ${left <= 0 ? 'opacity-60' : ''}`}>
+                      <span data-handle className="flex cursor-grab touch-none items-center justify-center" title="Přetáhni na hráče na hřišti"><GripVertical className="-ml-1 h-4 w-4 text-slate-500" /><ShirtIcon kit={benchKit(e)} num={e.num || '–'} size={22} /></span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-slate-100">{e.name}</span>
+                        <span className="block truncate text-[11px] text-slate-400">CA {e.ovr} · {e.age} let</span>
+                      </span>
+                      <span className={`justify-self-center rounded border px-1 text-[11px] font-bold ${POS_STYLE[e.pos]}`}>{e.pos}</span>
+                      {fitCell(e)}
+                      <span className="text-center text-xs text-slate-500">–</span>
+                      <span className="text-center text-xs text-slate-500">–</span>
+                      {warnCell(e)}
+                    </div>
+                  );
+                })}
+              </div>
+              {(d.outs.length > 0 || U.out.length > 0) && (
+                <div className="mt-1 border-t border-white/10 px-1.5 pt-2">
+                  <div className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">Střídaní hráči</div>
+                  {d.outs.map((e) => {
+                    const s = d.subs.find((x) => x.out === e.id);
+                    const I = s ? d.onPitch.find((x) => x.id === s.in) : null;
+                    return (
+                      <div key={e.id} className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm">
+                        <ArrowDown className="h-4 w-4 shrink-0 text-rose-400" />
+                        <span className="min-w-0 flex-1 truncate text-slate-200">{e.name} <span className="text-xs text-slate-400">· naplánováno{I ? `, nahradí ho ${surname(I.name)}` : ''}</span></span>
+                        {I && <button type="button" onClick={() => setD(draftUndo(d, I.id))} className="flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold text-slate-200 ring-1 ring-white/15 hover:bg-white/10"><Undo2 className="h-3.5 w-3.5" />Vrátit</button>}
+                      </div>
+                    );
+                  })}
+                  {U.out.length > 0 && <div className="px-1 py-1 text-xs text-slate-500">Už vystřídáni: {U.out.map((e) => surname(e.name)).join(', ')}</div>}
+                </div>
+              )}
+            </div>
+            <div className="hidden shrink-0 border-t border-white/10 bg-slate-950/40 px-3 py-2.5 lg:block xl:hidden"><QuickTactics d={d} setD={setD} /></div>
+          </section>
+
+          <section className="rounded-2xl bg-slate-900/80 p-3 ring-1 ring-white/10 lg:hidden">
+            <div className="mb-2 text-sm font-bold text-white">Rychlé pokyny</div>
+            <QuickTactics d={d} setD={setD} />
+          </section>
+        </div>
+      </div>
+
+      <footer className="flex shrink-0 flex-wrap items-end gap-3 border-t border-white/10 bg-slate-950/85 px-3 py-2.5 sm:px-5">
+        <div className="hidden min-w-0 flex-1 xl:block"><QuickTactics d={d} setD={setD} /></div>
+        <div className="flex w-full gap-2 lg:ml-auto lg:w-auto">
+          <button type="button" onClick={onCancel} className="flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-white/5 px-3 py-3 text-sm font-bold text-slate-100 transition-colors hover:bg-white/10 sm:px-4 lg:flex-none"><Undo2 className="hidden h-4 w-4 sm:block" />Zrušit změny</button>
+          <button type="button" onClick={confirm} className="flex flex-[2.2] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-500 px-3 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/25 transition-colors hover:bg-emerald-400 sm:px-5 sm:text-base lg:flex-none"><Play className="hidden h-4 w-4 sm:block" />Potvrdit změny a pokračovat</button>
+        </div>
+      </footer>
+
+      {drag && drag.moved && ghost && (
+        <div className="pointer-events-none fixed z-[90] flex -translate-x-1/2 items-center gap-2 rounded-xl bg-slate-950/95 px-2.5 py-1.5 text-xs font-semibold text-white shadow-2xl ring-1 ring-white/20" style={{ left: drag.x, top: drag.y - 58 }}>
+          <ShirtIcon kit={ghost.kit} num={ghost.p.num || '–'} size={26} />
+          <span className="max-w-[240px]">
+            <span className="block truncate">{ghost.text}</span>
+            {ghost.suit && <span className="block text-[11px]" style={{ color: ghost.suit.c }}>{ghost.suit.label} · {ghost.suit.pct} %</span>}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+//@@SUB
+  const running = live && !match.paused;
+  const events = [...match.events].reverse().filter((e) => showAll || e.kind !== 'play');
+=>>
+  const running = live && !match.paused;
+  const frozen = live && !!match.paused && !!match.freeze;
+  const events = [...match.events].reverse().filter((e) => showAll || e.kind !== 'play');
+//@@SUB
+  const togglePause = () => setMatch((m) => ({ ...m, paused: !m.paused }));
+  const openDrawer = (presetOut = null) => {
+    resumeRef.current = running;
+    setMatch((m) => (m && m.status === 'live' && !m.paused ? { ...m, paused: true } : m));
+    setDrawer({ presetOut });
+  };
+  const closeDrawer = () => {
+    setDrawer(null);
+    if (resumeRef.current) setMatch((m) => (m && m.status === 'live' && m.paused ? { ...m, paused: false } : m));
+    resumeRef.current = false;
+  };
+=>>
+  const togglePause = () => setMatch((m) => ({ ...m, paused: !m.paused, freeze: !m.paused }));
+  const openDrawer = (presetOut = null) => {
+    if (finished) return;
+    resumeRef.current = { running, freeze: !!match.freeze };
+    setMatch((m) => (m && m.status === 'live' ? { ...m, paused: true, freeze: true } : m));
+    setDrawer({ presetOut });
+  };
+  const closeDrawer = () => {
+    const r = resumeRef.current || {};
+    setDrawer(null);
+    resumeRef.current = null;
+    setMatch((m) => (m && m.status === 'live' ? (r.running ? { ...m, paused: false, freeze: false } : { ...m, freeze: !!r.freeze }) : m));
+  };
+  const confirmPlan = (plan) => {
+    setDrawer(null);
+    resumeRef.current = null;
+    setMatch((m) => {
+      if (!m || m.status === 'finished') return m;
+      const c = clone(m);
+      applyMatchPlan(c, c.userSide, plan);
+      if (c.status === 'halftime') c.status = 'live';
+      c.paused = false;
+      c.freeze = false;
+      return c;
+    });
+  };
+//@@SUB
+              <MatchPitch3D match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} cam={view} onError={fail3d} onHud={setHud} />
+=>>
+              <MatchPitch3D match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} cam={view} onError={fail3d} onHud={setHud} frozen={frozen} />
+//@@SUB
+            <MatchPitch2D match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} onHud={setHud} />
+=>>
+            <MatchPitch2D match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} onHud={setHud} frozen={frozen} />
+//@@SUB
+                  <button type="button" onClick={() => openDrawer()} className="rounded-md bg-slate-950/15
+=>>
+                  <button type="button" onClick={() => openDrawer((U.onPitch.find((e) => e.injured && !e.sentOff) || {}).id || null)} className="rounded-md bg-slate-950/15
+//@@SUB
+setMatch((m) => ({ ...m, status: 'live', paused: false }))
+=>>
+setMatch((m) => ({ ...m, status: 'live', paused: false, freeze: false }))
+//@@SUB
+        {drawer && (
+          <div className="absolute inset-0 z-10 flex justify-end bg-slate-950/40" role="dialog" aria-label="Taktika a střídání">
+            <div className="fm-scroll h-full w-full overflow-y-auto border-l border-white/10 bg-slate-950/95 p-4 backdrop-blur sm:w-[420px]">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs text-slate-400">Zápas je během úprav pozastaven.</span>
+                <button type="button" onClick={closeDrawer} className={btnGhost}><X className="h-4 w-4" />Zavřít</button>
+              </div>
+              <MatchTacticsPanel match={match} setMatch={setMatch} presetOut={drawer.presetOut} compact />
+            </div>
+          </div>
+        )}
+=>>
+        {drawer && <TacticalOverlay match={match} preset={drawer.presetOut} onCancel={closeDrawer} onConfirm={confirmPlan} />}
+//@@SUB
+          <section id="match-panel" className={`${cardCls} scroll-mt-24 p-4`}>
+            <MatchTacticsPanel match={match} setMatch={setMatch} />
+          </section>
+=>>
+          <section id="match-panel" className={`${cardCls} scroll-mt-24 p-4`}>
+            <SectionTitle icon={SlidersHorizontal} right={<span className={`rounded-md px-2 py-0.5 text-xs font-bold ${U.subs >= (U.maxSubs || MAX_SUBS) ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>Zbývající střídání: {(U.maxSubs || MAX_SUBS) - U.subs}/{U.maxSubs || MAX_SUBS}</span>}>Taktika a střídání</SectionTitle>
+            <div className="grid grid-cols-2 gap-2 text-sm">
+              {[['Rozestavení', formationLabel(U.formation)], ['Mentalita', mentalityLabel(U.style)], ['Tempo hry', nearestOpt(TEMPO_OPTS, 'tempo', tacOf(U).tempo).label], ['Výška presinku', nearestOpt(PRESS_OPTS, 'press', tacOf(U).press).label]].map(([l, v]) => (
+                <div key={l} className="rounded-lg bg-slate-950/50 px-3 py-2"><div className="text-xs text-slate-400">{l}</div><div className="font-bold text-white">{v}</div></div>
+              ))}
+            </div>
+            <button type="button" disabled={finished} onClick={() => openDrawer()} className={`${btnPrimary} mt-3 w-full`}><SlidersHorizontal className="h-4 w-4" />Otevřít taktické okno</button>
+          </section>
+//@@SUB
+          className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${value === o.value ? 'fm-acc-bg' : 'text-slate-300 hover:bg-white/5'}`}
+=>>
+          className={`flex-1 whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-sm ${value === o.value ? 'fm-acc-bg' : 'text-slate-300 hover:bg-white/5'}`}
+//@@SUB
+    <div className="flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-slate-950/60 p-1">
+      {options.map((o) => (
+=>>
+    <div className={`${options.length >= 4 ? 'grid grid-cols-2 sm:flex sm:flex-wrap' : 'flex flex-wrap'} gap-1 rounded-xl border border-slate-800 bg-slate-950/60 p-1`}>
+      {options.map((o) => (

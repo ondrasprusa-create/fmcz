@@ -1,0 +1,212 @@
+/* Jeden hráč na hřišti: klon CC0 postavy, dres obarvený shaderem podle oblastí těla (aKit z assets.js),
+   číslo na zádech, lokomoce (locomotion.js) a fotbalové akce ze simulace (footballClips.js).
+   Vstup každý snímek = stav hráče ze simulace: P = { x, z, vx, vz, speed, heading, action:{type,t0,dur,dir,foot,side,high} }. */
+import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { REGION } from './assets.js';
+import { createLocomotion } from './locomotion.js';
+import { buildPoseClips, applyPoseClip, clipTime } from './footballClips.js';
+
+const PIVOT_Y = 0.95; // otočný bod procedurálních pádů (pánev)
+const D = Math.PI / 180;
+const KICKS = new Set(['pass', 'shot', 'cross', 'throw']);
+
+// sdílená příprava pro šablonu: základní póza (Idle, snímek 0) a zkompilované klipy
+const prepared = new WeakMap();
+function prepare(assets) {
+  let p = prepared.get(assets);
+  if (p) return p;
+  const tpl = assets.template;
+  const mixer = new THREE.AnimationMixer(tpl);
+  const a = mixer.clipAction(assets.clips.Idle_Loop); a.play(); mixer.update(0);
+  tpl.updateMatrixWorld(true);
+  const kit = buildPoseClips(assets.skeleton.bones, tpl);
+  a.stop(); mixer.uncacheRoot(tpl);
+  p = { kit };
+  prepared.set(assets, p);
+  return p;
+}
+
+// materiál těla: textura kůže + barvy dresu podle oblasti; dres a trenýrky lehce „nafouknuté“ (volnější střih)
+function kitMaterial(src, look, lowQ) {
+  // mobil: Lambert (levnější osvětlení), jinak PBR
+  const m = lowQ ? new THREE.MeshLambertMaterial({ map: src.map }) : new THREE.MeshStandardMaterial({ map: src.map, roughness: 0.78, metalness: 0 });
+  const u = {
+    uSkin: { value: new THREE.Color(look.skin) },
+    uShirt: { value: new THREE.Color(look.shirt) },
+    uShorts: { value: new THREE.Color(look.shorts) },
+    uSocks: { value: new THREE.Color(look.socks) },
+    uBoots: { value: new THREE.Color(look.boot || '#111827') },
+    uGloves: { value: new THREE.Color(look.gloves || look.skin) },
+    uHandsKit: { value: look.gloves ? 1 : 0 },
+    uArmKit: { value: look.longSleeves ? 1 : 0 },
+  };
+  m.userData.uniforms = u;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aKit;\nvarying float vKit;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vKit = aKit;
+        float infl = (aKit > 0.5 && aKit < 1.5) ? 0.014 : (aKit > 1.5 && aKit < 2.5) ? 0.024 : (aKit > 2.5 && aKit < 3.5) ? 0.006 : (aKit > 3.5 && aKit < 4.5) ? 0.008 : 0.0;
+        transformed += normalize(objectNormal) * infl;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying float vKit;
+        uniform vec3 uSkin; uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uSocks; uniform vec3 uBoots; uniform vec3 uGloves;
+        uniform float uHandsKit; uniform float uArmKit;`)
+      .replace('#include <map_fragment>', `
+        vec4 tx = texture2D(map, vMapUv);
+        float lum = dot(tx.rgb, vec3(0.299, 0.587, 0.114));
+        float k = vKit + 0.5;
+        vec3 skin = uSkin * clamp(tx.rgb / vec3(0.62, 0.36, 0.25), 0.0, 1.7);
+        float shade = mix(1.0, clamp(lum / 0.4, 0.55, 1.25), 0.3);
+        vec3 col = skin;
+        if (k >= 1.0 && k < 2.0) col = uShirt * shade;
+        else if (k >= 2.0 && k < 3.0) col = uShorts * shade;
+        else if (k >= 3.0 && k < 4.0) col = uSocks * shade;
+        else if (k >= 4.0 && k < 5.0) col = uBoots * shade;
+        else if (k >= 5.0 && k < 6.0) col = mix(skin, uGloves * shade, uHandsKit);
+        else if (k >= 6.0) col = mix(skin, uShirt * shade, uArmKit);
+        diffuseColor.rgb *= col;`);
+  };
+  m.customProgramCacheKey = () => (lowQ ? 'fm-kit-v1-lo' : 'fm-kit-v1');
+  return m;
+}
+
+const HAIR_FOR = { buzz: 'Hair_Buzzed', afro: 'Hair_Buzzed', short: 'Hair_SimpleParted', quiff: 'Hair_SimpleParted', long: 'Hair_Long', bun: 'Hair_Long', bald: null };
+
+/**
+ * look = { skin, hair, style, beard, shirt, shorts, socks, boot, gloves?, longSleeves? }, opts = { num, numTex, h (cm), gk }
+ */
+export function createCharacter(assets, look, opts = {}) {
+  const { kit } = prepare(assets);
+  const root = new THREE.Group(); // poloha a natočení na hřišti
+  const pivot = new THREE.Group(); pivot.position.y = PIVOT_Y; root.add(pivot);
+  const model = cloneSkinned(assets.template); model.position.y = -PIVOT_Y; pivot.add(model);
+  const Hm = assets.info.maxY - assets.info.minY;
+  const s = ((opts.h || 182) / 100) / Hm; root.scale.setScalar(s);
+
+  const bones = {}; let body = null; const mats = [];
+  const hairName = HAIR_FOR[look.style] === undefined ? 'Hair_SimpleParted' : HAIR_FOR[look.style];
+  const remove = [];
+  model.traverse((o) => {
+    if (o.isBone) bones[o.name] = o;
+    if (!o.isSkinnedMesh) return;
+    o.frustumCulled = false; o.castShadow = o.userData.part === 'body'; o.receiveShadow = false;
+    const part = o.userData.part;
+    if (part === 'body') { body = o; o.material = kitMaterial(o.material, look, !!opts.lowQ); mats.push(o.material); }
+    else if (part === 'hair') { if (o.userData.style !== hairName) remove.push(o); else { o.material = o.material.clone(); o.material.color.set(look.hair); o.material.roughness = 0.9; mats.push(o.material); } }
+    else if (part === 'beard') { if (!look.beard) remove.push(o); else { o.material = o.material.clone(); o.material.color.set(look.beardC || look.hair); mats.push(o.material); } }
+    else if (part === 'brows') { o.material = o.material.clone(); o.material.color.set(look.hair); mats.push(o.material); }
+    else if (part === 'brows2') remove.push(o);
+    else if (part === 'eyes') o.castShadow = false;
+  });
+  remove.forEach((o) => o.parent && o.parent.remove(o));
+
+  // základní póza → přichycení čísla na záda (kost spine_03)
+  Object.entries(kit.base).forEach(([n, q]) => { if (bones[n]) bones[n].quaternion.copy(q); });
+  if (bones.pelvis) bones.pelvis.position.copy(kit.pelvisBase);
+  let numMesh = null;
+  if (opts.numTex && bones.spine_03) {
+    const inf = assets.info;
+    const nm = new THREE.MeshStandardMaterial({ map: opts.numTex, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false });
+    mats.push(nm);
+    numMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), nm);
+    numMesh.position.set(0, inf.chestY - 0.02, inf.backZ - 0.022);
+    numMesh.rotation.y = Math.PI;
+    model.add(numMesh); model.updateMatrixWorld(true);
+    bones.spine_03.attach(numMesh);
+  }
+
+  const animBones = Object.values(bones).filter((b) => !/(index|middle|ring|pinky|thumb|leaf)/.test(b.name));
+  const saved = animBones.map((b) => ({ q: b.quaternion.clone(), p: b.position.clone() }));
+  const mixer = new THREE.AnimationMixer(model);
+  const rng = mulberry(opts.seed || 1);
+  const loco = createLocomotion(mixer, assets.clips, rng);
+  const st = { act: null, actW: 0, last: null, lastT: 0, celebW: 0, readyW: 0, holdW: 0, x: 0, z: 0, h: 0, init: false };
+
+  const pickClip = (A) => {
+    const L = A.foot === 'L' ? '_L' : '';
+    switch (A.type) {
+      case 'pass': return kit.clips[`pass${L}`];
+      case 'shot': return kit.clips[`shot${L}`];
+      case 'cross': return kit.clips[`cross${L}`];
+      case 'throw': return opts.gk ? kit.clips.gkThrow : kit.clips.throwIn;
+      case 'header': return kit.clips.header;
+      case 'trap': return A.high ? kit.clips.chest : kit.clips[`trap${L}`];
+      case 'tackle': return kit.clips[`tackle${L}`];
+      case 'slide': return kit.clips[`slide${L}`];
+      case 'dive': return A.side === 'L' ? kit.clips.dive_L : kit.clips.dive;
+      case 'catch': return A.high ? kit.clips.catchHigh : kit.clips.catch;
+      default: return null;
+    }
+  };
+
+  /**
+   * P = stav hráče ze simulace, t = čas simulace (s), dt = krok (s), ctx = { ready: 0–1 (brankář v pozoru), hold: bool }
+   */
+  const update = (P, t, dt, ctx = {}) => {
+    if (!st.init || dt === 0) { st.x = P.x; st.z = P.z; st.h = P.heading || 0; st.init = true; }
+    st.x = P.x; st.z = P.z;
+    // natočení: plynulé, ale bez zpoždění za simulací (ta už otáčí s omezenou rychlostí)
+    let dh = (P.heading || 0) - st.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    st.h += dh * Math.min(1, dt * 18);
+    root.position.set(st.x, 0, st.z);
+    root.rotation.y = Math.PI / 2 - st.h;
+    const sp = P.speed ?? Math.hypot(P.vx || 0, P.vz || 0);
+    const back = sp > 0.5 ? -((P.vx * Math.cos(st.h) + P.vz * Math.sin(st.h)) / sp) : 0;
+
+    const A = P.action && P.action.type !== 'celebrate' ? P.action : null;
+    const clip = A ? pickClip(A) : null;
+    // během akce zpomalit lokomoci (kopy na místě), u skluzu/robinzonády úplně
+    loco.update(dt, clip ? sp * 0.6 : sp, back);
+    // PropertyMixer zapisuje do kosti jen při změně hodnoty → nejdřív vrátit čistou pózu z minula,
+    // jinak by se naše úpravy (pánev, aditivní vrstvy) sčítaly
+    for (let i = 0; i < animBones.length; i++) { const b = animBones[i]; b.quaternion.copy(saved[i].q); b.position.copy(saved[i].p); }
+    mixer.update(dt);
+    for (let i = 0; i < animBones.length; i++) { const b = animBones[i]; saved[i].q.copy(b.quaternion); saved[i].p.copy(b.position); }
+
+    if (clip) {
+      const el = t - A.t0;
+      const wind = KICKS.has(A.type) ? Math.max(0.05, A.dur - 0.38) : null;
+      st.act = clip; st.lastT = clipTime(clip, el, wind, A.dur);
+      st.actW = ctx.instant ? 1 : Math.min(1, st.actW + dt / 0.07);
+    } else st.actW = ctx.instant ? 0 : Math.max(0, st.actW - dt / 0.14);
+    let rootFx = null;
+    if (st.act && st.actW > 0) rootFx = applyPoseClip(kit, st.act, st.lastT, st.actW, bones);
+    else st.act = null;
+    const roll = rootFx ? rootFx.roll : 0; const pitch = rootFx ? rootFx.pitch : 0;
+    const lift = rootFx ? rootFx.lift : 0; const drop = rootFx ? rootFx.drop : 0;
+    const fwd = rootFx ? rootFx.fwd : 0; const side = rootFx ? rootFx.side : 0;
+
+    // aditivní vrstvy: oslava (ruce nahoru), brankář v pozoru, míč v rukou
+    const celeb = P.action && P.action.type === 'celebrate';
+    st.celebW += ((celeb ? 1 : 0) - st.celebW) * Math.min(1, dt * 5);
+    if (st.celebW > 0.01) applyPoseClip(kit, kit.clips.celebrate, t, st.celebW, bones);
+    st.readyW += (((ctx.ready || 0) * (1 - st.actW)) * (sp < 3 ? 1 : 0.3) - st.readyW) * Math.min(1, dt * 4);
+    if (st.readyW > 0.01) applyPoseClip(kit, kit.clips.gkReady, t, st.readyW, bones);
+    st.holdW += ((ctx.hold && !clip ? 1 : 0) - st.holdW) * Math.min(1, dt * 6);
+    if (st.holdW > 0.01) applyPoseClip(kit, kit.clips.hold, t, st.holdW, bones);
+
+    pivot.position.set(-side, PIVOT_Y + lift - drop, fwd);
+    pivot.rotation.set(pitch * D, 0, roll * D); // pitch < 0 = záklon
+  };
+
+  const anchorY = () => (2.0 * (opts.h || 182)) / 182;
+  const dispose = () => {
+    mats.forEach((m) => m.dispose());
+    if (numMesh) numMesh.geometry.dispose();
+    mixer.stopAllAction(); mixer.uncacheRoot(model);
+  };
+  const setLook = (l) => {
+    if (!body) return; const u = body.material.userData.uniforms;
+    ['shirt', 'shorts', 'socks'].forEach((k) => { if (l[k]) u[`u${k[0].toUpperCase()}${k.slice(1)}`].value.set(l[k]); });
+    if (l.skin) u.uSkin.value.set(l.skin);
+  };
+  return { root, update, anchorY, dispose, setLook, bones, model, get acting() { return st.actW > 0; } };
+}
+
+function mulberry(a) {
+  return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}

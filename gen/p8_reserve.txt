@@ -1,0 +1,225 @@
+//@@BEFORE createGame
+function findReserve(g) {
+  const kids = Object.keys(RESERVE_PARENT).filter((id) => RESERVE_PARENT[id] === g.clubId && g.clubs[id]);
+  return kids.sort((a, b) => (CLUB_BY_ID[a].name.endsWith(' B') ? 0 : 1) - (CLUB_BY_ID[b].name.endsWith(' B') ? 0 : 1))[0] || null;
+}
+
+function setupReserve(g) {
+  g.reserveId = findReserve(g);
+  if (!g.reserveId || g.players[g.reserveId]) return;
+  const used = allNames(g);
+  const base = g.clubs[g.reserveId].str;
+  const squad = [];
+  POSITIONS.forEach((pos) => { for (let i = 0; i < SQUAD_TEMPLATE[pos]; i++) squad.push(makePlayer(pos, base + 1, used, { age: i === 0 && pos === 'BR' ? randInt(24, 31) : randInt(17, 23) })); });
+  g.players[g.reserveId] = squad;
+  g.aiTactics[g.reserveId] = { formation: '4-3-3', style: 'att' };
+}
+
+function reserveMatchEffects(g, gf, ga) {
+  const squad = g.players[g.reserveId];
+  if (!squad) return;
+  const { lineup } = autoLineup(squad, (g.aiTactics[g.reserveId] || {}).formation || '4-3-3');
+  const xi = lineup.map((id) => squad.find((p) => p.id === id)).filter(Boolean);
+  xi.forEach((p) => {
+    p.bapps = (p.bapps || 0) + 1;
+    p.fitness = Math.max(40, p.fitness - randInt(10, 18));
+    p.morale = clamp(p.morale + (gf > ga ? 4 : gf === ga ? 1 : -2), 5, 100);
+    if (rnd() < 0.015 && p.injury === 0) p.injury = randInt(1, 2);
+  });
+  for (let i = 0; i < gf; i++) {
+    const s = weightedPick(xi, (p) => (SHOOT_W[p.pos] || 1) * Math.pow(playerAttrs(p).fin / 60, 2));
+    if (s) s.bgoals = (s.bgoals || 0) + 1;
+  }
+}
+
+function moveToReserve(g, pid) {
+  const A = g.players[g.clubId]; const B = g.players[g.reserveId];
+  if (!B) return { error: 'Klub nemá rezervní tým.' };
+  const p = A.find((x) => x.id === pid);
+  if (!p) return { error: 'Hráč nenalezen.' };
+  if (A.length <= MIN_SQUAD) return { error: `V A-týmu musí zůstat alespoň ${MIN_SQUAD} hráčů.` };
+  if (p.pos === 'BR' && A.filter((x) => x.pos === 'BR').length <= 1) return { error: 'V A-týmu musí zůstat alespoň jeden brankář.' };
+  g.players[g.clubId] = A.filter((x) => x.id !== pid);
+  B.push(p);
+  p.bench = 0;
+  g.lineup = g.lineup.map((id) => (id === pid ? null : id));
+  g.bench = g.bench.filter((id) => id !== pid);
+  repairLineup(g);
+  g.inbox.forEach((m) => { if (m.offer && m.offer.playerId === pid && m.offer.status === 'pending') m.offer.status = 'expired'; });
+  return { ok: `${p.name} přesunut do B-týmu (${CLUB_BY_ID[g.reserveId].short} B).` };
+}
+
+function moveToFirst(g, pid) {
+  const A = g.players[g.clubId]; const B = g.players[g.reserveId];
+  if (!B) return { error: 'Klub nemá rezervní tým.' };
+  const p = B.find((x) => x.id === pid);
+  if (!p) return { error: 'Hráč nenalezen.' };
+  if (A.length >= MAX_SQUAD) return { error: `A-tým je plný (maximálně ${MAX_SQUAD} hráčů).` };
+  g.players[g.reserveId] = B.filter((x) => x.id !== pid);
+  A.push(p);
+  p.bench = 0;
+  p.morale = clamp(p.morale + 6, 5, 100);
+  refillSquad(g, g.reserveId, 16);
+  return { ok: `${p.name} se připojil k A-týmu.` };
+}
+
+function reserveWages(g) {
+  return g.reserveId && g.players[g.reserveId] ? g.players[g.reserveId].reduce((s, p) => s + p.wage, 0) : 0;
+}
+//@@SUB
+      p.apps += 1;
+      p.goals += e.goals;
+      p.assists += e.assists;
+=>>
+      if (m.euro) { p.eapps = (p.eapps || 0) + 1; p.egoals = (p.egoals || 0) + e.goals; } else if (T.clubId === g.reserveId) { p.bapps = (p.bapps || 0) + 1; p.bgoals = (p.bgoals || 0) + e.goals; } else {
+        p.apps += 1;
+        p.goals += e.goals;
+        p.assists += e.assists;
+      }
+//@@SUB
+    if (detailed && g.players[h] && g.players[a]) {
+      const sm = simulateSilentMatch(g, { id: `${lg}-${r}-${h}`, home: h, away: a });
+      applyMatchToPlayers(g, sm);
+      return [sm.score.home, sm.score.away];
+    }
+    return quickSim(g, h, a);
+=>>
+    if (detailed && g.players[h] && g.players[a]) {
+      const sm = simulateSilentMatch(g, { id: `${lg}-${r}-${h}`, home: h, away: a });
+      applyMatchToPlayers(g, sm);
+      return [sm.score.home, sm.score.away];
+    }
+    const res = quickSim(g, h, a);
+    if (g.reserveId && (h === g.reserveId || a === g.reserveId)) reserveMatchEffects(g, h === g.reserveId ? res[0] : res[1], h === g.reserveId ? res[1] : res[0]);
+    return res;
+//@@SUB
+      ranked.filter((x) => x.id !== g.clubId).slice(0, excess)
+=>>
+      ranked.filter((x) => x.id !== g.clubId && x.id !== g.reserveId).slice(0, excess)
+//@@SUB
+  materializeActive(g);
+  Object.keys(g.players).forEach((id) => { if (!g.clubs[id]) return; g.clubs[id].str = Math.round(clubStrength(g, id) * 10) / 10; });
+  g.fixtures = leagueFixtures(g);
+=>>
+  materializeActive(g);
+  setupReserve(g);
+  Object.keys(g.players).forEach((id) => { if (!g.clubs[id]) return; g.clubs[id].str = Math.round(clubStrength(g, id) * 10) / 10; });
+  g.fixtures = leagueFixtures(g);
+//@@SUB
+    if (id !== g.clubId && (!g.clubs[id] || !isDetailed(g, g.clubs[id].lg))) { delete g.players[id]; delete g.aiTactics[id]; }
+=>>
+    if (id !== g.clubId && id !== g.reserveId && (!g.clubs[id] || !isDetailed(g, g.clubs[id].lg))) { delete g.players[id]; delete g.aiTactics[id]; }
+//@@SUB
+  materializeActive(g);
+  Object.keys(g.players).forEach((id) => { if (g.clubs[id]) g.clubs[id].str = Math.round(clubStrength(g, id) * 10) / 10; });
+=>>
+  materializeActive(g);
+  setupReserve(g);
+  Object.keys(g.players).forEach((id) => { if (g.clubs[id]) g.clubs[id].str = Math.round(clubStrength(g, id) * 10) / 10; });
+//@@SUB
+  const wages = squad.reduce((s, p) => s + p.wage, 0);
+  g.balance += sponsor + tv + gate - wages;
+=>>
+  const wages = squad.reduce((s, p) => s + p.wage, 0) + reserveWages(g);
+  g.balance += sponsor + tv + gate - wages;
+//@@SUB
+  const wages = squad.reduce((s, p) => s + p.wage, 0);
+  const squadValue = squad.reduce((s, p) => s + p.value, 0);
+=>>
+  const wages = squad.reduce((s, p) => s + p.wage, 0) + reserveWages(game);
+  const squadValue = squad.reduce((s, p) => s + p.value, 0);
+//@@SUB
+  { id: 'liga', label: 'Liga a rozpis', icon: Trophy },
+=>>
+  { id: 'rezerva', label: 'A-tým / B-tým', icon: Repeat },
+  { id: 'liga', label: 'Liga a rozpis', icon: Trophy },
+//@@BEFORE LeagueScreen
+function ReserveRow({ p, toB, onMove, locked, onProfile }) {
+  const [lo, hi] = paEstimate(p);
+  const talent = p.age <= 21 && hi - p.ovr >= 8;
+  return (
+    <tr className={`hover:bg-slate-800/40 ${!isAvailable(p) ? 'opacity-60' : ''}`}>
+      <td className={tdCls}><PosBadge pos={p.pos} /></td>
+      <td className={`${tdCls} w-full max-w-0`} style={{ minWidth: 150 }}>
+        <button type="button" onClick={onProfile} className="block max-w-full truncate text-left font-semibold text-white hover:text-sky-300">{talent && <Star className="mr-1 inline h-3.5 w-3.5 text-fuchsia-300" />}{p.name}</button>
+        <div className="truncate text-xs text-slate-500">{p.apps || 0} záp. A · {p.bapps || 0} záp. B{p.bgoals ? ` · ${p.bgoals} g. B` : ''}{p.injury > 0 ? ` · zraněn ${p.injury} t.` : ''}</div>
+      </td>
+      <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
+      <td className={`${tdCls} text-right font-bold tabular-nums ${ovrTone(p.ovr)}`}>{p.ovr}</td>
+      <td className={`${tdCls} whitespace-nowrap text-right text-xs tabular-nums text-fuchsia-300`}>{lo === hi ? lo : `${lo}–${hi}`}</td>
+      <td className={`${tdCls} w-24`}><FitnessCell value={p.fitness} /></td>
+      <td className={`${tdCls} text-right`}>
+        <button type="button" disabled={locked} onClick={onMove} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-bold disabled:opacity-30 ${toB ? 'border border-slate-700 text-slate-200 hover:bg-slate-700' : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'}`}>
+          {toB ? <><ArrowDown className="h-3.5 w-3.5" />Do B</> : <><ArrowUp className="h-3.5 w-3.5" />Do A</>}
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+function ReserveScreen({ game, act, locked }) {
+  const [profile, setProfile] = useState(null);
+  const [onlyTalents, setOnlyTalents] = useState(false);
+  const rid = game.reserveId;
+  if (!rid || !game.players[rid] || !game.clubs[rid]) {
+    return (
+      <section className={`${cardCls} p-8 text-center`}>
+        <Repeat className="mx-auto h-10 w-10 text-slate-600" />
+        <h2 className="fm-display mt-3 text-2xl font-bold text-white">Klub nemá rezervní tým</h2>
+        <p className="mx-auto mt-1 max-w-xl text-sm text-slate-400">{CLUB_BY_ID[game.clubId].name} v současné pyramidě nemá B-tým. Rezervní týmy mají například Sparta, Slavia, Plzeň, Baník, Jablonec, Mladá Boleslav, Pardubice, Teplice, Liberec, Hradec Králové, Sigma, Slovácko, Zlín, Karviná nebo brněnské kluby.</p>
+      </section>
+    );
+  }
+  const rc = CLUB_BY_ID[rid];
+  const rlg = game.clubs[rid].lg;
+  const RL = LEAGUE_BY_ID[rlg];
+  const table = computeTable(game, rlg);
+  const row = table.find((r) => r.id === rid);
+  const results = leagueRoundsView(game, rlg).flat().filter((f) => f.played && (f.home === rid || f.away === rid)).slice(-5).reverse();
+  const sortP = (list) => [...list].sort((a, b) => POS_ORDER[a.pos] - POS_ORDER[b.pos] || b.ovr - a.ovr);
+  const filt = (list) => (onlyTalents ? list.filter((p) => p.age <= 21 && paEstimate(p)[1] - p.ovr >= 8) : list);
+  const A = filt(sortP(game.players[game.clubId]));
+  const B = filt(sortP(game.players[rid]));
+  const all = [...game.players[game.clubId], ...game.players[rid]];
+  const prof = profile && all.find((p) => p.id === profile);
+  const head = (
+    <thead className="border-b border-slate-800"><tr><th className={thCls}>Poz.</th><th className={thCls}>Hráč</th><th className={`${thCls} text-right`}>Věk</th><th className={`${thCls} text-right`}>CA</th><th className={`${thCls} text-right`}>PA</th><th className={thCls}>Kondice</th><th className={`${thCls} text-right`}>Přesun</th></tr></thead>
+  );
+  return (
+    <div className="space-y-4">
+      <section className={`${cardCls} flex flex-wrap items-center gap-4 p-4`}>
+        <ClubBadge club={rc} size="lg" />
+        <div className="min-w-0 flex-1">
+          <div className="fm-display text-2xl font-bold text-white">{rc.name}</div>
+          <div className="text-sm text-slate-400">{RL.full}{row ? ` · ${row.pos}. místo, ${row.pts} b. (${row.w}V ${row.d}R ${row.l}P)` : ''} · síla {Math.round(clubStrength(game, rid))}</div>
+          <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
+            {results.map((f) => { const home = f.home === rid; const gf = home ? f.hg : f.ag; const ga = home ? f.ag : f.hg; return <span key={f.id} className={`rounded-md px-1.5 py-0.5 font-semibold ${gf > ga ? 'bg-emerald-500/15 text-emerald-300' : gf < ga ? 'bg-rose-500/15 text-rose-300' : 'bg-slate-700/60 text-slate-300'}`}>{CLUB_BY_ID[home ? f.away : f.home].short} {gf}:{ga}</span>; })}
+            {!results.length && <span className="text-slate-500">B-tým zatím v této sezóně nehrál.</span>}
+          </div>
+        </div>
+        <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={onlyTalents} onChange={(e) => setOnlyTalents(e.target.checked)} className="h-4 w-4 accent-fuchsia-500" />Jen talenty s vysokým potenciálem</label>
+      </section>
+      <p className="text-sm text-slate-400">B-tým hraje svou soutěž automaticky na pozadí. Hráči, kteří v něm nastupují, sbírají starty, udržují si morálku a mladí talenty (<Star className="inline h-3.5 w-3.5 text-fuchsia-300" />) rychleji naplňují potenciál. Hodí se i k rozehrání po zranění. Platy B-týmu jdou z klubové pokladny.</p>
+      <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
+        <section className={`${cardCls} p-4`}>
+          <SectionTitle icon={Shield} right={<span className="text-xs text-slate-400">{game.players[game.clubId].length} hráčů (min. {MIN_SQUAD}, max. {MAX_SQUAD})</span>}>A-tým</SectionTitle>
+          <div className="fm-scroll overflow-x-auto"><table className="w-full text-sm" style={{ minWidth: 520 }}>{head}<tbody className="divide-y divide-slate-800/70">
+            {A.map((p) => <ReserveRow key={p.id} p={p} toB locked={locked} onProfile={() => setProfile(p.id)} onMove={() => act((g) => moveToReserve(g, p.id))} />)}
+          </tbody></table></div>
+        </section>
+        <section className={`${cardCls} p-4`}>
+          <SectionTitle icon={Users} right={<span className="text-xs text-slate-400">{game.players[rid].length} hráčů</span>}>B-tým</SectionTitle>
+          <div className="fm-scroll overflow-x-auto"><table className="w-full text-sm" style={{ minWidth: 520 }}>{head}<tbody className="divide-y divide-slate-800/70">
+            {B.map((p) => <ReserveRow key={p.id} p={p} locked={locked} onProfile={() => setProfile(p.id)} onMove={() => act((g) => moveToFirst(g, p.id))} />)}
+          </tbody></table></div>
+        </section>
+      </div>
+      {prof && <PlayerModal player={prof} clubName={game.players[rid].some((x) => x.id === prof.id) ? `${rc.name}` : CLUB_BY_ID[game.clubId].name} onClose={() => setProfile(null)} />}
+    </div>
+  );
+}
+//@@SUB
+            {tab === 'liga' && <LeagueScreen game={game} table={table} act={act} />}
+=>>
+            {tab === 'rezerva' && <ReserveScreen game={game} act={act} locked={locked} />}
+            {tab === 'liga' && <LeagueScreen game={game} table={table} act={act} />}

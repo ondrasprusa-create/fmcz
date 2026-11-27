@@ -1,0 +1,60 @@
+ENG|Jack,Harry,George,Charlie,Oliver,Jacob,Callum,Lewis,Ben,Tom,James,Jamie,Ryan,Josh,Kieran,Luke,Connor,Reece,Mason,Tyler,Jordan,Sam,Alfie,Archie|Smith,Walker,Hughes,Turner,Cooper,Ward,Palmer,Barnes,Hall,Wood,Taylor,Clarke,Wright,Robinson,Thompson,Evans,Green,Harris,King,Baker,Mitchell,Morris,Bennett,Holmes,Webb,Shaw
+ESP|Pablo,Sergio,Álvaro,Iker,Javier,Hugo,Unai,Adrián,Raúl,Marcos,Diego,Carlos,Alejandro,Daniel,Mario,Rubén,Jorge,Óscar,Víctor,Aitor,Gonzalo,Íñigo,Nacho,Borja|García,Fernández,López,Martínez,Sánchez,Romero,Navarro,Ruiz,Moreno,Jiménez,Díaz,Torres,Vázquez,Ramos,Gil,Serrano,Molina,Castro,Ortega,Delgado,Morales,Suárez,Blanco,Iglesias
+GER|Lukas,Leon,Jonas,Felix,Niklas,Tim,Jan,Paul,Moritz,Luca,Maximilian,Julian,Florian,Kevin,Dennis,Marvin,Tobias,Philipp,Fabian,Nico,Jannik,Lennart,Tom,Ben|Müller,Schmidt,Schneider,Fischer,Weber,Becker,Hoffmann,Wagner,Krämer,Vogt,Meyer,Schulz,Koch,Richter,Klein,Wolf,Neumann,Schwarz,Zimmermann,Braun,Hartmann,Lange,Werner,Krause
+ITA|Lorenzo,Matteo,Andrea,Federico,Alessandro,Davide,Riccardo,Nicolò,Simone,Luca,Gabriele,Francesco,Tommaso,Marco,Giacomo,Edoardo,Filippo,Leonardo,Daniele,Mattia|Rossi,Bianchi,Romano,Colombo,Ricci,Marino,Greco,Gallo,Conti,Esposito,Bruno,De Luca,Costa,Giordano,Mancini,Rizzo,Lombardi,Moretti,Barbieri,Fontana,Santoro,Mariani
+FRA|Lucas,Hugo,Théo,Maxime,Enzo,Mathis,Nathan,Kylian,Rayan,Yanis,Louis,Clément,Antoine,Quentin,Axel,Bastien,Jules,Adrien,Romain,Florian,Moussa,Ibrahima|Martin,Bernard,Dubois,Laurent,Moreau,Lefèvre,Fournier,Girard,Diallo,Petit,Durand,Leroy,Roux,Morel,Simon,Michel,Garnier,Faure,Rousseau,Blanc,Traoré,Camara
+POR|João,Diogo,Rúben,Tiago,Gonçalo,Rafael,Pedro,André,Bruno,Ricardo,Nuno,Francisco,Miguel,Hugo,Vítor,Fábio,Rodrigo,Bernardo|Silva,Santos,Ferreira,Pereira,Oliveira,Costa,Rodrigues,Martins,Sousa,Gomes,Lopes,Marques,Alves,Almeida,Ribeiro,Pinto,Carvalho,Teixeira,Moreira,Correia
+NED|Daan,Sem,Thijs,Lars,Jesse,Bram,Ruben,Milan,Tim,Luuk,Joey,Stijn,Kevin,Sven,Niels,Bart,Jordy,Wout|de Jong,Jansen,de Vries,van Dijk,Bakker,Visser,Smit,Meijer,de Boer,Mulder,van den Berg,Bos,Vos,Peters,Hendriks,Dekker,van Leeuwen,Brouwer,de Graaf,Kok
+BRA|Gabriel,Lucas,Matheus,Pedro,Rafael,Gustavo,Felipe,Vinícius,Thiago,Bruno,Guilherme,Eduardo,Rodrigo,Caio,Igor,Diego,Leonardo,Vitor,Wesley,Renan,Douglas,Everton,Kaio,Luan|Silva,Santos,Oliveira,Souza,Lima,Pereira,Costa,Ferreira,Rodrigues,Almeida,Nascimento,Carvalho,Gomes,Martins,Araújo,Ribeiro,Barbosa,Cardoso,Teixeira,Rocha,Dias,Moura,Freitas,Mendes
+ARG|Matías,Lautaro,Facundo,Nicolás,Agustín,Franco,Gonzalo,Santiago,Tomás,Juan,Ezequiel,Leandro,Lucas,Valentín,Thiago,Maximiliano,Federico,Ignacio,Emiliano,Joaquín|González,Rodríguez,Fernández,López,Martínez,Gómez,Pérez,Sosa,Romero,Díaz,Álvarez,Benítez,Acosta,Medina,Herrera,Aguirre,Giménez,Molina,Ramírez,Castro
+USA|Tyler,Brandon,Kyle,Jordan,Chris,Matt,Josh,Zack,Cole,Jake,Aidan,Caleb,Ethan,Liam,Noah,Mason,Logan,Bryce,Dylan,Austin|Johnson,Williams,Brown,Jones,Miller,Davis,Wilson,Anderson,Thomas,Moore,Jackson,White,Harris,Martin,Thompson,Clark,Lewis,Walker,Allen,Young
+MEX|José,Luis,Carlos,Jesús,Miguel,Juan,Diego,Erick,Alexis,Edson,Uriel,Hirving,Héctor,Santiago,Raúl,Jorge,Rodrigo,Fernando,Alan,Brian|Hernández,García,Martínez,López,González,Rodríguez,Pérez,Sánchez,Ramírez,Flores,Torres,Gutiérrez,Vargas,Mendoza,Reyes,Cruz,Ortiz,Chávez,Ruiz,Moreno
+JPN|Takumi,Kaito,Daiki,Yuto,Ryota,Kenta,Shota,Sota,Haruto,Yuki,Ren,Riku,Kota,Takuma,Hiroki,Kazuki,Shun,Yusuke,Tatsuya,Koki|Sato,Suzuki,Takahashi,Tanaka,Watanabe,Ito,Yamamoto,Nakamura,Kobayashi,Kato,Yoshida,Yamada,Sasaki,Yamaguchi,Matsumoto,Inoue,Kimura,Hayashi,Shimizu,Mori
+KSA|Mohammed,Abdullah,Abdulrahman,Fahad,Saud,Salem,Nawaf,Faisal,Saleh,Hassan,Ali,Turki,Sultan,Yasser,Ayman,Khalid,Majed,Hattan|Al-Dawsari,Al-Shahrani,Al-Faraj,Al-Ghannam,Al-Owais,Al-Bulaihi,Kanno,Al-Malki,Al-Shehri,Al-Buraikan,Al-Tambakti,Al-Najei,Al-Hamdan,Al-Juwayr,Al-Aqidi,Al-Amri,Al-Harbi,Al-Qahtani
+SVK|Marek,Matúš,Samuel,Patrik,Juraj,Ľubomír,Martin,Dávid,Lukáš,Šimon,Tomáš,Adrián,Erik,Richard,Roman,Filip,Michal,Peter|Kováč,Baláž,Mikuš,Lukáč,Oravec,Hudák,Ďurica,Kollár,Gajdoš,Hrnčiar,Kuruc,Bednár,Šulek,Kmeť,Ondruš,Repka,Horváth,Varga,Tóth,Nagy
+URU|Facundo,Agustín,Nicolás,Federico,Matías,Rodrigo,Diego,Maximiliano,Brian,Giorgian|Rodríguez,González,Fernández,Suárez,Pereira,Silva,Núñez,Olivera,Cáceres,Arrascaeta
+COL|Juan,Luis,Jhon,Carlos,Andrés,Daniel,Yerry,Kevin,Jhon Jader,Davinson|Díaz,Sánchez,Cuadrado,Muriel,Borré,Mina,Lucumí,Arias,Uribe,Quintero
+PAR|Julio,Miguel,Gustavo,Omar,Antonio,Ramón,Diego,Matías|Almirón,Gómez,Alderete,Sanabria,Enciso,Bobadilla,Villasanti,Cubas
+CHI|Alexis,Arturo,Charles,Gary,Ben,Marcelino,Darío,Diego|Sánchez,Vidal,Aránguiz,Medel,Brereton,Núñez,Osorio,Valdés
+ECU|Moisés,Piero,Enner,Pervis,Willian,Jeremy,Kendry,Alan|Caicedo,Hincapié,Valencia,Estupiñán,Pacho,Sarmiento,Páez,Franco
+VEN|Salomón,Yeferson,Jhon,Josef,Darwin,Yangel,Telasco,Eduard|Rondón,Soteldo,Chancellor,Martínez,Machís,Herrera,Segovia,Bello
+CAN|Alphonso,Jonathan,Tajon,Cyle,Ismaël,Stephen,Richie,Derek|Davies,David,Buchanan,Larin,Koné,Eustáquio,Laryea,Cornelius
+KOR|Min-jae,Heung-min,Kang-in,Hee-chan,Jae-sung,Gue-sung,Woo-yeong,Seung-ho|Kim,Son,Lee,Hwang,Cho,Jeong,Paik,Seol
+AUS|Mathew,Jackson,Harry,Aziz,Riley,Martin,Mitchell,Kye|Ryan,Irvine,Souttar,Behich,McGree,Boyle,Duke,Rowles
+IRL|Seán,Conor,Shane,Darragh,Cian,Evan,Jason,Callum|Murphy,Kelly,O'Brien,Byrne,Ryan,O'Connor,Doyle,McCarthy
+WAL|Dafydd,Rhys,Gareth,Owain,Brennan,Kieffer,Harry,Neco|Jones,Williams,Davies,Evans,Roberts,Thomas,Lewis,Hughes
+NIR|Conor,Shea,Jamal,Ciaron,Paddy,Trai,Isaac,Dale|McNair,Charles,Lewis,Brown,McCann,Hume,Price,Taylor
+ISL|Jóhann,Gylfi,Hákon,Albert,Ísak,Arnór,Sverrir,Jón|Guðmundsson,Sigurðsson,Haraldsson,Jóhannesson,Ingason,Þórðarson,Traustason,Gunnarsson
+MAR|Achraf,Hakim,Youssef,Sofyan,Azzedine,Brahim,Noussair,Bilal|Hakimi,Ziyech,En-Nesyri,Amrabat,Ounahi,Diaz,Mazraoui,El Khannouss
+ALG|Riyad,Ismaël,Houssem,Rayan,Amine,Saïd,Ramy,Farès|Mahrez,Bennacer,Aouar,Aït-Nouri,Gouiri,Benrahma,Bensebaini,Chaïbi
+TUN|Ellyes,Hannibal,Aïssa,Wahbi,Montassar,Anis,Youssef,Ali|Skhiri,Mejbri,Laïdouni,Khazri,Talbi,Slimane,Msakni,Abdi
+EGY|Mohamed,Omar,Mostafa,Ahmed,Trezeguet,Emam,Marwan,Hamdi|Salah,Marmoush,Mohamed,Hegazy,Fathi,Ashour,Elneny,Zizo
+SEN|Sadio,Ismaïla,Idrissa,Pape,Kalidou,Nicolas,Iliman,Habib|Mané,Sarr,Gueye,Diallo,Koulibaly,Jackson,Ndiaye,Diatta
+CIV|Franck,Sébastien,Simon,Amad,Wilfried,Serge,Odilon,Evan|Kessié,Haller,Adingra,Diallo,Zaha,Aurier,Kossounou,Ndicka
+NGA|Victor,Ademola,Samuel,Alex,Wilfred,Calvin,Kelechi,Moses|Osimhen,Lookman,Chukwueze,Iwobi,Ndidi,Bassey,Iheanacho,Simon
+GHA|Mohammed,Thomas,Jordan,Antoine,Iñaki,Kamaldeen,Abdul,Ernest|Kudus,Partey,Ayew,Semenyo,Williams,Sulemana,Fatawu,Nuamah
+CMR|André,Bryan,Carlos,Vincent,Karl,Georges-Kévin,Christopher,Frank|Onana,Mbeumo,Baleba,Aboubakar,Toko Ekambi,Nkoudou,Wooh,Anguissa
+MLI|Yves,Amadou,Lassana,Moussa,Kamory,El Bilal,Boubacar,Mohamed|Bissouma,Haïdara,Coulibaly,Djenepo,Doumbia,Touré,Traoré,Camara
+COD|Chancel,Yoane,Cédric,Arthur,Gaël,Silas,Théo,Axel|Mbemba,Wissa,Bakambu,Masuaku,Kakuta,Katompa,Bongonda,Tuanzebe
+KOS|Milot,Vedat,Edon,Amir,Florent,Arijon,Lumbardh,Mergim|Rashica,Muriqi,Zhegrova,Rrahmani,Hadergjonaj,Ibrahimi,Dellova,Vojvoda
+MNE|Stevan,Stefan,Nikola,Marko,Milutin,Driton|Jovetić,Savić,Krstović,Vešović,Osmajić,Camaj
+MKD|Eljif,Enis,Ezgjan,Bojan,Darko,Arijan|Elmas,Bardhi,Alioski,Miovski,Velkovski,Ademi
+MDA|Vitalie,Ion,Victor,Artur,Oleg,Maxim|Damașcan,Nicolaescu,Mudrac,Ioniță,Reabciuk,Cojocari
+CPV|Ryan,Jamiro,Garry,Logan,Kenny,Jovane|Mendes,Monteiro,Rodrigues,Costa,Rocha,Cabral
+ANG|Fredy,Gelson,Zito,Mabululu,Show,Clinton|Ribeiro,Dala,Luvumbo,Mata,Kialonda,Neblú
+SUR|Sheraldo,Ryan,Gleofilo,Kelvin,Virgil,Justin|Becker,Donk,Vlijter,Leerdam,Misidjan,Lonwijk
+CUW|Juninho,Leandro,Tahith,Cuco,Kenji,Brandley|Bacuna,Chong,Martina,Gorré,Kuwas,Hooi
+JAM|Leon,Michail,Bobby,Demarai,Kasey,Shamar|Bailey,Antonio,Reid,Gray,Palmer,Nicholson
+HON|Alberth,Romell,Anthony,Luis,Deybi,Denil|Elis,Quioto,Lozano,Palma,Flores,Maldonado
+CRC|Keylor,Joel,Bryan,Francisco,Celso,Jewison|Navas,Campbell,Ruiz,Calvo,Borges,Bennette
+GAB|Pierre-Emerick,Denis,Mario,Guélor,Bruno,Aaron|Aubameyang,Bouanga,Lemina,Kanga,Ecuele Manga,Boupendza
+GAM|Musa,Ebrima,Yankuba,Ablie,Omar,Bubacarr|Barrow,Colley,Minteh,Jallow,Darboe,Sanneh
+THA|Chanathip,Supachok,Theerathon,Suphanat,Ekanit,Teerasak|Songkrasin,Sarachat,Bunmathan,Mueanta,Panya,Poeiphimai
+RUS|Fedor,Aleksandr,Igor,Daniil,Maksim,Anton|Chalov,Golovin,Akinfeev,Glushakov,Zakharyan,Miranchuk
+BOL|Marcelo,Ramiro,Miguel,Héctor,Luis,Jaume|Moreno,Vaca,Terceros,Cuéllar,Haquín,Cuéllar
+EQG|Emilio,Saúl,José,Carlos,Iban,Pedro|Nsue,Coco,Machín,Akapo,Salvador,Obiang
+ZAM|Patson,Lameck,Fashion,Enock,Kings,Klings|Daka,Banda,Sakala,Mwepu,Kangwa,Chama
+RSA|Lyle,Percy,Ronwen,Teboho,Themba,Evidence|Foster,Tau,Williams,Mokoena,Zwane,Makgopa
+NZL|Chris,Liberato,Marko,Matthew,Joe,Elijah|Wood,Cacace,Stamenić,Garbett,Bell,Just
+MOZ|Reinildo,Geny,Witi,Bruno,Clésio,Stanley|Mandava,Catamo,Bonifácio,Langa,Bauque,Ratifo
+GNB|Mama,Moreto,Mauro,Franculino,Piqueti,Zinho|Baldé,Cassamá,Rodrigues,Djú,Silva,Gomes

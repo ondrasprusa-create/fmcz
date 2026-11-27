@@ -1,0 +1,993 @@
+//@@BEFORE posFactor
+/* ==========================================================================
+   ZNALOST POZIC A PŘEUČOVÁNÍ HRÁČŮ
+   Každý hráč má přirozenou pozici a úroveň znalosti ostatních pozic (0–100 %).
+   Výchozí znalosti se dopočítávají z profilu hráče (přirozená pozice, všestrannost, noha, věk);
+   ukládají se jen naučené nebo ručně upravené hodnoty (p.pk), přirozená pozice z editoru (p.np),
+   všestrannost z editoru (p.vs) a aktivní přeučování (p.rt = { to, since, wk, min }).
+   ========================================================================== */
+const PK_KEYS = ['BR', 'SO', 'LO', 'PO', 'LWB', 'PWB', 'DZ', 'SZ', 'OZ', 'LK', 'PK', 'ÚT'];
+const PK_LABEL = { BR: 'Brankář', SO: 'Střední obránce', LO: 'Levý obránce', PO: 'Pravý obránce', LWB: 'Levý wingback', PWB: 'Pravý wingback', DZ: 'Defenzivní záložník', SZ: 'Střední záložník', OZ: 'Ofenzivní záložník', LK: 'Levé křídlo', PK: 'Pravé křídlo', 'ÚT': 'Útočník' };
+const PK_GEN = { BR: 'brankáře', SO: 'středního obránce', LO: 'levého obránce', PO: 'pravého obránce', LWB: 'levého wingbacka', PWB: 'pravého wingbacka', DZ: 'defenzivního záložníka', SZ: 'středního záložníka', OZ: 'ofenzivního záložníka', LK: 'levého křídla', PK: 'pravého křídla', 'ÚT': 'útočníka' };
+// řady (BR/OBR/ZÁL/ÚTO), ke kterým se přirozená pozice hodí; první je výchozí
+const PK_ALLOWED = { BR: ['BR'], SO: ['OBR'], LO: ['OBR'], PO: ['OBR'], LWB: ['OBR', 'ZÁL'], PWB: ['OBR', 'ZÁL'], DZ: ['ZÁL', 'OBR'], SZ: ['ZÁL'], OZ: ['ZÁL', 'ÚTO'], LK: ['ZÁL', 'ÚTO'], PK: ['ZÁL', 'ÚTO'], 'ÚT': ['ÚTO'] };
+const PK_CAT = { BR: 'BR', SO: 'OBR', LO: 'OBR', PO: 'OBR', LWB: 'OBR', PWB: 'OBR', DZ: 'ZÁL', SZ: 'ZÁL', OZ: 'ZÁL', LK: 'ZÁL', PK: 'ZÁL', 'ÚT': 'ÚTO' };
+const PK_XY = { BR: [50, 90], SO: [50, 76], LO: [15, 71], PO: [85, 71], LWB: [13, 53], PWB: [87, 53], DZ: [50, 61], SZ: [50, 46], OZ: [50, 31], LK: [16, 26], PK: [84, 26], 'ÚT': [50, 12] };
+const PK_LVLS = [
+  { min: 99.5, label: 'Přirozená', c: '#22c55e', mid: 100 },
+  { min: 80, label: 'Výborná', c: '#a3e635', mid: 88 },
+  { min: 60, label: 'Dobrá', c: '#facc15', mid: 68 },
+  { min: 35, label: 'Základní', c: '#f59e0b', mid: 45 },
+  { min: 0, label: 'Neznámá', c: '#ef4444', mid: 15 },
+];
+const pkLvlIdx = (k) => { const i = PK_LVLS.findIndex((l) => (k ?? 0) >= l.min); return i < 0 ? PK_LVLS.length - 1 : i; };
+const pkLvl = (k) => PK_LVLS[pkLvlIdx(k)];
+const pkNext = (k) => { const i = pkLvlIdx(k); return i > 0 ? PK_LVLS[i - 1] : null; };
+const pkGoal = (L) => (L.min >= 99.5 ? 100 : L.min);
+// výchozí znalost ostatních pozic podle přirozené pozice (před úpravou o všestrannost, nohu a zkušenost)
+const PK_ADJ = {
+  SO: { LO: 40, PO: 40, LWB: 15, PWB: 15, DZ: 45, SZ: 15, OZ: 4, LK: 4, PK: 4, 'ÚT': 8 },
+  LO: { SO: 38, PO: 42, LWB: 65, PWB: 28, DZ: 18, SZ: 14, OZ: 6, LK: 40, PK: 14, 'ÚT': 5 },
+  PO: { SO: 38, LO: 42, PWB: 65, LWB: 28, DZ: 18, SZ: 14, OZ: 6, PK: 40, LK: 14, 'ÚT': 5 },
+  LWB: { LO: 65, PO: 30, PWB: 45, SO: 18, DZ: 18, SZ: 22, OZ: 12, LK: 55, PK: 25, 'ÚT': 8 },
+  PWB: { PO: 65, LO: 30, LWB: 45, SO: 18, DZ: 18, SZ: 22, OZ: 12, PK: 55, LK: 25, 'ÚT': 8 },
+  DZ: { SO: 45, SZ: 60, OZ: 25, LO: 15, PO: 15, LWB: 12, PWB: 12, LK: 8, PK: 8, 'ÚT': 5 },
+  SZ: { DZ: 55, OZ: 55, LK: 25, PK: 25, SO: 12, LO: 10, PO: 10, LWB: 15, PWB: 15, 'ÚT': 15 },
+  OZ: { SZ: 55, DZ: 20, LK: 42, PK: 42, 'ÚT': 42, SO: 4, LO: 5, PO: 5, LWB: 8, PWB: 8 },
+  LK: { PK: 50, OZ: 40, LWB: 40, 'ÚT': 35, SZ: 20, LO: 25, PO: 8, PWB: 18, DZ: 8, SO: 4 },
+  PK: { LK: 50, OZ: 40, PWB: 40, 'ÚT': 35, SZ: 20, PO: 25, LO: 8, LWB: 18, DZ: 8, SO: 4 },
+  'ÚT': { OZ: 40, LK: 30, PK: 30, SZ: 12, DZ: 5, SO: 6, LO: 3, PO: 3, LWB: 4, PWB: 4 },
+};
+// postavení na hřišti -> pozice ve znalostech (krajní obránce výš než 64 % délky hřiště hraje roli wingbacka)
+function posKeyAt(role, y) {
+  if (!role) return null;
+  if ((role === 'LO' || role === 'PO') && y !== undefined && y !== null && y < 64) return role === 'LO' ? 'LWB' : 'PWB';
+  return role;
+}
+const slotKey = (s) => (s ? posKeyAt(s.role || (s.x !== undefined ? roleOf(s.x, s.y) : null), s.y) : null);
+const PK_NAT = new Map();
+function natKey(p) {
+  if (!p) return 'SZ';
+  if (p.np && PK_ALLOWED[p.np] && PK_ALLOWED[p.np].includes(p.pos)) return p.np;
+  const sd = p.sd ?? strHash(`${p.name}#${p.pos}`);
+  const ck = `${sd}|${p.pos}|${p.ft || ''}`;
+  let k = PK_NAT.get(ck);
+  if (k) return k;
+  const r = seeded(sd + 211); const x = r();
+  const side = () => (p.ft === 'L' ? 'L' : p.ft === 'O' ? (r() < 0.5 ? 'L' : 'P') : 'P');
+  const flip = (s) => (s === 'L' ? 'P' : 'L');
+  // krajní obránci: leváci vlevo, praváci většinou vpravo, ale část praváků hraje i vlevo (týmy potřebují obě strany)
+  const back = () => (p.ft === 'L' ? 'L' : p.ft === 'O' ? (r() < 0.5 ? 'L' : 'P') : (r() < 0.32 ? 'L' : 'P'));
+  if (p.pos === 'BR') k = 'BR';
+  else if (p.pos === 'OBR') k = x < 0.55 ? 'SO' : x < 0.93 ? `${back()}O` : (back() === 'L' ? 'LWB' : 'PWB');
+  else if (p.pos === 'ZÁL') { if (x < 0.24) k = 'DZ'; else if (x < 0.56) k = 'SZ'; else if (x < 0.74) k = 'OZ'; else { let s = side(); if (r() < 0.3) s = flip(s); k = `${s}K`; } }
+  else if (x < 0.68) k = 'ÚT';
+  else { let s = side(); if (r() < 0.5) s = flip(s); k = `${s}K`; }
+  if (PK_NAT.size > 30000) PK_NAT.clear();
+  PK_NAT.set(ck, k);
+  return k;
+}
+// všestrannost (1–100, v rozhraní 0–50): jak dobře hráč zvládá cizí pozice a jak rychle se je učí
+function vsOf(p) {
+  if (p && p.vs != null) return p.vs;
+  const r = seeded(((p && p.sd) ?? strHash((p && p.name) || '')) + 233);
+  return clamp(Math.round(50 + (r() + r() + r() - 1.5) * 34 + ((p && p.age) >= 29 ? 4 : 0)), 6, 96);
+}
+const PK_DEF = new Map();
+function pkDefaults(p) {
+  const nk = natKey(p); const vs = vsOf(p); const sd = p.sd ?? strHash(p.name || '');
+  const ck = `${sd}|${nk}|${p.ft || ''}|${p.age}|${vs}`;
+  let m = PK_DEF.get(ck);
+  if (m) return m;
+  m = {};
+  PK_KEYS.forEach((key, i) => {
+    if (key === nk) { m[key] = 100; return; }
+    if (nk === 'BR' || key === 'BR') { m[key] = 2; return; }
+    const base = (PK_ADJ[nk] && PK_ADJ[nk][key]) || 5;
+    const r = seeded(sd + 400 + i * 17);
+    let v = base * (0.6 + vs / 125) * (0.85 + r() * 0.3) + (base >= 20 ? clamp(((p.age || 24) - 22) * 0.9, 0, 9) : 0);
+    const left = key === 'LO' || key === 'LWB' || key === 'LK'; const right = key === 'PO' || key === 'PWB' || key === 'PK';
+    if ((left && p.ft === 'P') || (right && p.ft === 'L')) v *= key === 'LK' || key === 'PK' ? 0.9 : 0.75;
+    m[key] = clamp(Math.round(v), 0, 88);
+  });
+  if (PK_DEF.size > 30000) PK_DEF.clear();
+  PK_DEF.set(ck, m);
+  return m;
+}
+function knowOf(p, key) {
+  if (!key || !p) return 0;
+  if (key === natKey(p)) return 100;
+  const o = p.pk && p.pk[key];
+  return o != null ? o : pkDefaults(p)[key];
+}
+function knowMap(p) {
+  const d = pkDefaults(p); const nk = natKey(p);
+  return Object.fromEntries(PK_KEYS.map((k) => [k, k === nk ? 100 : (p.pk && p.pk[k] != null ? p.pk[k] : d[k])]));
+}
+// mírná penalizace rozhodování a postavení na méně známé pozici: ve stejné řadě nejvýš −8 %,
+// mimo řadu platí dosavadní postih (−15 / −30 / −65 %), který se učením postupně ztrácí
+const PK_MIN_PEN = 0.08;
+function knowFactor(p, key, slotCat) {
+  const k = knowOf(p, key);
+  if (k >= 99.5) return 1;
+  const base = posFactor(p.pos, slotCat || PK_CAT[key] || p.pos);
+  return 1 - Math.max(1 - base, PK_MIN_PEN) * (1 - clamp(k, 0, 100) / 100);
+}
+function knowFactorC(p, key, slot) {
+  if (p.role !== undefined) {
+    const c = p._kf;
+    if (c && c[0] === key && c[1] === slot && c[3] === p.pos) return c[2];
+    const f = knowFactor(p, key, slot);
+    p._kf = [key, slot, f, p.pos];
+    return f;
+  }
+  return knowFactor(p, key, slot);
+}
+
+/* ---- tempo přeučování ---- */
+const RT_BASE = 3.6;
+function rtFactors(g, p, youth) {
+  const t = trainOf(g);
+  const fit = p.fitness ?? 100;
+  const out = [
+    ['Všestrannost', `${attr50(vsOf(p))}/50`, 0.55 + (vsOf(p) / 100) * 0.9],
+    ['Věk', `${p.age} let`, p.age <= 19 ? 1.25 : p.age <= 23 ? 1.12 : p.age <= 27 ? 1 : p.age <= 30 ? 0.88 : p.age <= 33 ? 0.75 : 0.6],
+    ['Intenzita tréninku', (TRAIN_INT[t.int] || TRAIN_INT.mid).label.toLowerCase(), { low: 1.05, mid: 1, high: 0.78 }[t.int] || 1],
+    ['Zaměření týdne', (TEAM_FOCUS[t.focus] || TEAM_FOCUS.taktika).short, t.focus === 'taktika' ? 1.15 : t.focus === 'regenerace' ? 0.85 : 1],
+    ['Kondice', `${Math.round(fit)} %`, fit < 60 ? 0.6 : fit < 75 ? 0.85 : 1],
+  ];
+  if (p.injury > 0) out.push(['Zranění', 'jen teorie a video', 0.35]);
+  if (youth) out.push(['Trenéři mládeže', 'individuální péče', 1.1]);
+  return out;
+}
+function rtWeekGain(g, p, k, youth) {
+  const mult = rtFactors(g, p, youth).reduce((s, x) => s * x[2], 1);
+  return RT_BASE * mult * (1.2 - (clamp(k, 0, 100) / 100) * 0.75);
+}
+const rtWeeksLabel = (w) => `${w} ${plural(w, 'týden', 'týdny', 'týdnů')}`;
+// počet týdnů běžného tréninku (bez zápasů) k jednotlivým vyšším úrovním
+function rtPlan(g, p, key, youth) {
+  let v = knowOf(p, key); let w = 0; const out = [];
+  PK_LVLS.slice().reverse().forEach((L) => {
+    const goal = pkGoal(L);
+    if (v >= goal) return;
+    while (v < goal && w < 400) { v += rtWeekGain(g, p, v, youth); w += 1; }
+    out.push({ L, w });
+  });
+  return out;
+}
+function rtEta(g, p, youth) {
+  if (!p.rt) return null;
+  const pl = rtPlan(g, p, p.rt.to, youth)[0];
+  return pl ? { weeks: pl.w, label: rtWeeksLabel(pl.w), next: pl.L } : null;
+}
+function rtPct(k) {
+  const L = pkLvl(k); const nx = pkNext(k);
+  if (!nx) return 100;
+  return clamp(Math.round(((k - L.min) / (pkGoal(nx) - L.min)) * 100), 0, 100);
+}
+function rtCountOf(g) {
+  let n = 0;
+  [g.clubId, g.reserveId].forEach((id) => { if (id && g.players[id]) n += g.players[id].filter((p) => p.rt).length; });
+  if (g.academy) YCATS.forEach((c) => { n += (g.academy.sq[c] || []).filter((p) => p.rt).length; });
+  return n;
+}
+function setRetrain(g, pid, key) {
+  const loc = findUserPlayer(g, pid);
+  if (!loc) return { error: 'Přeučovat lze jen hráče vlastního klubu (A-tým, B-tým a akademie).' };
+  const p = loc.p;
+  if (!key) {
+    if (!p.rt) return {};
+    const was = p.rt.to; delete p.rt;
+    return { ok: `${p.name}: přeučování na pozici ${was} ukončeno. Dosaženou znalost (${pkLvl(knowOf(p, was)).label.toLowerCase()}) si ponechává.` };
+  }
+  if (!PK_LABEL[key]) return { error: 'Neznámá pozice.' };
+  if (p.pos === 'BR' || key === 'BR') return { error: 'Brankáře nelze přeučit do pole a hráče z pole do branky.' };
+  const k = knowOf(p, key);
+  if (k >= 99.5) return { error: `${p.name} už pozici ${PK_GEN[key]} (${key}) ovládá přirozeně.` };
+  p.rt = { to: key, since: g.date, wk: 0, min: 0 };
+  if (!p.pk) p.pk = {};
+  if (p.pk[key] == null) p.pk[key] = k;
+  const eta = rtEta(g, p, !!YAGE[loc.where]);
+  return { ok: `${p.name} se přeučuje na pozici ${PK_GEN[key]} (${key}). Teď: ${pkLvl(k).label.toLowerCase()} (${Math.round(k)} %)${eta ? `, úroveň ${eta.next.label.toLowerCase()} odhadem za ${eta.label}` : ''}.` };
+}
+function rtAdd(g, p, amt, ev, src, youth) {
+  if (!p.rt || !(amt > 0)) return;
+  const key = p.rt.to;
+  const k0 = knowOf(p, key); const f0 = knowFactor(p, key);
+  let k1 = Math.min(100, k0 + amt);
+  if (k1 >= 99.5) k1 = 100;
+  if (!p.pk) p.pk = {};
+  p.pk[key] = Math.round(k1 * 10) / 10;
+  const i0 = pkLvlIdx(k0); const i1 = pkLvlIdx(k1);
+  const done = k1 >= 100;
+  if (done) delete p.rt;
+  if (i1 < i0) {
+    const eta = !done ? rtEta(g, p, youth) : null;
+    ev.push({ name: p.name, nat: natKey(p), key, lvl: PK_LVLS[i1], done, src, f0: Math.round(f0 * 100), f1: Math.round(knowFactor(p, key) * 100), eta: eta ? eta.label : null });
+  }
+}
+function rtNotify(g, ev) {
+  if (!ev || !ev.length) return;
+  const how = (e) => (e.src === 'zapas' ? 'Rozhodly hlavně minuty, které na nové pozici odehrál v zápase.' : 'Pokrok přinesly cílené pokyny v tréninku.');
+  if (ev.length > 2) {
+    addMsg(g, 'kadr', 'Pokrok v přeučování pozic', `Trenéři hlásí pokrok hráčů, kteří se učí nové pozice:\n${ev.map((e) => `${e.name} (${e.nat} → ${e.key}): ${e.done ? 'pozici plně zvládl – přirozená znalost' : `úroveň ${e.lvl.label.toLowerCase()}, výkon na pozici ${e.f1} %`}`).join('\n')}\n\nPřehled najdeš v sekci Trénink → Přeučování pozic.`);
+    return;
+  }
+  ev.forEach((e) => {
+    if (e.done) addMsg(g, 'kadr', `${e.name} plně zvládl pozici ${e.key}`, `${e.name} už pozici ${PK_GEN[e.key]} (${e.key}) ovládá přirozeně. Na hřišti na ní podává stejný výkon jako na své původní pozici (${e.nat}).\n\n${how(e)} Přeučování je dokončeno a hráč se vrací k běžnému tréninkovému programu.`);
+    else addMsg(g, 'kadr', `${e.name}: ${e.lvl.label.toLowerCase()} znalost pozice ${e.key}`, `${e.name} se na pozici ${PK_GEN[e.key]} (${e.key}) zlepšil na úroveň ${e.lvl.label.toLowerCase()}. Méně chybuje v rozhodování a postavení – výkon na této pozici ${e.f1} % (dříve ${e.f0} %).\n\n${how(e)}${e.eta ? ` Do další úrovně zbývá při běžném tréninku odhadem ${e.eta}.` : ''}`);
+  });
+}
+function retrainWeek(g) {
+  const ev = [];
+  const visit = (p, youth) => {
+    if (!p.rt) return;
+    if (p.pos === 'BR' || p.rt.to === 'BR' || !PK_LABEL[p.rt.to]) { delete p.rt; return; }
+    const gain = rtWeekGain(g, p, knowOf(p, p.rt.to), youth) * rand(0.85, 1.15);
+    p.rt.wk = (p.rt.wk || 0) + 1;
+    rtAdd(g, p, gain, ev, 'trenink', youth);
+  };
+  [g.clubId, g.reserveId].filter((id) => id && g.players[id]).forEach((cid) => g.players[cid].forEach((p) => visit(p, false)));
+  if (g.academy) YCATS.forEach((c) => (g.academy.sq[c] || []).forEach((p) => visit(p, true)));
+  rtNotify(g, ev);
+}
+// bonus za zápasovou praxi: celý soutěžní zápas na nové pozici ≈ ¾ týdne tréninku (B-tým a mládež ⅔, příprava ½)
+function rtMatchAmt(g, p, mins, kind, youth) {
+  if (!p.rt) return 0;
+  const wk = rtWeekGain(g, { ...p, injury: 0, fitness: 100 }, knowOf(p, p.rt.to), youth);
+  return wk * (clamp(mins, 0, 120) / 90) * (kind === 'prep' ? 0.5 : kind === 'res' || kind === 'y' ? 0.65 : 0.75);
+}
+function rtFromMatch(g, p, e, m, ev, prep, res) {
+  const key = posKeyAt(e.role, e.sy);
+  if (!key) return;
+  const end = Math.max(90, m.minute || 90);
+  const mins = clamp((e.outMin ?? end) - (e.inMin ?? 0), 0, 120);
+  if (mins < 5) return;
+  if (p.rt && p.rt.to === key) {
+    p.rt.min = (p.rt.min || 0) + Math.round(mins);
+    rtAdd(g, p, rtMatchAmt(g, p, mins, prep ? 'prep' : res ? 'res' : 'ofic', false), ev, 'zapas', false);
+    return;
+  }
+  // i bez cíleného přeučování se hráč na cizí pozici trochu otrká (nejvýš do úrovně Základní)
+  if (key === natKey(p) || key === 'BR' || p.pos === 'BR' || mins < 30 || prep) return;
+  const k = knowOf(p, key);
+  if (k >= 59) return;
+  if (!p.pk) p.pk = {};
+  p.pk[key] = Math.round(Math.min(59, k + (0.7 * mins) / 90) * 10) / 10;
+}
+function rtYouthMatch(g, sq) {
+  const ev = [];
+  sq.forEach((p) => { if (p.rt) { p.rt.min = (p.rt.min || 0) + 90; rtAdd(g, p, rtMatchAmt(g, p, 90, 'y', true), ev, 'zapas', true); } });
+  rtNotify(g, ev);
+}
+// B-tým: hráči s aktivním přeučováním dostanou v zápasech místo na nové pozici
+function rtPlace(squad, formation, lu) {
+  const slots = fslots(formation);
+  const byId = Object.fromEntries(squad.map((p) => [p.id, p]));
+  const lineup = [...lu.lineup]; let bench = [...lu.bench];
+  squad.filter((p) => p.rt && isAvailable(p)).sort((a, b) => b.ovr - a.ovr).forEach((p) => {
+    const i = slots.findIndex((s, j) => j > 0 && slotKey(s) === p.rt.to && !(byId[lineup[j]] && byId[lineup[j]].rt && byId[lineup[j]].rt.to === p.rt.to && lineup[j] !== p.id));
+    if (i < 0) return;
+    const j = lineup.indexOf(p.id);
+    if (j === i) return;
+    if (j >= 0) { [lineup[i], lineup[j]] = [lineup[j], lineup[i]]; return; }
+    const occ = byId[lineup[i]];
+    if (occ && p.ovr < occ.ovr - 5) return;
+    lineup[i] = p.id;
+    bench = bench.filter((x) => x !== p.id);
+    if (occ && bench.length < BENCH_SIZE) bench.push(occ.id);
+  });
+  return { lineup, bench };
+}
+function suitFor(e, t) {
+  const tt = t || e;
+  const key = posKeyAt(tt.role, tt.sy ?? tt.y);
+  if (!key || !e) return suitOf(e ? e.pos : 'ZÁL', tt.slot);
+  const k = knowOf(e, key); const L = pkLvl(k); const f = knowFactor(e, key, tt.slot);
+  return { f, pct: Math.round(f * 100), label: k >= 99.5 ? `Přirozená pozice (${key})` : `${L.label} znalost pozice ${key}`, short: L.label, c: L.c, key, k };
+}
+//@@REPLACE effRating
+function effRating(p, slot, key) {
+  const k = key !== undefined ? key : (p.role && p.slot === slot ? posKeyAt(p.role, p.sy) : null);
+  const f = k ? knowFactorC(p, k, slot) : posFactor(p.pos, slot);
+  return p.ovr * f * (0.55 + (0.45 * p.fitness) / 100) * (0.94 + (0.12 * p.morale) / 100) * (0.88 + (0.12 * (p.sh ?? 85)) / 100);
+}
+//@@SUB
+  entries.forEach(({ p, slot, factor = 1 }) => {
+    const e = effRating(p, slot) * factor;
+=>>
+  entries.forEach(({ p, slot, factor = 1, key }) => {
+    const e = effRating(p, slot, key) * factor;
+//@@SUB
+  entries.forEach(({ p, slot }) => { const e = effRating(p, slot); by[slot].push(e); all.push(e); });
+=>>
+  entries.forEach(({ p, slot, key }) => { const e = effRating(p, slot, key); by[slot].push(e); all.push(e); });
+//@@SUB
+      const cands = avail.filter((p) => !used.has(p.id) && (pass === 1 || p.pos === s.pos));
+      if (!cands.length) return;
+      const best = cands.reduce((b, p) => (effRating(p, s.pos) > effRating(b, s.pos) ? p : b));
+=>>
+      const key = slotKey(s);
+      const cands = avail.filter((p) => !used.has(p.id) && (pass === 1 || p.pos === s.pos || (p.pos !== 'BR' && s.pos !== 'BR' && knowOf(p, key) >= 60)));
+      if (!cands.length) return;
+      const best = cands.reduce((b, p) => (effRating(p, s.pos, key) > effRating(b, s.pos, key) ? p : b));
+//@@SUB
+    const best = cands.reduce((b, p) => (effRating(p, s.pos) > effRating(b, s.pos) ? p : b));
+    lineup[i] = best.id;
+    bench = bench.filter((id) => id !== best.id);
+=>>
+    const best = cands.reduce((b, p) => (effRating(p, s.pos, slotKey(s)) > effRating(b, s.pos, slotKey(s)) ? p : b));
+    lineup[i] = best.id;
+    bench = bench.filter((id) => id !== best.id);
+//@@SUB 2
+{ p: byId[id], slot: slots[i].pos }
+=>>
+{ p: byId[id], slot: slots[i].pos, key: slotKey(slots[i]) }
+//@@SUB
+  return lineup.map((id, i) => (id ? { p: byId[id], slot: fslots(formation)[i].pos } : null)).filter(Boolean);
+=>>
+  return lineup.map((id, i) => (id ? { p: byId[id], slot: fslots(formation)[i].pos, key: slotKey(fslots(formation)[i]) } : null)).filter(Boolean);
+//@@SUB
+subIn: false, sd: p.sd, h: p.h, ft: p.ft,
+=>>
+subIn: false, sd: p.sd, h: p.h, ft: p.ft, np: p.np, vs: p.vs, pk: p.pk ? { ...p.pk } : undefined,
+//@@SUB
+    ({ lineup, bench } = autoLineup(squad, formation));
+=>>
+    ({ lineup, bench } = autoLineup(squad, formation));
+    if (clubId === g.reserveId) ({ lineup, bench } = rtPlace(squad, formation, { lineup, bench }));
+//@@SUB
+  inn.subIn = true;
+=>>
+  inn.subIn = true;
+  inn.inMin = m.minute || 0;
+  out.outMin = m.minute || 0;
+//@@SUB
+    pl.sentOff = true;
+    m.stats[side].red += 1;
+=>>
+    pl.sentOff = true;
+    pl.outMin = m.minute || 0;
+    m.stats[side].red += 1;
+//@@SUB
+  pl.sentOff = true;
+  pl.straightRed = true;
+=>>
+  pl.sentOff = true;
+  pl.outMin = m.minute || 0;
+  pl.straightRed = true;
+//@@SUB
+function applyMatchToPlayers(g, m) {
+  ['home', 'away'].forEach((side) => {
+=>>
+function applyMatchToPlayers(g, m) {
+  const rtEv = [];
+  ['home', 'away'].forEach((side) => {
+//@@SUB
+      const p = byId[e.id];
+      if (!p) return;
+      const prep = m.xkind === 'fr' || m.xkind === 'pre';
+=>>
+      const p = byId[e.id];
+      if (!p) return;
+      const prep = m.xkind === 'fr' || m.xkind === 'pre';
+      if (isUser || T.clubId === g.reserveId) rtFromMatch(g, p, e, m, rtEv, prep, T.clubId === g.reserveId);
+//@@SUB
+      p.fitness = Math.round(e.fitness);
+    });
+  });
+}
+=>>
+      p.fitness = Math.round(e.fitness);
+    });
+  });
+  rtNotify(g, rtEv);
+}
+//@@SUB
+  const res = gf > ga ? 0.35 : gf < ga ? -0.35 : 0;
+  const report = [];
+=>>
+  rtYouthMatch(g, sq);
+  const res = gf > ga ? 0.35 : gf < ga ? -0.35 : 0;
+  const report = [];
+//@@SUB
+  g.training.week = g.date;
+}
+=>>
+  retrainWeek(g);
+  g.training.week = g.date;
+}
+//@@SUB
+  if (patch.recalc) { p.value = calcValue(p.ovr, p.age); p.wage = YAGE[loc.where] ? 0 : calcWage(p.ovr); }
+  return {};
+}
+=>>
+  if ('np' in patch) {
+    const nk0 = natKey(p);
+    if (!patch.np) delete p.np;
+    else if (PK_LABEL[patch.np]) {
+      if (!PK_ALLOWED[patch.np].includes(p.pos)) p.pos = PK_ALLOWED[patch.np][0];
+      p.np = patch.np;
+      if (nk0 !== patch.np) { if (!p.pk) p.pk = {}; p.pk[nk0] = 100; delete p.pk[patch.np]; }
+      if (p.rt && p.rt.to === patch.np) delete p.rt;
+    }
+  }
+  if ('pos' in patch && p.np && !PK_ALLOWED[p.np].includes(p.pos)) delete p.np;
+  if ('vs' in patch) p.vs = attrRaw(patch.vs);
+  if (patch.pk) {
+    if (!p.pk) p.pk = {};
+    const nk = natKey(p);
+    Object.entries(patch.pk).forEach(([k, v]) => {
+      if (!PK_LABEL[k] || k === nk) return;
+      if (v === null) delete p.pk[k];
+      else p.pk[k] = clamp(Math.round(+v * 10) / 10 || 0, 0, 100);
+    });
+    if (!Object.keys(p.pk).length) delete p.pk;
+  }
+  if (patch.pkReset) { delete p.pk; delete p.np; delete p.vs; }
+  if ('rt' in patch) {
+    if (!findUserPlayer(g, p.id)) return { error: 'Aktivní přeučování lze nastavit jen hráčům vlastního klubu.' };
+    const r = setRetrain(g, p.id, patch.rt || '');
+    if (r.error) return r;
+  }
+  if (patch.recalc) { p.value = calcValue(p.ovr, p.age); p.wage = YAGE[loc.where] ? 0 : calcWage(p.ovr); }
+  return {};
+}
+//@@AFTER PosBadge
+/* Pozice v tabulkách: řada + přirozená pozice a případný cíl přeučování */
+function PosKeyCell({ p }) {
+  const nk = natKey(p);
+  return (
+    <div className="flex flex-col items-start gap-0.5">
+      <PosBadge pos={p.pos} />
+      <span className="whitespace-nowrap text-[10px] font-bold leading-none text-slate-400" title={`Přirozená pozice: ${PK_LABEL[nk]}${p.rt ? ` · přeučuje se na: ${PK_LABEL[p.rt.to].toLowerCase()}` : ''}`}>{nk}{p.rt ? <span className="text-violet-300"> → {p.rt.to}</span> : null}</span>
+    </div>
+  );
+}
+function PosLegend({ className = '' }) {
+  return (
+    <span className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-400 ${className}`} aria-label="Znalost pozice">
+      {PK_LVLS.map((L) => <span key={L.label} className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-full" style={{ background: L.c }} />{L.label.toLowerCase()}</span>)}
+    </span>
+  );
+}
+/* Mapa znalosti všech pozic na malém hřišti */
+function PosKnowMap({ p, target, onPick, height = 170 }) {
+  const km = knowMap(p); const nk = natKey(p);
+  const compact = height < 165;
+  return (
+    <div className="fm-pitch relative w-full shrink-0 overflow-hidden rounded-lg ring-1 ring-emerald-950" style={{ height }} role="group" aria-label={`Znalost pozic – ${p.name}`}>
+      <div className="pointer-events-none absolute inset-1.5 rounded-sm border border-white/20" />
+      <div className="pointer-events-none absolute left-1.5 right-1.5 top-1/2 border-t border-white/20" />
+      <div className="pointer-events-none absolute bottom-1.5 left-1/2 h-[14%] w-[44%] -translate-x-1/2 border border-b-0 border-white/20" />
+      {PK_KEYS.map((key) => {
+        const k = km[key]; const L = pkLvl(k); const [x, y] = PK_XY[key];
+        const on = target === key; const nat = key === nk;
+        const cls = `absolute -translate-x-1/2 -translate-y-1/2 rounded-md px-1 text-center text-[10px] font-extrabold leading-[1.05] shadow ${on ? 'ring-2 ring-violet-300 ring-offset-1 ring-offset-slate-900' : nat ? 'ring-2 ring-white/85' : ''}`;
+        const inner = compact ? <>{key} <span className="text-[9px] font-bold opacity-80">{nat ? '✓' : Math.round(k)}</span></> : <>{key}<span className="block text-[9px] font-bold opacity-80">{nat ? 'přir.' : `${Math.round(k)}`}</span></>;
+        const style = { left: `${x}%`, top: `${y}%`, background: L.c, color: '#0f172a', minWidth: 30, paddingTop: 1, paddingBottom: 1, whiteSpace: 'nowrap' };
+        const title = `${PK_LABEL[key]} – ${nat ? 'přirozená pozice' : `${L.label.toLowerCase()} znalost (${Math.round(k)} %)`}${on ? ' · cíl přeučování' : ''}`;
+        return onPick
+          ? <button key={key} type="button" aria-pressed={on} aria-label={title} title={title} onClick={() => onPick(key)} className={`${cls} hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white`} style={style}>{inner}</button>
+          : <span key={key} title={title} className={cls} style={style}>{inner}</span>;
+      })}
+    </div>
+  );
+}
+/* Cílová pozice a průběh učení (detail hráče, editor) */
+function RetrainBox({ game, act, p, youth, onMore }) {
+  const nk = natKey(p);
+  const key = p.rt ? p.rt.to : '';
+  const k = key ? knowOf(p, key) : 0; const L = key ? pkLvl(k) : null; const nx = key ? pkNext(k) : null;
+  const eta = key ? rtEta(game, p, youth) : null;
+  const opts = PK_KEYS.filter((x) => x !== 'BR' && x !== nk);
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-1.5">
+        <span className="shrink-0 text-xs text-slate-400">Přeučit na</span>
+        <select aria-label={`Cílová pozice přeučování – ${p.name}`} disabled={p.pos === 'BR'} value={key} onChange={(e) => { const v = e.target.value; act((g) => setRetrain(g, p.id, v)); }} className="min-w-0 flex-1 rounded-md border border-white/15 bg-slate-950 px-1.5 py-1 text-xs text-white disabled:opacity-50">
+          <option value="">{p.pos === 'BR' ? 'Brankáře nelze přeučit' : 'Bez přeučování'}</option>
+          {opts.map((x) => { const kk = knowOf(p, x); return <option key={x} value={x} disabled={kk >= 99.5}>{x} – {PK_LABEL[x]} ({pkLvl(kk).label.toLowerCase()})</option>; })}
+        </select>
+        {onMore && <button type="button" onClick={onMore} title="Podrobnosti přeučování" aria-label="Podrobnosti přeučování" className="shrink-0 rounded-md bg-violet-500/15 p-1 text-violet-200 ring-1 ring-violet-400/30 hover:bg-violet-500/25"><Repeat className="h-3.5 w-3.5" /></button>}
+      </div>
+      {key ? (
+        <>
+          <div className="flex items-center justify-between gap-2 text-xs"><span className="text-slate-300"><b style={{ color: L.c }}>{L.label}</b> ({Math.round(k)} %){nx ? <span className="text-slate-500"> → {nx.label.toLowerCase()}</span> : null}</span><b className="whitespace-nowrap tabular-nums text-violet-200">{eta ? `≈ ${eta.label}` : ''}</b></div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Průběh k další úrovni" aria-valuenow={rtPct(k)} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-violet-400" style={{ width: `${rtPct(k)}%` }} /></div>
+          <div className="text-[11px] text-slate-500">{rtWeeksLabel(p.rt.wk || 0)} tréninku · {p.rt.min || 0} min na nové pozici v zápasech</div>
+        </>
+      ) : <p className="text-[11px] text-slate-500">{p.pos === 'BR' ? 'Brankáři se na jiné pozice nepřeučují.' : 'Vyber pozici na mapě nebo v seznamu. Učení běží v týdenním tréninku, minuty na nové pozici v zápasech ho zrychlí.'}</p>}
+    </div>
+  );
+}
+/* Rychlé okno přeučování – z detailu hráče, Tréninku, taktiky i pauzy v zápase */
+function RetrainDialog({ game, act, pid, preset, onClose }) {
+  const loc = findUserPlayer(game, pid);
+  const p = loc ? loc.p : null;
+  const [pick, setPick] = useState(preset || (p && p.rt ? p.rt.to : '') || '');
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeRef.current(); } };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, []);
+  if (!p) return null;
+  const youth = !!YAGE[loc.where];
+  const nk = natKey(p);
+  const k = pick ? knowOf(p, pick) : null;
+  const L = pick ? pkLvl(k) : null;
+  const f = pick ? knowFactor(p, pick) : null;
+  const active = p.rt ? p.rt.to : null;
+  const can = !!pick && pick !== 'BR' && p.pos !== 'BR' && k < 99.5;
+  const plan = can ? rtPlan(game, p, pick, youth) : [];
+  const fx = rtFactors(game, p, youth);
+  const mult = fx.reduce((s, x) => s * x[2], 1);
+  const where = loc.where === 'A' ? 'A-tým' : loc.where === 'B' ? 'B-tým' : `akademie ${loc.where}`;
+  const start = () => { const ok = act((g) => setRetrain(g, p.id, pick)); if (ok) onClose(); };
+  const stop = () => { act((g) => setRetrain(g, p.id, '')); };
+  return (
+    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-2 text-left text-sm font-normal normal-case tracking-normal text-slate-200 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Přeučování pozice – ${p.name}`} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'rgba(11,15,23,.98)' }}>
+        <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-violet-500/15 text-violet-300"><Repeat className="h-5 w-5" /></span>
+          <div className="min-w-0 flex-1 leading-tight">
+            <h2 className="fm-display truncate text-lg font-bold text-white">Přeučování pozice – {p.name}</h2>
+            <div className="truncate text-xs text-slate-400">{where} · přirozená pozice <b className="text-slate-200">{nk} ({PK_LABEL[nk].toLowerCase()})</b> · všestrannost <b className="text-slate-200">{attr50(vsOf(p))}/50</b> · {p.age} let</div>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white" aria-label="Zavřít okno přeučování"><X className="h-5 w-5" /></button>
+        </header>
+        <div className="fm-scroll grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <div className="min-w-0">
+            <PosKnowMap p={p} target={pick || null} onPick={(x) => setPick(x)} height={268} />
+            <PosLegend className="mt-1.5" />
+            <p className="mt-1 text-[11px] text-slate-500">Klikni na pozici na hřišti. Číslo udává znalost v %, bílý rámeček je přirozená pozice, fialový cíl přeučování.</p>
+          </div>
+          <div className="min-w-0 space-y-2.5">
+            {pick ? (
+              <div className="rounded-xl border border-white/10 bg-black/25 p-2.5">
+                <div className="flex items-center justify-between gap-2"><b className="text-white">{pick} – {PK_LABEL[pick]}</b><span className="rounded-md px-1.5 py-0.5 text-xs font-bold text-slate-950" style={{ background: L.c }}>{L.label}</span></div>
+                <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-xs">
+                  <div className="rounded-lg bg-black/30 px-2 py-1"><div className="text-slate-500">Znalost</div><b className="tabular-nums text-white">{Math.round(k)} %</b></div>
+                  <div className="rounded-lg bg-black/30 px-2 py-1"><div className="text-slate-500">Výkon na pozici</div><b className="tabular-nums" style={{ color: L.c }}>{Math.round(f * 100)} %</b></div>
+                </div>
+                {pick === nk && <p className="mt-1.5 text-xs text-emerald-300">Přirozená pozice hráče.</p>}
+                {pick !== nk && k >= 99.5 && <p className="mt-1.5 text-xs text-emerald-300">Tuto pozici už hráč ovládá přirozeně.</p>}
+                {(pick === 'BR' || p.pos === 'BR') && pick !== nk && <p className="mt-1.5 text-xs text-amber-300">Brankáře nelze přeučit do pole a hráče z pole do branky.</p>}
+                {can && (
+                  <div className="mt-2">
+                    <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">Odhad při běžném tréninku</div>
+                    <div className="space-y-1">
+                      {plan.map(({ L: Lv, w }) => (
+                        <div key={Lv.label} className="flex items-center justify-between text-xs"><span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: Lv.c }} />{Lv.label}</span><b className="tabular-nums text-slate-200">≈ {rtWeeksLabel(w)}</b></div>
+                      ))}
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-slate-500">Každý celý zápas na této pozici urychlí učení: soutěžní zápas zhruba o ¾ týdne tréninku, B-tým a mládež o ⅔, přípravný zápas o ½.</p>
+                  </div>
+                )}
+              </div>
+            ) : <p className="rounded-xl border border-white/10 bg-black/25 p-3 text-xs text-slate-400">Vyber na hřišti pozici, na kterou chceš hráče přeučit.</p>}
+            <div className="rounded-xl border border-white/10 bg-black/25 p-2.5">
+              <div className="mb-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-slate-400"><span>Tempo učení</span><span className={`normal-case tracking-normal ${mult >= 1 ? 'text-emerald-300' : 'text-amber-300'}`}>×{mult.toFixed(2)}</span></div>
+              <div className="grid grid-cols-1 gap-x-3 gap-y-0.5 text-xs sm:grid-cols-2">
+                {fx.map(([lab, val, x]) => <div key={lab} className="flex items-center justify-between gap-2"><span className="truncate text-slate-400">{lab} <span className="text-slate-500">({val})</span></span><b className={`tabular-nums ${x > 1.001 ? 'text-emerald-300' : x < 0.999 ? 'text-amber-300' : 'text-slate-300'}`}>×{x.toFixed(2)}</b></div>)}
+              </div>
+              <p className="mt-1.5 text-[11px] text-slate-500">Velmi těžký týmový trénink a únava učení zpomalují, zaměření na taktickou souhru ho zrychluje.</p>
+            </div>
+            {active && (
+              <div className="rounded-xl border border-violet-400/30 bg-violet-500/10 p-2.5 text-xs text-violet-100">
+                Právě se přeučuje na <b>{active} ({PK_LABEL[active].toLowerCase()})</b> – {pkLvl(knowOf(p, active)).label.toLowerCase()} ({Math.round(knowOf(p, active))} %), {rtWeeksLabel(p.rt.wk || 0)} tréninku, {p.rt.min || 0} min v zápasech.
+              </div>
+            )}
+          </div>
+        </div>
+        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-white/10 px-4 py-2.5">
+          {active && <button type="button" onClick={stop} className="mr-auto rounded-lg bg-white/5 px-3 py-1.5 text-sm font-semibold text-slate-200 ring-1 ring-white/10 hover:bg-white/10">Ukončit přeučování</button>}
+          <button type="button" onClick={onClose} className="rounded-lg bg-white/5 px-3 py-1.5 text-sm font-semibold text-slate-200 ring-1 ring-white/10 hover:bg-white/10">Zavřít</button>
+          <button type="button" disabled={!can || pick === active} onClick={start} className="inline-flex items-center gap-1.5 rounded-lg bg-violet-500 px-3 py-1.5 text-sm font-bold text-white hover:bg-violet-400 disabled:cursor-not-allowed disabled:opacity-40"><Repeat className="h-4 w-4" />{active && pick !== active ? `Změnit cíl na ${pick || '…'}` : pick === active && active ? 'Už se přeučuje' : `Přeučit na ${pick || '…'}`}</button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+//@@SUB
+  const [dest, setDest] = useState('');
+=>>
+  const [dest, setDest] = useState('');
+  const [rtDlg, setRtDlg] = useState(null);
+//@@SUB
+                <div className={`${panel} flex min-h-0 flex-col`}>
+                  <h3 className={h3}>Pozice</h3>
+                  <div className="space-y-2">
+                    {POSITIONS.map((pos) => {
+                      const f = ffit(pos);
+                      const c = f >= 1 ? '#22c55e' : f >= 0.85 ? '#a3e635' : f >= 0.7 ? '#f59e0b' : '#ef4444';
+                      return (
+                        <div key={pos}>
+                          <div className="flex items-center justify-between text-xs"><span className="flex items-center gap-1.5 text-slate-300"><PosBadge pos={pos} />{POS_LABEL[pos]}</span><b className="tabular-nums" style={{ color: c }}>{f >= 1 ? 'přirozená' : `${Math.round(f * 100)} %`}</b></div>
+                          <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${f * 100}%`, background: c }} /></div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-auto pt-2 text-xs text-slate-500">{p.ft === 'L' ? 'Levák – ideální pro levou stranu (LO, LK).' : p.ft === 'O' ? 'Obounohý – zvládne obě strany hřiště.' : 'Pravák – ideální pro pravou stranu (PO, PK), na levém křídle jako obrácené křídlo.'}</p>
+                </div>
+=>>
+                <div className={`${panel} fm-scroll flex min-h-0 flex-col overflow-y-auto`}>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Pozice</h3>
+                    <span className="text-[11px] text-slate-500" title="Všestrannost – jak dobře hráč zvládá cizí pozice a jak rychle se je učí (0–50)">Všestrannost <b className="tabular-nums text-slate-200">{attr50(vsOf(p))}</b></span>
+                  </div>
+                  <PosKnowMap p={p} target={own && p.rt ? p.rt.to : null} onPick={own && p.pos !== 'BR' ? (k) => setRtDlg(k) : null} height={cmp ? 128 : 150} />
+                  <p className="mt-1 text-[11px] text-slate-400">Přirozená: <b className="text-slate-200">{PK_LABEL[natKey(p)]}</b> · {p.ft === 'L' ? 'levák' : p.ft === 'O' ? 'obounohý' : 'pravák'}{own && p.pos !== 'BR' ? ' · klikni na pozici pro přeučení' : ''}</p>
+                  {own ? <div className="mt-1.5"><RetrainBox game={game} act={act} p={p} youth={youth} onMore={p.pos !== 'BR' ? () => setRtDlg(p.rt ? p.rt.to : '') : null} /></div> : <PosLegend className="mt-1.5" />}
+                </div>
+//@@SUB
+        {actions && <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-white/10 px-4 py-2.5">{actions}</footer>}
+      </div>
+=>>
+        {actions && <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-white/10 px-4 py-2.5">{actions}</footer>}
+      </div>
+      {rtDlg !== null && own && <RetrainDialog game={game} act={act} pid={p.id} preset={rtDlg || null} onClose={() => setRtDlg(null)} />}
+//@@SUB 6
+<td className={tdCls}><PosBadge pos={p.pos} /></td>
+=>>
+<td className={tdCls}><PosKeyCell p={p} /></td>
+//@@SUB
+  const [team, setTeam] = useState('A');
+  const [profile, setProfile] = useState(null);
+=>>
+  const [team, setTeam] = useState('A');
+  const [profile, setProfile] = useState(null);
+  const [tab2, setTab2] = useState('ind');
+  const [rtDlg, setRtDlg] = useState(null);
+  const tabsEl = <TrainTabs tab={tab2} setTab={setTab2} n={rtCountOf(game)} />;
+//@@SUB
+      <section className={`${cardCls} flex min-h-0 flex-1 flex-col p-3`}>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="fm-display flex items-center gap-2 text-base font-bold text-white"><Users className="fm-acc h-4 w-4" />Individuální trénink hráčů</h2>
+=>>
+      <section className={`${cardCls} flex min-h-0 flex-1 flex-col p-3`}>
+        {tab2 === 'rt' ? <RetrainPanel game={game} act={act} onProfile={setProfile} onDialog={setRtDlg} tabs={tabsEl} /> : (<>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          {tabsEl}
+//@@SUB
+          </table>
+        </div>
+      </section>
+      {prof && <PlayerModal game={game} act={act} player={prof.p} onClose={() => setProfile(null)} />}
+=>>
+          </table>
+        </div>
+        </>)}
+      </section>
+      {prof && <PlayerModal game={game} act={act} player={prof.p} onClose={() => setProfile(null)} />}
+      {rtDlg && <RetrainDialog game={game} act={act} pid={rtDlg.pid} preset={rtDlg.preset} onClose={() => setRtDlg(null)} />}
+//@@BEFORE TrainingScreen
+function TrainTabs({ tab, setTab, n }) {
+  return (
+    <div className="flex rounded-lg bg-black/30 p-0.5" role="tablist" aria-label="Individuální práce s hráči">
+      {[['ind', 'Individuální trénink', Users], ['rt', 'Přeučování pozic', Repeat]].map(([k, l, Icon]) => (
+        <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-bold transition-colors ${tab === k ? 'fm-acc-bg' : 'text-slate-300 hover:text-white'}`}>
+          <Icon className="h-4 w-4" />{l}{k === 'rt' && n > 0 && <span className="rounded-full bg-violet-500/30 px-1.5 text-[11px] leading-4 text-violet-50">{n}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+/* Trénink → Přeučování pozic: A-tým, B-tým i mládež U14–U21 */
+function RetrainPanel({ game, act, onProfile, onDialog, tabs }) {
+  const [team, setTeam] = useState('A');
+  const [cat, setCat] = useState('U21');
+  const [only, setOnly] = useState(false);
+  const hasB = !!(game.reserveId && game.players[game.reserveId]);
+  const A = game.academy;
+  const youth = team === 'Y' && !!A;
+  const squad = youth ? (A.sq[cat] || []) : team === 'B' && hasB ? game.players[game.reserveId] : game.players[game.clubId];
+  const rows = [...squad].filter((p) => !only || p.rt).sort((a, b) => (!!b.rt - !!a.rt) || byPos(a, b));
+  const n = rtCountOf(game);
+  const t = trainOf(game);
+  const intF = { low: 1.05, mid: 1, high: 0.78 }[t.int] || 1;
+  const focF = t.focus === 'taktika' ? 1.15 : t.focus === 'regenerace' ? 0.85 : 1;
+  const sel = 'w-full rounded-md border border-white/15 bg-slate-950 px-1.5 py-1 text-xs text-white disabled:opacity-50';
+  const tone = (x) => (x > 1.001 ? 'text-emerald-300' : x < 0.999 ? 'text-amber-300' : 'text-white');
+  return (
+    <>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        {tabs}
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs text-slate-300"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} className="h-3.5 w-3.5 accent-violet-400" />Jen přeučující se</label>
+          <div className="flex rounded-lg bg-black/30 p-0.5">
+            {[['A', 'A-tým'], ...(hasB ? [['B', 'B-tým']] : []), ...(A ? [['Y', 'Mládež']] : [])].map(([k, l]) => <button key={k} type="button" aria-pressed={team === k} onClick={() => setTeam(k)} className={`rounded-md px-2.5 py-1 text-xs font-bold transition-colors ${team === k ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-white'}`}>{l}</button>)}
+          </div>
+          {youth && <select aria-label="Kategorie mládeže" className="rounded-md border border-white/15 bg-slate-950 px-1.5 py-1 text-xs font-bold text-white" value={cat} onChange={(e) => setCat(e.target.value)}>{YCATS.map((c) => <option key={c} value={c}>{c}</option>)}</select>}
+        </div>
+      </div>
+      <div className="mb-2 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-black/20 px-2.5 py-1.5 text-xs text-slate-400">
+        <span className="flex items-center gap-1"><Repeat className="h-3.5 w-3.5 text-violet-300" />Přeučuje se <b className="text-white">{n}</b> {plural(n, 'hráč', 'hráči', 'hráčů')}</span>
+        <span>Tento týden: intenzita <b className={tone(intF)}>×{intF.toFixed(2)}</b> · zaměření <b className={tone(focF)}>×{focF.toFixed(2)}</b></span>
+        <span className="hidden xl:inline">Minuty na nové pozici v zápasech (liga, poháry, B-tým, U21, přípravné) učení zrychlí.</span>
+        <PosLegend className="ml-auto" />
+      </div>
+      <div className="fm-scroll min-h-0 flex-1 overflow-auto">
+        <table className="w-full table-fixed text-sm" style={{ minWidth: 960 }}>
+          <thead className="fm-sticky-head sticky top-0 z-10 border-b border-white/10">
+            <tr>
+              <th className={`${thCls} w-16`}>Poz.</th><th className={thCls}>Hráč</th><th className={`${thCls} w-11 text-right`}>Věk</th>
+              <th className={`${thCls} w-12 text-center`} title="Všestrannost (0–50) – jak rychle se hráč učí nové pozice">Všestr.</th>
+              <th className={`${thCls} w-28`}>Ovládá dobře</th><th className={`${thCls} w-44`}>Cílová pozice</th><th className={`${thCls} w-28`}>Úroveň</th>
+              <th className={`${thCls} w-28`}>K další úrovni</th><th className={`${thCls} w-20 text-right`}>Odhad</th><th className={`${thCls} w-16 text-right`} title="Minuty odehrané na nové pozici v zápasech">Min.</th><th className={`${thCls} w-10`} />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {!rows.length && <tr><td colSpan={11} className="py-8 text-center text-slate-500">{only ? 'V tomto týmu se nikdo nepřeučuje.' : 'V kategorii zatím nikdo není.'}</td></tr>}
+            {rows.map((p) => {
+              const km = knowMap(p); const nk = natKey(p);
+              const good = PK_KEYS.filter((x) => x !== nk && km[x] >= 60).sort((a, b) => km[b] - km[a]);
+              const key = p.rt ? p.rt.to : '';
+              const k = key ? km[key] : null; const L = key ? pkLvl(k) : null;
+              const eta = key ? rtEta(game, p, youth) : null;
+              const opts = PK_KEYS.filter((x) => x !== 'BR' && x !== nk);
+              return (
+                <tr key={p.id} className={key ? 'bg-violet-500/[0.06]' : 'hover:bg-white/[0.03]'}>
+                  <td className={tdCls}><PosKeyCell p={p} /></td>
+                  <td className={tdCls}><button type="button" onClick={() => onProfile(p.id)} className="flex max-w-full items-center gap-1.5 text-left font-semibold text-white hover:text-sky-300"><span className="truncate">{p.name}</span>{p.injury > 0 && <HeartPulse className="h-3.5 w-3.5 shrink-0 text-rose-400" />}</button><div className="text-[11px] text-slate-500">{PK_LABEL[nk]}</div></td>
+                  <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
+                  <td className={`${tdCls} text-center font-bold tabular-nums text-slate-200`}>{attr50(vsOf(p))}</td>
+                  <td className={tdCls}><span className="flex flex-wrap gap-1">{good.length ? good.slice(0, 3).map((x) => <span key={x} title={`${PK_LABEL[x]}: ${pkLvl(km[x]).label.toLowerCase()} (${Math.round(km[x])} %)`} className="rounded px-1 text-[10px] font-extrabold text-slate-950" style={{ background: pkLvl(km[x]).c }}>{x}</span>) : <span className="text-xs text-slate-500">jen přirozenou</span>}</span></td>
+                  <td className={tdCls}>
+                    <select aria-label={`Cílová pozice – ${p.name}`} className={sel} disabled={p.pos === 'BR'} value={key} onChange={(e) => { const v = e.target.value; act((g) => setRetrain(g, p.id, v)); }}>
+                      <option value="">{p.pos === 'BR' ? '– brankář –' : 'Bez přeučování'}</option>
+                      {opts.map((x) => <option key={x} value={x} disabled={km[x] >= 99.5}>{x} – {PK_LABEL[x]} ({pkLvl(km[x]).label.toLowerCase()})</option>)}
+                    </select>
+                  </td>
+                  <td className={tdCls}>{key ? <span className="text-xs"><b style={{ color: L.c }}>{L.label}</b> <span className="tabular-nums text-slate-400">{Math.round(k)} %</span></span> : <span className="text-xs text-slate-600">–</span>}</td>
+                  <td className={tdCls}>{key ? <div className="flex items-center gap-1.5"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-violet-400" style={{ width: `${rtPct(k)}%` }} /></div><span className="w-8 text-right text-[11px] font-bold tabular-nums text-violet-200">{rtPct(k)} %</span></div> : <span className="text-xs text-slate-600">–</span>}</td>
+                  <td className={`${tdCls} text-right text-xs tabular-nums`}>{eta ? <span title={`do úrovně ${eta.next.label.toLowerCase()}`} className="text-slate-200">≈ {eta.label}</span> : <span className="text-slate-600">–</span>}</td>
+                  <td className={`${tdCls} text-right text-xs tabular-nums text-slate-300`}>{key ? p.rt.min || 0 : '–'}</td>
+                  <td className={`${tdCls} text-right`}>{p.pos !== 'BR' && <button type="button" onClick={() => onDialog({ pid: p.id, preset: key || null })} title="Mapa pozic a podrobnosti přeučování" aria-label={`Přeučování – ${p.name}`} className="rounded-md bg-violet-500/15 p-1 text-violet-200 ring-1 ring-violet-400/30 hover:bg-violet-500/25"><Repeat className="h-3.5 w-3.5" /></button>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+//@@SUB
+        const outPos = player && player.pos !== base;
+        const ff = player ? footFit(role, player.ft) : null;
+        const eff = player ? Math.round(effRating(player, base)) : null;
+=>>
+        const key = posKeyAt(role, pos.y);
+        const kn = player ? knowOf(player, key) : null;
+        const kl = player ? pkLvl(kn) : null;
+        const outPos = player && kn < 60;
+        const ff = player ? footFit(role, player.ft) : null;
+        const eff = player ? Math.round(effRating(player, base, key)) : null;
+//@@SUB
+            <span className="mb-0.5 rounded bg-slate-950/80 px-1 text-xs font-bold leading-4 text-emerald-200">{role}</span>
+=>>
+            <span className={`mb-0.5 rounded px-1 text-xs font-bold leading-4 ${kl ? 'text-slate-950' : 'bg-slate-950/80 text-emerald-200'}`} style={kl ? { background: kl.c } : undefined} title={player ? `${PK_LABEL[key]} – ${player.name}: ${kn >= 99.5 ? 'přirozená pozice' : `${kl.label.toLowerCase()} znalost (${Math.round(kn)} %)`}` : PK_LABEL[key]}>{key}</span>
+//@@SUB
+      const f = posFactor(dragP.pos, base);
+      return { text: `${ROLE_LABEL[s.role] || s.pos}${cur ? ` · místo ${surname(cur.name)}` : ''}`, sub: `Výkon na pozici ${Math.round(effRating(dragP, base))} · ${f >= 1 ? 'přirozená pozice' : f >= 0.85 ? 'dobrá vhodnost' : f >= 0.7 ? 'nevhodná pozice' : 'zcela nevhodná pozice'}`, c: f >= 1 ? '#22c55e' : f >= 0.85 ? '#a3e635' : f >= 0.7 ? '#f59e0b' : '#ef4444' };
+=>>
+      const key = slotKey(s); const kn = knowOf(dragP, key); const kl = pkLvl(kn);
+      return { text: `${PK_LABEL[key] || ROLE_LABEL[s.role] || s.pos}${cur ? ` · místo ${surname(cur.name)}` : ''}`, sub: `Výkon na pozici ${Math.round(effRating(dragP, base, key))} · ${kn >= 99.5 ? 'přirozená pozice' : `${kl.label.toLowerCase()} znalost pozice (${Math.round(kn)} %)`}`, c: kl.c };
+//@@SUB
+  const [selPid, setSelPid] = useState(null);
+  const [profile, setProfile] = useState(null);
+=>>
+  const [selPid, setSelPid] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [rtDlg, setRtDlg] = useState(null);
+//@@SUB
+          <p className={`text-xs ${selP || selSlot !== null ? 'font-semibold text-emerald-300' : 'text-slate-400'}`} role="status" aria-live="polite">{hint}</p>
+=>>
+          <div className="flex items-start gap-2">
+            <p className={`min-w-0 flex-1 text-xs ${selP || selSlot !== null ? 'font-semibold text-emerald-300' : 'text-slate-400'}`} role="status" aria-live="polite">{hint}</p>
+            {(() => {
+              const sp = selSlot !== null ? byId[game.lineup[selSlot]] : selP;
+              if (!sp || sp.pos === 'BR') return null;
+              const key = selSlot !== null ? slotKey(slots[selSlot]) : null;
+              if (key === 'BR') return null;
+              const kn = key ? knowOf(sp, key) : null; const kl = key ? pkLvl(kn) : null;
+              const lab = key ? (kn >= 99.5 ? `${key}: přirozená` : `${key}: ${kl.label.toLowerCase()} · přeučit`) : 'Pozice hráče';
+              return <button type="button" onClick={() => setRtDlg({ pid: sp.id, preset: key && kn < 99.5 ? key : null })} title={`Znalost pozic a přeučování – ${sp.name}`} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-violet-500/15 px-2 py-0.5 text-xs font-bold text-violet-100 ring-1 ring-violet-400/30 hover:bg-violet-500/25">{kl && <span className="h-2 w-2 rounded-full" style={{ background: kl.c }} />}<Repeat className="h-3.5 w-3.5" />{lab}</button>;
+            })()}
+          </div>
+          <PosLegend />
+//@@SUB
+      {profile && byId[profile] && <PlayerModal game={game} act={act} player={byId[profile]} clubName={club.name} onClose={() => setProfile(null)} />}
+    </div>
+  );
+}
+=>>
+      {profile && byId[profile] && <PlayerModal game={game} act={act} player={byId[profile]} clubName={club.name} onClose={() => setProfile(null)} />}
+      {rtDlg && <RetrainDialog game={game} act={act} pid={rtDlg.pid} preset={rtDlg.preset} onClose={() => setRtDlg(null)} />}
+    </div>
+  );
+}
+//@@SUB
+            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded-full border-2" style={{ borderColor: '#fbbf24' }} />mimo pozici (−15 až −65 %)</span>
+=>>
+            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded-full border-2" style={{ borderColor: '#fbbf24' }} />pozici zná jen základně nebo vůbec (výkon −2 až −65 %)</span>
+//@@SUB
+            const s = slots[selSlot]; const p = byId[game.lineup[selSlot]]; const ff = footFit(s.role, p.ft);
+            return <div className="mt-2 rounded-lg bg-slate-950/60 p-2 text-xs text-slate-300"><b className="text-white">{ROLE_LABEL[s.role]}</b> · {p.name} (
+=>>
+            const s = slots[selSlot]; const p = byId[game.lineup[selSlot]]; const ff = footFit(s.role, p.ft); const sk = slotKey(s); const skn = knowOf(p, sk); const skl = pkLvl(skn);
+            return <div className="mt-2 rounded-lg bg-slate-950/60 p-2 text-xs text-slate-300"><b className="text-white">{PK_LABEL[sk] || ROLE_LABEL[s.role]}</b> · <b style={{ color: skl.c }}>{skn >= 99.5 ? 'přirozená pozice' : `${skl.label.toLowerCase()} znalost (${Math.round(skn)} %)`}</b> · {p.name} (
+//@@SUB
+      <span className={`inline-flex w-10 shrink-0 justify-center rounded-md border px-0.5 py-0.5 text-xs font-bold ${POS_STYLE[p.pos]}`}>{p.pos}</span>
+=>>
+      <span className={`inline-flex w-10 shrink-0 justify-center rounded-md border px-0.5 py-0.5 text-xs font-bold ${POS_STYLE[p.pos]}`} title={`${POS_LABEL[p.pos]} · přirozená pozice: ${PK_LABEL[natKey(p)].toLowerCase()}`}>{natKey(p)}</span>
+//@@SUB
+          {p.suspended > 0 && <Ban className="h-3.5 w-3.5 shrink-0 text-amber-400" title={`Trest ${p.suspended} z.`} />}
+        </div>
+=>>
+          {p.suspended > 0 && <Ban className="h-3.5 w-3.5 shrink-0 text-amber-400" title={`Trest ${p.suspended} z.`} />}
+          {p.rt && <span className="shrink-0 rounded bg-violet-500/20 px-1 text-[10px] font-bold text-violet-200" title={`Přeučuje se na: ${PK_LABEL[p.rt.to].toLowerCase()}`}>→{p.rt.to}</span>}
+        </div>
+//@@SUB 2
+suitOf(e.pos, e.slot)
+=>>
+suitFor(e)
+//@@SUB
+      const s = suitOf(I.pos, O.slot);
+=>>
+      const s = suitFor(I, O);
+//@@SUB
+suitOf(A1.pos, B1.slot)
+=>>
+suitFor(A1, B1)
+//@@SUB
+suitOf(B1.pos, A1.slot)
+=>>
+suitFor(B1, A1)
+//@@SUB 2
+suit = suitOf(p.pos, t.slot);
+=>>
+suit = suitFor(p, t);
+//@@SUB
+suit = suitOf(t.pos, p.slot);
+=>>
+suit = suitFor(t, p);
+//@@SUB
+suit = suitOf(p.pos, s.pos);
+=>>
+suit = suitFor(p, { slot: s.pos, role: s.role, sy: s.y });
+//@@SUB
+          <span style={{ color: suit.c }} title={suit.label}>{e.role || e.slot}</span>
+=>>
+          <span style={{ color: suit.c }} title={suit.label}>{suit.key || e.role || e.slot}</span>
+//@@SUB
+              <span className="ml-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-400" aria-label="Vhodnost pozice">
+                {[['#22c55e', 'přirozená'], ['#a3e635', 'dobrá'], ['#f59e0b', 'nevhodná'], ['#ef4444', 'zcela nevhodná']].map(([c, l]) => <span key={l} className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-full" style={{ background: c }} />{l}</span>)}
+=>>
+              <span className="ml-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-400" aria-label="Znalost pozice">
+                {PK_LVLS.map((L) => <span key={L.label} className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-full" style={{ background: L.c }} />{L.label.toLowerCase()}</span>)}
+//@@SUB
+function TacticalOverlay({ match, preset, onCancel, onConfirm }) {
+=>>
+function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
+//@@SUB
+  const [sel, setSel] = useState(preset ? `pitch:${preset}` : null);
+=>>
+  const [sel, setSel] = useState(preset ? `pitch:${preset}` : null);
+  const [rtDlg, setRtDlg] = useState(null);
+//@@SUB
+        <span key={msg ? msg.id : 'hint'} className={`line-clamp-2 w-full min-w-0 sm:w-auto sm:flex-1 ${msg ? (msg.tone === 'ok' ? 'font-semibold text-emerald-300' : 'font-semibold text-amber-300') : 'text-slate-400'}`} role="status" aria-live="polite">{msg ? msg.text : hint}</span>
+      </div>
+=>>
+        <span key={msg ? msg.id : 'hint'} className={`line-clamp-2 w-full min-w-0 sm:w-auto sm:flex-1 ${msg ? (msg.tone === 'ok' ? 'font-semibold text-emerald-300' : 'font-semibold text-amber-300') : 'text-slate-400'}`} role="status" aria-live="polite">{msg ? msg.text : hint}</span>
+        {(() => {
+          if (!game || !act || !selP || !sel || !sel.startsWith('pitch:')) return null;
+          const key = posKeyAt(selP.role, selP.sy);
+          if (!key || key === 'BR' || selP.pos === 'BR') return null;
+          const pl = findUserPlayer(game, selP.id);
+          if (!pl) return null;
+          const kn = knowOf(pl.p, key); const kl = pkLvl(kn);
+          const on = pl.p.rt && pl.p.rt.to === key;
+          return <button type="button" onClick={() => setRtDlg({ pid: selP.id, preset: kn < 99.5 ? key : null })} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-violet-500/20 px-2 py-1 font-bold text-violet-100 ring-1 ring-violet-400/40 hover:bg-violet-500/30"><span className="h-2 w-2 rounded-full" style={{ background: kl.c }} /><Repeat className="h-3.5 w-3.5" />{kn >= 99.5 ? `${key}: přirozená` : on ? `Přeučuje se na ${key}` : `${key}: ${kl.label.toLowerCase()} · přeučit`}</button>;
+        })()}
+      </div>
+//@@SUB
+            {ghost.suit && <span className="block text-[11px]" style={{ color: ghost.suit.c }}>{ghost.suit.label} · {ghost.suit.pct} %</span>}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+=>>
+            {ghost.suit && <span className="block text-[11px]" style={{ color: ghost.suit.c }}>{ghost.suit.label} · {ghost.suit.pct} %</span>}
+          </span>
+        </div>
+      )}
+      {rtDlg && game && act && <RetrainDialog game={game} act={act} pid={rtDlg.pid} preset={rtDlg.preset} onClose={() => setRtDlg(null)} />}
+    </div>
+  );
+}
+//@@SUB
+        {drawer && <TacticalOverlay match={match} preset={drawer.presetOut} onCancel={closeDrawer} onConfirm={confirmPlan} />}
+=>>
+        {drawer && <TacticalOverlay match={match} preset={drawer.presetOut} onCancel={closeDrawer} onConfirm={confirmPlan} game={game} act={act} />}
+//@@SUB
+function MatchScreen({ game, match, setMatch,
+=>>
+function MatchScreen({ game, act, match, setMatch,
+//@@SUB
+<MatchScreen game={game} match={match}
+=>>
+<MatchScreen game={game} act={act} match={match}
+//@@SUB
+            {cell('Přirozená pozice', <select aria-label="Přirozená pozice" className={edInp} value={p.pos} onChange={(e) => up({ pos: e.target.value })}>
+=>>
+            {cell('Řada (post)', <select aria-label="Hráčská řada" className={edInp} value={p.pos} onChange={(e) => up({ pos: e.target.value })}>
+//@@SUB
+      </section>
+
+      <section className={`${cardCls} fm-scroll flex min-h-0 flex-col gap-2.5 p-3 lg:col-span-3 lg:overflow-y-auto`} aria-label="Vzhled hráče">
+=>>
+        <PosKnowEditor game={game} act={act} p={p} />
+      </section>
+
+      <section className={`${cardCls} fm-scroll flex min-h-0 flex-col gap-2.5 p-3 lg:col-span-3 lg:overflow-y-auto`} aria-label="Vzhled hráče">
+//@@BEFORE PlayerEditForm
+/* Editor: přirozená pozice, všestrannost, znalost jednotlivých pozic a aktivní přeučování */
+function PosKnowEditor({ game, act, p }) {
+  const up = (patch) => act((g) => editorPlayer(g, p.id, patch));
+  const nk = natKey(p); const km = knowMap(p);
+  const own = !!findUserPlayer(game, p.id);
+  const lvOf = (k) => PK_LVLS[pkLvlIdx(k)];
+  const natOpts = PK_KEYS;
+  return (
+    <div className="rounded-xl border border-white/10 bg-black/25 p-2.5">
+      <h3 className={edH}><Repeat className="h-3.5 w-3.5" />Pozice a přeučování<span className="ml-auto font-normal normal-case tracking-normal text-slate-500">znalost 0–100 %</span></h3>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-2">
+          <PosKnowMap p={p} target={p.rt ? p.rt.to : null} height={196} />
+          <PosLegend />
+          <div className="min-w-0"><span className={edLbl}>Přirozená pozice</span>
+            <select aria-label="Přirozená pozice" className={edInp} value={nk} onChange={(e) => up({ np: e.target.value })}>{natOpts.map((k) => <option key={k} value={k}>{k} – {PK_LABEL[k]}</option>)}</select>
+          </div>
+          <div className="min-w-0"><span className={edLbl}>Všestrannost (0–50)</span>
+            <EdNum ariaLabel="Všestrannost (0–50)" value={attr50(vsOf(p))} min={0} max={ATTR_MAX} onCommit={(n) => up({ vs: n })} />
+          </div>
+          <div className="min-w-0"><span className={edLbl}>Aktivní přeučování</span>
+            <select aria-label="Aktivní přeučování" className={edInp} disabled={!own || p.pos === 'BR'} title={own ? '' : 'Přeučovat lze jen hráče vlastního klubu'} value={p.rt ? p.rt.to : ''} onChange={(e) => up({ rt: e.target.value })}>
+              <option value="">{own ? 'Bez přeučování' : 'Jen vlastní hráči'}</option>
+              {PK_KEYS.filter((k) => k !== 'BR' && k !== nk).map((k) => <option key={k} value={k} disabled={km[k] >= 99.5}>{k} – {PK_LABEL[k]}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="min-w-0 space-y-2">
+          <div className="space-y-1" role="group" aria-label="Znalost jednotlivých pozic">
+            {PK_KEYS.map((k) => {
+              const v = km[k]; const L = lvOf(v); const nat = k === nk;
+              return (
+                <div key={k} className="flex items-center gap-1.5">
+                  <span className="w-10 shrink-0 rounded px-1 text-center text-[11px] font-extrabold text-slate-950" style={{ background: L.c }} title={PK_LABEL[k]}>{k}</span>
+                  <span className="hidden min-w-0 flex-1 truncate text-xs text-slate-400 xl:block">{PK_LABEL[k]}</span>
+                  <select aria-label={`Úroveň znalosti – ${PK_LABEL[k]}`} disabled={nat} className={`${edInp} w-28 min-w-0 shrink py-0.5 text-xs xl:w-28`} value={nat ? 'Přirozená' : L.label} onChange={(e) => { const T = PK_LVLS.find((x) => x.label === e.target.value); if (T) up({ pk: { [k]: T.mid } }); }}>
+                    {PK_LVLS.map((x) => <option key={x.label} value={x.label}>{x.label}</option>)}
+                  </select>
+                  <EdNum ariaLabel={`Znalost v % – ${PK_LABEL[k]}`} value={Math.round(v)} min={0} max={100} onCommit={(n) => up({ pk: { [k]: n } })} cls={`w-12 shrink-0 rounded-md border border-white/15 bg-slate-950 px-1 py-0 text-center text-xs font-bold tabular-nums text-white ${nat ? 'pointer-events-none opacity-50' : ''}`} />
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => up({ pkReset: true })} className="inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-2.5 py-1 text-xs font-semibold text-slate-200 ring-1 ring-white/10 hover:bg-white/10"><Undo2 className="h-3.5 w-3.5" />Výchozí pozice a znalosti</button>
+            {p.rt && <span className="text-[11px] text-violet-200">Přeučuje se na {p.rt.to}: {pkLvl(km[p.rt.to]).label.toLowerCase()} ({Math.round(km[p.rt.to])} %), {rtWeeksLabel(p.rt.wk || 0)} tréninku</span>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

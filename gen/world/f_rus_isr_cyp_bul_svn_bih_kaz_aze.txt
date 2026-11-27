@@ -1,0 +1,338 @@
+@RUS|Rusko|14,4,1.6|X|0.75|BRA,SRB,COL,ARG,CIV,NGA,ARM,MIX
+#1|Mir Ruská Premier Liga|Premier Liga|rr=2|up=0|75-64
+Zenit Petrohrad|n=Zenit|s=ZEN|#0284c7|#ffffff|st=Gazprom Arena|75|w=1.6
+* Andrej Mostovoj,M,28,71; Wendel,M,28,72,BRA; Strahinja Eraković,D,25,72,SRB; Nino,D,29,71,BRA; Mateo Cassierra,F,29,72,COL; Luciano Gondou,F,24,70,ARG
+FK Krasnodar|n=Krasnodar|s=KRA|#15803d|#0f172a|st=Ozon Arena|74.5|w=1.4
+* Eduard Spercjan,M,25,74,ARM; Jhon Córdoba,F,33,72,COL; Stanislav Agkacev,G,24,70; Lucas Olaza,D,31,69,URU; Kevin Pina,M,28,69,CPV
+Spartak Moskva|n=Spartak|s=SPA|#dc2626|#ffffff|st=Lukoil Arena|73.5|w=1.5
+* Manfred Ugalde,F,24,72,CRC; Esequiel Barco,M,27,72,ARG; Pablo Solari,F,25,70,ARG; Alexandr Selichov,G,31,69
+CSKA Moskva|n=CSKA|s=CSK|#1e3a8a|#dc2626|st=VEB Arena|72.5|w=1.4
+* Igor Akinfejev,G,40,66; Matvej Kisljak,M,21,70; Moisés,D,31,68,BRA; Tamerlan Musajev,F,27,69
+Lokomotiv Moskva|n=Lokomotiv|s=LOK|#dc2626|#16a34a|st=RŽD Arena|72|w=1.3
+* Alexej Batrakov,M,21,74; Dmitrij Vorobjov,F,28,70; Anton Mitrjuškin,G,30,68
+Dinamo Moskva|n=Dinamo|s=DIN|#1d4ed8|#ffffff|st=VTB Arena|71|w=1.3
+* Konstantin Tjukavin,F,23,70; Bitello,M,26,70,BRA
+FK Rostov|n=Rostov|s=ROS|#facc15|#1d4ed8|st=Rostov Arena|68
+Rubin Kazaň|n=Rubin|s=RUB|#991b1b|#16a34a|st=Ak Bars Arena|67.5
+Achmat Groznyj|n=Achmat|s=ACH|#16a34a|#ffffff|st=Achmat Arena|67
+Krylja Sovetov Samara|n=Krylja Sovetov|s=KRS|#1d4ed8|#ffffff|st=Solidarnost Samara Arena|67
+Baltika Kaliningrad|n=Baltika|s=BAL|#1d4ed8|#ffffff|st=Rostělekom Arena|67.5
+Akron Toljatti|n=Akron|s=AKR|#0f172a|#f97316|st=Stadion Torpedo|65.5
+Dinamo Machačkala|n=Dinamo Machačkala|s=DMA|#16a34a|#ffffff|st=Anži Arena|66
+FK Orenburg|n=Orenburg|s=ORE|#1d4ed8|#ffffff|st=Gazovik|65.5
+Rodina Moskva|n=Rodina|s=ROD|#dc2626|#1d4ed8|st=Arena Chimki|65
+Fakel Voroněž|n=Fakel|s=FAK|#0284c7|#ffffff|st=Centrální stadion profsojuzov|64.5
+#2|Lesta První liga|První liga|rr=2|up=2|64-58.5
+PFK Soči|n=Soči|s=SOČ|#0284c7|#ffffff
+Pari Nižnij Novgorod|n=Pari NN|s=PNN|#1d4ed8|#ffffff
+Torpedo Moskva|n=Torpedo|s=TOR|#0f172a|#ffffff
+Ural Jekatěrinburg|n=Ural|s=URA|#f97316|#0f172a
+Arsenal Tula|n=Arsenal Tula|s=ART|#dc2626|#facc15
+KAMAZ Naberežnyje Čelny|n=KAMAZ|s=KAM|#1d4ed8|#ffffff
+Černomorec Novorossijsk|n=Černomorec|s=ČER|#0f172a|#0284c7
+Šinnik Jaroslavl|n=Šinnik|s=ŠIN|#1d4ed8|#0f172a
+SKA-Chabarovsk|n=SKA-Chabarovsk|s=SKA|#1d4ed8|#dc2626
+Sokol Saratov|n=Sokol|s=SOK|#dc2626|#ffffff
+Alanija Vladikavkaz|n=Alanija|s=ALA|#facc15|#dc2626
+Spartak Kostroma|n=Spartak Kostroma|s=SPK|#dc2626|#ffffff
+FK Ufa|n=Ufa|s=UFA|#1d4ed8|#16a34a
+Leningradec|n=Leningradec|s=LEN|#0f172a|#dc2626
+Jenisej Krasnojarsk|n=Jenisej|s=JEN|#facc15|#dc2626
+Neftěchimik Nižněkamsk|n=Neftěchimik|s=NEF|#16a34a|#ffffff
+Veles Moskva|n=Veles|s=VEL|#0f172a|#facc15
+Rotor Volgograd|n=Rotor|s=ROT|#1d4ed8|#ffffff
+#3|Druhá liga – divize A|Druhá liga A|rr=2|up=2|58.5-53
+Volga Uljanovsk|n=Volga|s=VOL
+Čajka Pesčanokopskoje|n=Čajka|s=ČAJ
+Mašuk-KMV Pjatigorsk|n=Mašuk-KMV|s=MAŠ
+Kuban Krasnodar|n=Kuban|s=KUB
+Tekstilščik Ivanovo|n=Tekstilščik|s=TEK
+Dinamo Brjansk|n=Dinamo Brjansk|s=DBR
+Torpedo Miass|n=Torpedo Miass|s=TMI
+Irtyš Omsk|n=Irtyš|s=IRT
+Volgar Astrachaň|n=Volgar|s=VGR
+Forte Taganrog|n=Forte|s=FOR
+Saturn Ramenskoje|n=Saturn|s=SAT
+Dinamo Stavropol|n=Dinamo Stavropol|s=DST
+Zvezda Petrohrad|n=Zvezda|s=ZVE
+FK Murom|n=Murom|s=MUR
+Krasnodar-2|n=Krasnodar-2|s=KR2|b=rus-krasnodar
+Lokomotiv-2 Moskva|n=Lokomotiv-2|s=LO2|b=rus-lokomotiv
+
+@ISR|Izrael|6,2,1.1|L|0.65|POR,NGA,GHA,SRB,BRA,CRO,MIX
+#1|Ligat ha'Al|Ligat ha'Al|rr=2|up=0|70.5-61
+Maccabi Tel Aviv|n=Maccabi TA|s=MTA|#facc15|#1d4ed8|st=Bloomfield|70.5|w=1.3
+* Dor Peretz,M,30,69; Roy Revivo,D,23,68
+Hapoel Beer Ševa|n=Beer Ševa|s=HBS|#dc2626|#ffffff|st=Turner Stadium|70|id=eu-beersheva|w=1.2
+Maccabi Haifa|n=Maccabi Haifa|s=MHA|#16a34a|#ffffff|st=Sammy Ofer Stadium|69.5|w=1.2
+Hapoel Tel Aviv|n=Hapoel TA|s=HTA|#dc2626|#ffffff|st=Bloomfield|67
+Beitar Jeruzalém|n=Beitar|s=BEI|#facc15|#0f172a|st=Teddy Stadium|67.5
+Hapoel Haifa|n=Hapoel Haifa|s=HHA|#dc2626|#ffffff|st=Sammy Ofer Stadium|65
+Maccabi Netanja|n=Netanja|s=NET|#facc15|#0f172a|st=Netanya Stadium|64
+Bnei Sachnin|n=Sachnin|s=SAC|#dc2626|#ffffff|st=Doha Stadium|63.5
+Hapoel Jeruzalém|n=Hapoel Jeruzalém|s=HJE|#dc2626|#0f172a|st=Teddy Stadium|64
+Ironi Kirjat Šmona|n=Kirjat Šmona|s=IKŠ|#1d4ed8|#ffffff|62.5
+Ironi Tiberias|n=Tiberias|s=TIB|#0284c7|#ffffff|62
+Hapoel Petach Tikva|n=Hapoel PT|s=HPT|#1d4ed8|#ffffff|st=HaMoshava Stadium|63.5
+Maccabi Petach Tikva|n=Maccabi PT|s=MPT|#1d4ed8|#0f172a|st=HaMoshava Stadium|62.5
+Hapoel Ramat Gan|n=Ramat Gan|s=HRG|#dc2626|#ffffff|61
+#2|Liga Leumit|Liga Leumit|rr=2|up=2|61-56
+FC Ašdod|n=Ašdod|s=AŠD
+Bnei Reineh|n=Bnei Reineh|s=BRE
+Hapoel Kfar Saba|n=Kfar Saba|s=KFS
+Hapoel Ra'anana|n=Ra'anana|s=RAA
+Hapoel Afula|n=Afula|s=AFU
+Hapoel Nof HaGalil|n=Nof HaGalil|s=NOF
+Maccabi Herzlija|n=Herzlija|s=HER
+Hapoel Kfar Šalem|n=Kfar Šalem|s=KFŠ
+Hapoel Akko|n=Akko|s=AKK
+Hapoel Rišon le-Cijon|n=Rišon|s=RIŠ
+Bnei Jehuda|n=Bnei Jehuda|s=BJE
+Hapoel Umm al-Fahm|n=Umm al-Fahm|s=UAF
+Hapoel Chadera|n=Chadera|s=CHA
+Maccabi Jaffa|n=Jaffa|s=JAF
+Ironi Ramat ha-Šaron|n=Ramat ha-Šaron|s=RHŠ
+Sekcija Nes Ciona|n=Nes Ciona|s=NES
+#3|Liga Alef|Liga Alef|rr=2|up=2|56-51
+Maccabi Achi Nazaret|n=Achi Nazaret|s=NAZ
+FC Kafr Kasim|n=Kafr Kasim|s=KAF
+Beitar Tel Aviv Bat Jam|n=Bat Jam|s=BAT
+Hapoel Herzlija|n=Hapoel Herzlija|s=HHE
+Maccabi Kirjat Gat|n=Kirjat Gat|s=KGA
+Hapoel Marmorek|n=Marmorek|s=MAR
+Hapoel Tira|n=Tira|s=TIR
+Hapoel Aškelon|n=Aškelon|s=AŠK
+Ironi Nešer|n=Nešer|s=NEŠ
+Maccabi Kirjat Ata|n=Kirjat Ata|s=KAT
+Hapoel Kirjat Šmona|n=Hapoel Kirjat Š.|s=HKŠ
+Hapoel Iksal|n=Iksal|s=IKS
+
+@CYP|Kypr|6.5,1.8,1|M|0.3|POR,ESP,GRE,BRA,SRB,NGA,CPV,NED,MIX
+#1|Cyta Championship|Kyperská liga|rr=2|up=0|71-60
+Pafos FC|n=Pafos|s=PAF|#0284c7|#ffffff|st=Stelios Kyriakides|71|id=eu-pafos|w=1.3
+* David Luiz,D,39,66,BRA
+AC Omonia Nikósie|n=Omonia|s=OMO|#16a34a|#ffffff|st=GSP Stadium|69.5|id=eu-omonia|w=1.2
+AEK Larnaka|n=AEK Larnaka|s=AEK|#facc15|#16a34a|st=AEK Arena|69|w=1.2
+APOEL Nikósie|n=APOEL|s=APO|#facc15|#1d4ed8|st=GSP Stadium|68.5|w=1.2
+Aris Limassol|n=Aris|s=ARI|#16a34a|#0f172a|st=Alphamega Stadium|67
+Apollon Limassol|n=Apollon|s=APL|#1d4ed8|#ffffff|st=Alphamega Stadium|66.5
+AEL Limassol|n=AEL|s=AEL|#facc15|#1d4ed8|st=Alphamega Stadium|64
+Anorthosis Famagusta|n=Anorthosis|s=ANO|#1d4ed8|#ffffff|st=Antonis Papadopoulos|64.5
+Omonia Aradippou|n=Aradippou|s=ARA|#16a34a|#ffffff|61.5
+Krasava ENY Ypsonas|n=Krasava|s=KRA|#dc2626|#facc15|62
+Nea Salamina|n=Nea Salamina|s=NSA|#dc2626|#ffffff|st=Ammochostos Stadium|61
+Karmiotissa Pano Polemidia|n=Karmiotissa|s=KAR|#dc2626|#0f172a|60.5
+Omonia 29M|n=Omonia 29M|s=O29|#16a34a|#0f172a|60
+Ethnikos Achna|n=Ethnikos|s=ETH|#dc2626|#ffffff|st=Dasaki Stadium|61
+#2|Druhá divize|Druhá divize|rr=2|up=3|60-55
+Akritas Chlorakas|n=Akritas|s=AKR
+Doxa Katokopia|n=Doxa|s=DOX
+Olympiakos Nikósie|n=Olympiakos|s=OLY
+PAEEK Keryneia|n=PAEEK|s=PAE
+Digenis Morfou|n=Digenis|s=DIG
+ASIL Lysi|n=ASIL|s=ASI
+Ermis Aradippou|n=Ermis|s=ERM
+Othellos Athienou|n=Othellos|s=OTH
+AEZ Zakakiou|n=AEZ|s=AEZ
+Enosis Neon Paralimni|n=Enosis|s=ENP
+Spartakos Kitiou|n=Spartakos|s=SPA
+Peyia 2014|n=Peyia|s=PEY
+Iraklis Gerolakkou|n=Iraklis|s=IRA
+Achyronas Liopetriou|n=Achyronas|s=ACH
+MEAP Nisou|n=MEAP|s=MEA
+Ayia Napa FC|n=Ayia Napa|s=AYN
+#3|Třetí divize (STOK)|Třetí divize|rr=2|up=3|55-50
+Omonia Psevda|n=Psevda|s=PSE
+Alki Oroklini|n=Alki|s=ALK
+Elpida Xylofagou|n=Elpida|s=ELP
+Kouris Erimis|n=Kouris|s=KOU
+APEA Akrotiri|n=APEA|s=APE
+Finikas Ayias Marinas|n=Finikas|s=FIN
+Anagennisi Deryneia|n=Anagennisi|s=ANA
+ENAD Polis Chrysochous|n=ENAD|s=ENA
+Salamina Livadion|n=Livadia|s=LIV
+Atromitos Yeroskipou|n=Atromitos|s=ATR
+Onisilos Sotira|n=Onisilos|s=ONI
+Ethnikos Latsion|n=Latsia|s=LAT
+
+@BUL|Bulharsko|4.2,1.4,0.9|L|0.6|POR,BRA,ESP,NED,MKD,SRB,NGA,CPV,MIX
+#1|efbet Liga|Parva liga|rr=2|up=0|70.5-59.5
+Ludogorec Razgrad|n=Ludogorec|s=LUD|#16a34a|#ffffff|st=Huvepharma Arena|70.5|w=1.4
+* Kwadwo Duah,F,29,70,SUI; Pedro Naressi,M,27,69,BRA; Dinis Almeida,D,30,68,POR
+Levski Sofie|n=Levski|s=LEV|#1d4ed8|#ffffff|st=Georgi Asparuchov|69|id=eu-levski|w=1.2
+CSKA Sofie|n=CSKA Sofie|s=CSK|#dc2626|#ffffff|st=Bălgarska armija|68.5|id=eu-cska|w=1.2
+CSKA 1948 Sofie|n=CSKA 1948|s=C48|#dc2626|#0f172a|st=Bistrica|66
+Černo More Varna|n=Černo More|s=ČMV|#1e3a8a|#ffffff|st=Ticha|65
+Arda Kardžali|n=Arda|s=ARD|#1d4ed8|#ffffff|st=Arena Arda|64
+Lokomotiv Plovdiv|n=Lokomotiv Plovdiv|s=LPL|#0f172a|#dc2626|st=Lokomotiv|63.5
+Botev Plovdiv|n=Botev Plovdiv|s=BPL|#facc15|#0f172a|st=Hristo Botev|64
+Slavia Sofie|n=Slavia|s=SLA|#ffffff|#0f172a|st=Aleksandăr Šalamanov|62.5
+Lokomotiv Sofie|n=Lokomotiv Sofie|s=LSO|#dc2626|#0f172a|61.5
+Spartak Varna|n=Spartak Varna|s=SPV|#1d4ed8|#facc15|61
+Septemvri Sofie|n=Septemvri|s=SEP|#dc2626|#ffffff|60.5
+Botev Vraca|n=Botev Vraca|s=BVR|#facc15|#0f172a|60
+Dunav Ruse|n=Dunav|s=DUN|#1d4ed8|#ffffff|59.5
+#2|Vtora liga|Vtora liga|rr=2|up=2|59.5-55
+Beroe Stara Zagora|n=Beroe|s=BER
+Dobrudža Dobrič|n=Dobrudža|s=DOB
+Montana|n=Montana|s=MON
+Pirin Blagoevgrad|n=Pirin|s=PIR
+Etar Veliko Tarnovo|n=Etar|s=ETA
+Hebar Pazardžik|n=Hebar|s=HEB
+Litex Loveč|n=Litex|s=LIT
+Lokomotiv Gorna Orjachovica|n=Lokomotiv GO|s=LGO
+Fratria Varna|n=Fratria|s=FRA
+Jantra Gabrovo|n=Jantra|s=JAN
+Belasica Petrič|n=Belasica|s=BEL
+Marek Dupnica|n=Marek|s=MAR
+Spartak Pleven|n=Spartak Pleven|s=SPP
+Minjor Pernik|n=Minjor|s=MIN
+Vichren Sandanski|n=Vichren|s=VIC
+Ludogorec II|n=Ludogorec II|s=LU2|b=bul-ludogorec
+#3|Treta liga – Jihozápad|Treta liga|rr=2|up=1|55-50
+Rilski Sportist Samokov|n=Rilski Sportist|s=RIL
+Bansko|n=Bansko|s=BAN
+Velbažd Kjustendil|n=Velbažd|s=VEL
+Slivnišky Geroj|n=Slivnišky Geroj|s=SLI
+Sportist Svoge|n=Sportist|s=SPO
+Vitoša Bistrica|n=Vitoša|s=VIT
+Čavdar Etropole|n=Čavdar|s=ČAV
+Akademik Sofie|n=Akademik|s=AKA
+Balkan Botevgrad|n=Balkan|s=BAL
+Struma Simitli|n=Struma|s=STR
+Levski Lom|n=Levski Lom|s=LLO
+Kom Berkovica|n=Kom|s=KOM
+
+@SVN|Slovinsko|3.5,1.3,0.8|L|0.7|CRO,BIH,SRB,AUT,MKD,NGA,MIX
+#1|Prva liga Telemach|1. SNL|rr=4|up=0|69.5-60
+NK Celje|n=Celje|s=CEL|#1d4ed8|#facc15|st=Arena Z'dežele|69.5|id=eu-celje|w=1.2
+Olimpija Lublaň|n=Olimpija|s=OLI|#16a34a|#ffffff|st=Stožice|68.5|w=1.3
+NK Maribor|n=Maribor|s=MAR|#7c3aed|#ffffff|st=Ljudski vrt|67.5|w=1.2
+FC Koper|n=Koper|s=KOP|#facc15|#1d4ed8|st=Bonifika|65.5
+NK Bravo|n=Bravo|s=BRA|#facc15|#0f172a|st=ŽAK|64
+NŠ Mura|n=Mura|s=MUR|#0f172a|#ffffff|st=Fazanerija|63.5
+NK Radomlje|n=Radomlje|s=RAD|#f97316|#0f172a|62
+NK Aluminij|n=Aluminij|s=ALU|#1d4ed8|#ffffff|st=Športni park Kidričevo|61.5
+Nafta 1903 Lendava|n=Nafta|s=NAF|#0f172a|#facc15|60.5
+Brinje Grosuplje|n=Brinje|s=BRI|#dc2626|#ffffff|60
+#2|2. SNL|2. SNL|rr=2|up=1|60-55
+NK Domžale|n=Domžale|s=DOM
+NK Primorje|n=Primorje|s=PRI
+ND Gorica|n=Gorica|s=GOR
+Rudar Velenje|n=Rudar|s=RUD
+Triglav Kranj|n=Triglav|s=TRI
+NK Krka|n=Krka|s=KRK
+Tabor Sežana|n=Tabor|s=TAB
+NK Rogaška|n=Rogaška|s=ROG
+Jadran Dekani|n=Jadran|s=JAD
+Ilirija 1911|n=Ilirija|s=ILI
+NK Dravinja|n=Dravinja|s=DRA
+NK Krško|n=Krško|s=KRŠ
+NK Bilje|n=Bilje|s=BIL
+NK Beltinci|n=Beltinci|s=BEL
+Slovan Lublaň|n=Slovan|s=SLO
+Brežice 1919|n=Brežice|s=BRE
+#3|3. SNL|3. SNL|rr=2|up=2|55-50
+NK Jesenice|n=Jesenice|s=JES
+NK Brda|n=Brda|s=BRD
+NK Tolmin|n=Tolmin|s=TOL
+NK Ankaran|n=Ankaran|s=ANK
+NK Vipava|n=Vipava|s=VIP
+Zarica Kranj|n=Zarica|s=ZAR
+Svoboda Lublaň|n=Svoboda|s=SVO
+NK Šenčur|n=Šenčur|s=ŠEN
+Kety Emmi Bistrica|n=Bistrica|s=BIS
+NK Rakičan|n=Rakičan|s=RAK
+NK Šampion|n=Šampion|s=ŠAM
+NK Zreče|n=Zreče|s=ZRE
+
+@BIH|Bosna a Hercegovina|2.6,1|L|0.75|SRB,CRO,MNE,MKD,SVN,MIX
+#1|WWin liga BiH|Premijer liga|rr=4|up=0|66-57.5
+HŠK Zrinjski Mostar|n=Zrinjski|s=ZRI|#dc2626|#ffffff|st=Pod Bijelim Brijegom|66|w=1.2
+FK Borac Banja Luka|n=Borac|s=BOR|#dc2626|#1d4ed8|st=Gradski stadion|64|id=eu-borac|w=1.2
+FK Sarajevo|n=Sarajevo|s=SAR|#7f1d1d|#ffffff|st=Asim Ferhatović Hase|64.5|w=1.2
+FK Željezničar|n=Željezničar|s=ŽEL|#1d4ed8|#ffffff|st=Grbavica|63
+FK Velež Mostar|n=Velež|s=VEL|#dc2626|#ffffff|st=Rođeni|62.5
+NK Široki Brijeg|n=Široki Brijeg|s=ŠIR|#1d4ed8|#ffffff|st=Pecara|61.5
+FK Radnik Bijeljina|n=Radnik|s=RAD|#1d4ed8|#ffffff|st=Gradski stadion Bijeljina|60
+FK Sloga Doboj|n=Sloga|s=SLO|#dc2626|#1d4ed8|59.5
+NK Čelik Zenica|n=Čelik|s=ČEL|#dc2626|#ffffff|st=Bilino Polje|59
+FK BSK Banja Luka|n=BSK|s=BSK|#1d4ed8|#facc15|58
+#2|Prva liga FBiH|Prva liga FBiH|rr=2|up=1|57.5-52.5
+NK Posušje|n=Posušje|s=POS
+FK Tuzla City|n=Tuzla City|s=TUZ
+FK Igman Konjic|n=Igman|s=IGM
+FK Sloboda Tuzla|n=Sloboda|s=SLB
+GOŠK Gabela|n=GOŠK|s=GOŠ
+NK Travnik|n=Travnik|s=TRA
+FK Budućnost Banovići|n=Budućnost|s=BUD
+NK Zvijezda Gradačac|n=Zvijezda|s=ZVI
+HNK Orašje|n=Orašje|s=ORA
+FK Rudar Kakanj|n=Rudar Kakanj|s=RUD
+NK TOŠK Tešanj|n=TOŠK|s=TOŠ
+FK Bratstvo Gračanica|n=Bratstvo|s=BRA
+NK Vis Simm-Bau|n=Vis Simm-Bau|s=VIS
+NK Jedinstvo Bihać|n=Jedinstvo|s=JED
+FK Goražde|n=Goražde|s=GOR
+FK Mladost Doboj Kakanj|n=Mladost|s=MLA
+
+@KAZ|Kazachstán|6,2.2|L|0.55|RUS,UKR,SRB,BRA,GEO,MKD,NGA,MIX
+#1|Premier liga Kazachstánu|Premier liga|rr=2|up=0|67.5-57
+Kajrat Almaty|n=Kajrat|s=KAJ|#facc15|#0f172a|st=Centrální stadion Almaty|67|id=eu-kairat|w=1.3
+Astana|n=Astana|s=AST|#facc15|#0284c7|st=Astana Arena|67.5|w=1.4
+Ordabasy Šymkent|n=Ordabasy|s=ORD|#1d4ed8|#ffffff|st=Kažymukan Munajtpasov|65.5
+Tobol Kostanaj|n=Tobol|s=TOB|#16a34a|#ffffff|st=Centrální stadion Kostanaj|64.5
+Aktobe|n=Aktobe|s=AKT|#dc2626|#ffffff|st=Centrální stadion Aktobe|64
+Jelimaj Semej|n=Jelimaj|s=JEL|#1d4ed8|#ffffff|62
+Kyzylžar Petropavl|n=Kyzylžar|s=KYZ|#dc2626|#ffffff|61.5
+Okžetpes Kokšetau|n=Okžetpes|s=OKŽ|#1d4ed8|#ffffff|61
+Kajsar Kyzylorda|n=Kajsar|s=KAS|#dc2626|#0f172a|61
+Ženis Astana|n=Ženis|s=ŽEN|#16a34a|#facc15|60.5
+Atyrau|n=Atyrau|s=ATY|#facc15|#1d4ed8|59.5
+Ulytau Žezkazgan|n=Ulytau|s=ULY|#f97316|#0f172a|59
+Turan Turkistán|n=Turan|s=TUR|#1d4ed8|#facc15|58.5
+Irtyš Pavlodar|n=Irtyš|s=IRT|#dc2626|#0f172a|59
+Šachtěr Karaganda|n=Šachtěr|s=ŠAC|#f97316|#0f172a|58
+Žetysu Taldykorgan|n=Žetysu|s=ŽET|#facc15|#16a34a|57.5
+#2|První liga|První liga|rr=2|up=2|57-52
+Kaspij Aktau|n=Kaspij|s=KAP
+Taraz|n=Taraz|s=TAR
+Altaj Öskemen|n=Altaj|s=ALT
+Akžajyk Uralsk|n=Akžajyk|s=AKŽ
+Ekibastuz|n=Ekibastuz|s=EKI
+Arys|n=Arys|s=ARY
+Chan-Tengri Almaty|n=Chan-Tengri|s=CHT
+Jassy Sajram|n=Jassy|s=JAS
+Kyran Šymkent|n=Kyran|s=KYR
+Talas Taraz|n=Talas|s=TAL
+Kajrat-Žastar|n=Kajrat-Žastar|s=KŽA|b=eu-kairat
+Astana-M|n=Astana-M|s=ASM|b=kaz-astana
+
+@AZE|Ázerbájdžán|7,1.8|L|0.5|BRA,COL,POR,ESP,GEO,UKR,NGA,MIX
+#1|Misli Premjer Liqa|Premjer Liqa|rr=3|up=0|72.5-58
+Karabach Agdam|n=Karabach|s=KAR|#0f172a|#ffffff|st=Tofiq Bəhramov|72.5|w=1.5
+* Abdellah Zoubir,M,34,70,FRA; Leandro Andrade,F,26,72,CPV; Marko Janković,M,30,69,MNE; Toral Bayramov,M,24,68; Bahlul Mustafazade,D,28,68
+Sabah Baku|n=Sabah|s=SAB|#1d4ed8|#ffffff|st=Bank Respublika Arena|69|id=eu-sabah|w=1.3
+Neftči Baku|n=Neftči|s=NEF|#0f172a|#ffffff|st=Bakcell Arena|66
+Zira|n=Zira|s=ZIR|#1d4ed8|#ffffff|st=Zira Olympic Sport Complex|64
+Turan Tovuz|n=Turan|s=TUR|#dc2626|#0f172a|64.5
+Araz Nachičevan|n=Araz|s=ARA|#dc2626|#ffffff|63
+Sumgait|n=Sumgait|s=SUM|#1d4ed8|#ffffff|61.5
+Kapaz Gandža|n=Kapaz|s=KAP|#dc2626|#facc15|60
+Šamachy|n=Šamachy|s=ŠAM|#16a34a|#ffffff|59.5
+Gabala|n=Gabala|s=GAB|#dc2626|#0f172a|st=Gabala City Stadium|60.5
+Imišli|n=Imišli|s=IMI|#facc15|#dc2626|58.5
+Šafa Baku|n=Šafa|s=ŠAF|#16a34a|#facc15|58
+#2|První divize|První divize|rr=2|up=1|58-53
+Karvan Jevlach|n=Karvan|s=KRV
+Sabail Baku|n=Sabail|s=SBL
+Mingačevir|n=Mingačevir|s=MIN
+Karadag Lokbatan|n=Karadag|s=KRD
+Baku Sporting|n=Baku Sporting|s=BSP
+Džabrail|n=Džabrail|s=DŽA
+Zakatala|n=Zakatala|s=ZAK
+Difai Agsu|n=Difai|s=DIF
+Šahdag Kusar|n=Šahdag|s=ŠAH
+MOIK Baku|n=MOIK|s=MOI
+Gojgol|n=Gojgol|s=GOJ
+Neftči-2|n=Neftči-2|s=NE2|b=aze-neftci

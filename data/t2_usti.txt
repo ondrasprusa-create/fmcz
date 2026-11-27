@@ -1,0 +1,26 @@
+Tomáš Holý|G|34|CZE
+David Němec|G|26|CZE
+Luka Savić|G|25|SRB
+Andrij Rudenkyj|D|19|UKR
+Lukáš Mráz|D|18|CZE
+Vítek Kuta|D|19|CZE
+David Březina|D|29|CZE
+Nicolas Piralić|D|20|CZE
+Vojtěch Čítek|D|?|CZE
+Tsotne Berelidze|M|20|GEO
+Patrik Goj|M|24|CZE
+Daniel Richter|M|31|CZE
+Tomáš Kott|M|26|CZE
+Solomon Osaghae|M|24|NGA
+Antonín Fantiš|M|34|CZE
+Jonáš Bzura|M|21|CZE
+Bachirou Yaméogo|M|22|BFA
+Ondřej Ullman|M|26|CZE
+Ladislav Kodad|M|28|CZE
+Jan Peterka|M|36|CZE
+Pavel Moulis|M|35|CZE
+Jevon Simons|F|21|NED
+David Černý|F|30|CZE
+Fabrice-Alan Do Marcolino|F|24|GAB
+Franck Idumbo-Muzambo|F|24|BEL
+Yacouba Diarra|F|20|BFA

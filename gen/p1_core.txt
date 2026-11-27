@@ -1,0 +1,473 @@
+//@@SUB
+const SAVE_VERSION = 1;
+const ROUNDS = 22;
+const MAX_SQUAD = 28;
+=>>
+const SAVE_VERSION = 2;
+const MAX_SQUAD = 32;
+//@@REPLACE generateFixtures,computeTable,topScorers
+function topScorers(g, limit = 10, lg = userLeague(g)) {
+  const list = [];
+  (g.leagues[lg] ? g.leagues[lg].clubs : []).forEach((cid) => (g.players[cid] || []).forEach((p) => { if (p.goals > 0) list.push({ ...p, clubId: cid }); }));
+  return list.sort((a, b) => b.goals - a.goals || b.assists - a.assists || a.apps - b.apps).slice(0, limit);
+}
+//@@REPLACE EXPECT,CLUBS,CLUB_BY_ID,PRIZES
+const CLUB_LIST = CLUB_ROWS.split('\n').map((row) => {
+  const [id, name, nick, short, region, color, color2, stadium, base, budget] = row.split('|');
+  return { id, name, nick, short, region, color, color2, stadium: stadium || `hřiště ${nick}`, base: +base, budget: +budget };
+});
+const CLUB_BY_ID = Object.fromEntries(CLUB_LIST.map((c) => [c.id, c]));
+const LEAGUE_BY_ID = Object.fromEntries(LEAGUE_DEFS.map((l) => [l.id, l]));
+const TIER_LABEL = { 1: '1. liga', 2: '2. liga', 3: '3. liga', 4: '4. liga – divize', 5: '5. liga – krajské přebory' };
+const TIER_MEAN = { 1: 67.5, 2: 57.5, 3: 51, 4: 46, 5: 41 };
+const TIER_SPREAD = { 1: [61, 80], 2: [53, 64], 3: [46, 57], 4: [41, 52], 5: [36, 47] };
+const PRIZE_TOP = { 1: 25000000, 2: 5000000, 3: 1200000, 4: 400000, 5: 150000 };
+const REL_ZONE = { 1: 2, 2: 3, 3: 2, 4: 2, 5: 1 };
+const MORAVIA = new Set(['VYS', 'JHM', 'OLK', 'ZLK', 'MSK']);
+const WEST_SCORE = { PLK: 4, KVK: 4, JHC: 3, PHA: 1, STC: 0, ULK: -1, LBK: -3, HKK: -3, PAK: -4, VYS: -4, JHM: -5, OLK: -5, ZLK: -5, MSK: -5 };
+const POOL_ORDER = ['P1', 'P2', 'P3B', 'P3M', 'P4A', 'P4B', 'P4C', 'P4D', 'P4E', 'P4F', ...LEAGUE_DEFS.filter((l) => l.tier === 5).map((l) => l.pool)];
+
+const EXPECT = {
+  titul: { label: 'Boj o titul', tone: 'text-rose-300 bg-rose-400/10 border-rose-400/30' },
+  pohary: { label: 'Evropské poháry', tone: 'text-amber-300 bg-amber-400/10 border-amber-400/30' },
+  postup: { label: 'Postup o soutěž výš', tone: 'text-fuchsia-300 bg-fuchsia-400/10 border-fuchsia-400/30' },
+  horni: { label: 'Horní polovina', tone: 'text-sky-300 bg-sky-400/10 border-sky-400/30' },
+  stred: { label: 'Klidný střed tabulky', tone: 'text-slate-200 bg-slate-400/10 border-slate-400/30' },
+  zachrana: { label: 'Záchrana v soutěži', tone: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/30' },
+};
+
+/* ==========================================================================
+   SVĚT: SOUTĚŽE, POSTUPY A SESTUPY
+   ========================================================================== */
+
+const leagueOf = (g, id) => g.clubs[id].lg;
+const userLeague = (g) => g.clubs[g.clubId].lg;
+const tierOf = (g, id) => LEAGUE_BY_ID[g.clubs[id].lg].tier;
+const roundsOf = (g) => g.fixtures.length;
+const isDetailed = (g, lg) => LEAGUE_BY_ID[lg].tier <= 2 || lg === userLeague(g);
+const leagueRounds = (n) => (n % 2 ? n * 2 : (n - 1) * 2);
+
+function strHash(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+function clubStrength(g, id) {
+  const sq = g.players[id];
+  if (!sq || sq.length < 11) return g.clubs[id].str;
+  const top = sq.map((p) => p.ovr).sort((a, b) => b - a).slice(0, 13);
+  return top.reduce((s, v) => s + v, 0) / top.length;
+}
+
+function roundRobin(ids) {
+  const list = ids.length % 2 ? [...ids, null] : [...ids];
+  const n = list.length;
+  let arr = list;
+  const first = [];
+  for (let r = 0; r < n - 1; r++) {
+    const matches = [];
+    for (let i = 0; i < n / 2; i++) {
+      const t1 = arr[i]; const t2 = arr[n - 1 - i];
+      if (!t1 || !t2) continue;
+      const swap = i === 0 ? r % 2 === 1 : (i + r) % 2 === 1;
+      matches.push(swap ? [t2, t1] : [t1, t2]);
+    }
+    first.push(matches);
+    arr = [arr[0], arr[n - 1], ...arr.slice(1, n - 1)];
+  }
+  return [...first, ...first.map((round) => round.map(([h, a]) => [a, h]))];
+}
+
+const RR_CACHE = new Map();
+function pairingsFor(g, lg) {
+  const key = g.leagues[lg].clubs.join(',');
+  if (!RR_CACHE.has(key)) {
+    if (RR_CACHE.size > 80) RR_CACHE.clear();
+    RR_CACHE.set(key, roundRobin(g.leagues[lg].clubs));
+  }
+  return RR_CACHE.get(key);
+}
+
+function poisson(lambda) {
+  const L = Math.exp(-lambda);
+  let k = 0; let p = 1;
+  do { k++; p *= rnd(); } while (p > L && k < 12);
+  return k - 1;
+}
+
+function quickSim(g, h, a) {
+  const d = (clubStrength(g, h) - clubStrength(g, a)) * 0.075;
+  return [poisson(clamp(1.42 * Math.exp(d), 0.25, 4.5)), poisson(clamp(1.12 * Math.exp(-d), 0.2, 4.2))];
+}
+
+function simulateLeagueRound(g, lg, r) {
+  const L = g.leagues[lg];
+  const P = pairingsFor(g, lg)[r];
+  if (!P || L.res[r]) return;
+  const detailed = isDetailed(g, lg);
+  L.res[r] = P.map(([h, a]) => {
+    if (detailed && g.players[h] && g.players[a]) {
+      const sm = simulateSilentMatch(g, { id: `${lg}-${r}-${h}`, home: h, away: a });
+      applyMatchToPlayers(g, sm);
+      return [sm.score.home, sm.score.away];
+    }
+    return quickSim(g, h, a);
+  });
+}
+
+function computeTable(g, lg = userLeague(g)) {
+  const L = g.leagues[lg];
+  const P = pairingsFor(g, lg);
+  const rows = {};
+  L.clubs.forEach((id) => { rows[id] = { id, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, form: [] }; });
+  L.res.forEach((round, r) => {
+    if (!round) return;
+    round.forEach(([hg, ag], i) => {
+      const pair = P[r] && P[r][i];
+      if (!pair) return;
+      const h = rows[pair[0]]; const a = rows[pair[1]];
+      if (!h || !a) return;
+      h.p++; a.p++; h.gf += hg; h.ga += ag; a.gf += ag; a.ga += hg;
+      if (hg > ag) { h.w++; a.l++; h.pts += 3; h.form.push('V'); a.form.push('P'); } else if (hg < ag) { a.w++; h.l++; a.pts += 3; a.form.push('V'); h.form.push('P'); } else { h.d++; a.d++; h.pts++; a.pts++; h.form.push('R'); a.form.push('R'); }
+    });
+  });
+  return Object.values(rows)
+    .map((r) => ({ ...r, gd: r.gf - r.ga, form: r.form.slice(-5) }))
+    .sort((x, y) => y.pts - x.pts || y.gd - x.gd || y.gf - x.gf || CLUB_BY_ID[x.id].name.localeCompare(CLUB_BY_ID[y.id].name, 'cs'))
+    .map((r, i) => ({ ...r, pos: i + 1 }));
+}
+
+function promoSpots(lg) {
+  const L = LEAGUE_BY_ID[lg];
+  return L.up || 0;
+}
+
+function canPromote(g, id, destTier) {
+  const parent = RESERVE_PARENT[id];
+  if (!parent || !g.clubs[parent]) return true;
+  return tierOf(g, parent) < destTier;
+}
+
+function relegationTarget(g, id, fromPool) {
+  const reg = CLUB_BY_ID[id].region;
+  if (fromPool === 'P1') return 'P2';
+  if (fromPool === 'P2') return MORAVIA.has(reg) ? 'P3M' : 'P3B';
+  if (fromPool === 'P3B' || fromPool === 'P3M') return `P4${REG_DIVIZE[reg]}`;
+  if (fromPool.startsWith('P4')) return `P5${reg}`;
+  return null;
+}
+
+function computeMovements(g) {
+  const tables = {};
+  LEAGUE_DEFS.forEach((L) => { tables[L.id] = computeTable(g, L.id); });
+  const promoted = {};
+  const incoming = {};
+  const relegated = {};
+  const removed = [];
+  const promotedFrom = {};
+  LEAGUE_DEFS.forEach((L) => {
+    if (!L.up) return;
+    const dest = L.tier === 2 ? 'P1' : L.tier === 3 ? 'P2' : L.upTo;
+    const destTier = L.tier - 1;
+    const ups = [];
+    for (const row of tables[L.id]) {
+      if (ups.length >= L.up) break;
+      if (canPromote(g, row.id, destTier)) ups.push(row.id);
+    }
+    ups.forEach((id) => { promoted[id] = dest; promotedFrom[id] = L.id; (incoming[dest] = incoming[dest] || []).push(id); });
+  });
+  const newPools = {};
+  POOL_ORDER.forEach((pool) => {
+    const leagues = LEAGUE_DEFS.filter((l) => l.pool === pool);
+    const target = leagues.reduce((s, l) => s + l.target, 0);
+    const staying = [];
+    leagues.forEach((l) => tables[l.id].forEach((row) => { if (!promoted[row.id]) staying.push({ id: row.id, fromBottom: tables[l.id].length - row.pos }); }));
+    const inc = incoming[pool] || [];
+    let excess = staying.length + inc.length - target;
+    const ranked = [...staying].sort((a, b) => a.fromBottom - b.fromBottom || clubStrength(g, a.id) - clubStrength(g, b.id));
+    const down = [];
+    const tier = leagues[0].tier;
+    if (tier === 5) {
+      excess = Math.max(0, excess);
+      ranked.filter((x) => x.id !== g.clubId).slice(0, excess).forEach((x) => { removed.push(x.id); down.push(x.id); });
+    } else {
+      ranked.slice(0, Math.max(0, excess)).forEach((x) => {
+        let dest = relegationTarget(g, x.id, pool);
+        if (pool.startsWith('P4')) {
+          const div = pool.slice(2);
+          const kids = LEAGUE_DEFS.filter((l) => l.tier === 5 && REG_DIVIZE[l.region] === div);
+          if (!kids.some((l) => l.pool === dest)) {
+            const proj = (l) => tables[l.id].length - tables[l.id].filter((r) => promoted[r.id]).length + (incoming[l.pool] || []).length - l.target;
+            dest = kids.reduce((b, l) => (proj(l) < proj(b) ? l : b), kids[0]).pool;
+          }
+        }
+        relegated[x.id] = dest;
+        (incoming[dest] = incoming[dest] || []).push(x.id);
+        down.push(x.id);
+      });
+    }
+    const downSet = new Set(down);
+    let members = [...staying.map((x) => x.id).filter((id) => !downSet.has(id)), ...inc];
+    if (tier === 5) {
+      const reg = leagues[0].region;
+      const sameDiv = Object.keys(REG_DIVIZE).filter((r) => REG_DIVIZE[r] === REG_DIVIZE[reg]);
+      [reg, ...sameDiv.filter((r) => r !== reg)].forEach((r) => {
+        const outPool = g.outPool[r] || [];
+        while (members.length < target && outPool.length) members.push(outPool.shift());
+      });
+    }
+    if (leagues.length === 1) newPools[leagues[0].id] = members;
+    else {
+      members = members.sort((a, b) => (WEST_SCORE[CLUB_BY_ID[b].region] || 0) - (WEST_SCORE[CLUB_BY_ID[a].region] || 0) || CLUB_BY_ID[a].name.localeCompare(CLUB_BY_ID[b].name, 'cs'));
+      const half = Math.ceil(members.length / leagues.length);
+      leagues.forEach((l, i) => { newPools[l.id] = members.slice(i * half, (i + 1) * half); });
+    }
+  });
+  return { tables, promoted, relegated, removed, newPools, promotedFrom };
+}
+
+function applyMovements(g, mv) {
+  mv.removed.forEach((id) => {
+    const reg = CLUB_BY_ID[id].region;
+    (g.outPool[reg] = g.outPool[reg] || []).push(id);
+    delete g.clubs[id];
+    delete g.players[id];
+    delete g.aiTactics[id];
+  });
+  Object.entries(mv.newPools).forEach(([lg, ids]) => {
+    g.leagues[lg] = { clubs: shuffle(ids), res: [] };
+    ids.forEach((id) => {
+      if (!g.clubs[id]) g.clubs[id] = { lg, str: CLUB_BY_ID[id].base };
+      g.clubs[id].lg = lg;
+    });
+  });
+  Object.keys(g.clubs).forEach((id) => {
+    const c = g.clubs[id];
+    const tier = LEAGUE_BY_ID[c.lg].tier;
+    if (g.players[id]) { c.str = clubStrength(g, id); return; }
+    let s = c.str;
+    if (mv.promoted[id]) s += rand(1.5, 3.5);
+    if (mv.relegated[id]) s -= rand(0.5, 2);
+    s += gauss() * 0.9 + (TIER_MEAN[tier] - s) * 0.12;
+    c.str = Math.round(clamp(s, TIER_SPREAD[tier][0] - 3, TIER_SPREAD[tier][1] + 3) * 10) / 10;
+  });
+}
+
+function hashAge(name) { return 19 + (strHash(name) % 13); }
+
+function realSquad(id, base, used) {
+  const ageAdj = (a) => (a <= 18 ? -8 : a === 19 ? -5.5 : a === 20 ? -4 : a === 21 ? -2.5 : a === 22 ? -1.2 : a <= 25 ? 0 : a <= 29 ? 0.6 : a <= 31 ? 0 : a <= 33 ? -1.2 : -2.8);
+  const POSMAP = { G: 'BR', D: 'OBR', M: 'ZÁL', F: 'ÚTO' };
+  return REAL_SQUADS[id].split(';').map((row) => {
+    const [name, pos, ageS, nat, boost] = row.split('|');
+    const age = ageS ? +ageS : hashAge(name);
+    const noise = ((strHash(name) % 1000) / 1000 - 0.5) * 9;
+    const ovr = clamp(Math.round(base - 1.5 + ageAdj(age) + noise + (+boost || 0)), 30, 92);
+    used.add(name);
+    return makePlayer(POSMAP[pos] || 'ZÁL', base, used, { name, age, ovr, nat: nat || 'CZE' });
+  });
+}
+
+function materializeClub(g, id, used) {
+  if (g.players[id]) return;
+  const base = g.clubs[id].str;
+  let squad = REAL_SQUADS[id] ? realSquad(id, base, used) : generateSquad({ strength: base }, used);
+  if (squad.length > MAX_SQUAD) squad = squad.sort((a, b) => b.ovr - a.ovr).slice(0, MAX_SQUAD);
+  g.players[id] = squad;
+  while (squad.length < 20) squad.push(makePlayer(neededPosition(squad), base - 3, used, { age: randInt(18, 30) }));
+  const style = base >= TIER_MEAN[LEAGUE_BY_ID[g.clubs[id].lg].tier] + 3 ? pick(['bal', 'att']) : base <= TIER_MEAN[LEAGUE_BY_ID[g.clubs[id].lg].tier] - 3 ? pick(['def', 'bal']) : pick(['def', 'bal', 'att']);
+  g.aiTactics[id] = { formation: pick(Object.keys(FORMATIONS)), style };
+}
+
+function materializeActive(g) {
+  const used = allNames(g);
+  Object.keys(g.clubs).forEach((id) => { if (isDetailed(g, g.clubs[id].lg)) materializeClub(g, id, used); });
+}
+
+function computeExpect(g) {
+  const lg = userLeague(g);
+  const L = LEAGUE_BY_ID[lg];
+  const ids = g.leagues[lg].clubs;
+  const n = ids.length;
+  const rank = [...ids].sort((a, b) => clubStrength(g, b) - clubStrength(g, a)).indexOf(g.clubId) + 1;
+  let key; let target;
+  if (L.tier === 1) {
+    if (rank <= 2) { key = 'titul'; target = 2; } else if (rank <= 4) { key = 'pohary'; target = 4; } else if (rank <= 8) { key = 'horni'; target = 8; } else if (rank <= 11) { key = 'stred'; target = 12; } else { key = 'zachrana'; target = n - REL_ZONE[1]; }
+  } else {
+    const up = Math.max(1, promoSpots(lg));
+    const top = Math.ceil(n * 0.35); const mid = Math.ceil(n * 0.65);
+    if (rank <= up) { key = 'postup'; target = up; } else if (rank <= top) { key = 'horni'; target = top + 1; } else if (rank <= mid) { key = 'stred'; target = mid + 1; } else { key = 'zachrana'; target = n - REL_ZONE[L.tier]; }
+  }
+  return { key, label: EXPECT[key].label, tone: EXPECT[key].tone, target, rank };
+}
+
+function financeBase(g) {
+  const tier = LEAGUE_BY_ID[userLeague(g)].tier;
+  const ref = (TIER_MEAN[tier] * 2 + clubStrength(g, g.clubId)) / 3;
+  return 22 * calcWage(ref);
+}
+
+function prizeFor(tier, pos, n) {
+  return Math.round((PRIZE_TOP[tier] * (0.15 + 0.85 * (1 - (pos - 1) / Math.max(1, n - 1)))) / 10000) * 10000;
+}
+
+function initWorld() {
+  const clubs = {};
+  const leagues = {};
+  LEAGUE_DEFS.forEach((L) => {
+    leagues[L.id] = { clubs: shuffle(INITIAL_LEAGUES[L.id]), res: [] };
+    INITIAL_LEAGUES[L.id].forEach((id) => { clubs[id] = { lg: L.id, str: CLUB_BY_ID[id].base }; });
+  });
+  return { clubs, leagues };
+}
+
+function leagueFixtures(g) {
+  return pairingsFor(g, userLeague(g)).map((round) => round.map(([home, away]) => ({ id: uid(), home, away, played: false, hg: null, ag: null, scorers: [] })));
+}
+
+function finishWorldSeason(g) {
+  const maxR = Math.max(...LEAGUE_DEFS.map((L) => leagueRounds(g.leagues[L.id].clubs.length)));
+  for (let r = 0; r < maxR; r++) LEAGUE_DEFS.forEach((L) => { if (L.id !== userLeague(g)) simulateLeagueRound(g, L.id, r); });
+}
+//@@REPLACE calcWage
+const calcWage = (ovr) => Math.max(400, Math.round((2500 * Math.pow(1.105, ovr - 50)) / 100) * 100);
+//@@REPLACE calcValue
+function calcValue(ovr, age) {
+  const af = age <= 20 ? 1.45 : age <= 23 ? 1.3 : age <= 27 ? 1.1 : age <= 29 ? 0.95 : age <= 31 ? 0.75 : age <= 33 ? 0.5 : 0.3;
+  const v = 350000 * Math.pow(1.15, ovr - 50) * af;
+  return Math.max(10000, Math.round(v / (v >= 1e6 ? 50000 : 5000)) * (v >= 1e6 ? 50000 : 5000));
+}
+//@@SUB
+  const ovr = clamp(Math.round(opts.ovr ?? base + gauss() * 5 + ageAdj), 50, 90);
+=>>
+  const ovr = clamp(Math.round(opts.ovr ?? base + gauss() * 5 + ageAdj), 30, 92);
+//@@SUB
+    p.ovr = clamp(p.ovr + randInt(5, 8), 50, 90);
+=>>
+    p.ovr = clamp(p.ovr + randInt(5, 8), 30, 92);
+//@@REPLACE refillSquad
+function refillSquad(g, clubId, min = 18) {
+  const squad = g.players[clubId];
+  if (!squad) return;
+  const used = allNames(g);
+  const base = g.clubs[clubId] ? g.clubs[clubId].str : 50;
+  while (squad.length < min) squad.push(makePlayer(neededPosition(squad), base - 6, used, { age: randInt(17, 20) }));
+}
+//@@REPLACE marketFree,marketLeague,marketAbroad
+function userTierMean(g) { return TIER_MEAN[LEAGUE_BY_ID[userLeague(g)].tier]; }
+
+function marketFree(g, used) {
+  const pos = pick(['BR', 'OBR', 'OBR', 'ZÁL', 'ZÁL', 'ÚTO', 'ÚTO']);
+  const young = rnd() < 0.35;
+  const t = userTierMean(g);
+  const p = makePlayer(pos, young ? rand(t - 9, t) : rand(t - 6, t + 5), used, { age: young ? randInt(18, 21) : randInt(29, 34) });
+  p.wage = Math.round((p.wage * 1.25) / 100) * 100;
+  return { id: uid(), player: p, source: 'free', clubId: null, sourceName: 'Volný hráč', price: 0 };
+}
+
+function marketLeague(g, taken) {
+  const myTier = LEAGUE_BY_ID[userLeague(g)].tier;
+  const ai = Object.keys(g.players).filter((id) => id !== g.clubId && g.clubs[id] && Math.abs(tierOf(g, id) - myTier) <= 1);
+  if (!ai.length) return null;
+  for (let tries = 0; tries < 30; tries++) {
+    const cid = pick(ai);
+    const squad = g.players[cid];
+    if (squad.length <= 18) continue;
+    const cands = squad.filter((p) => p.injury === 0 && !taken.has(p.id));
+    if (!cands.length) continue;
+    const p = pick(cands);
+    taken.add(p.id);
+    const mult = tierOf(g, cid) < myTier ? rand(1.3, 1.7) : rand(1.1, 1.4);
+    return { id: uid(), player: clone(p), source: 'league', clubId: cid, sourceName: `${CLUB_BY_ID[cid].name} (${LEAGUE_BY_ID[g.clubs[cid].lg].short})`, price: Math.max(10000, Math.round((p.value * mult) / 10000) * 10000) };
+  }
+  return null;
+}
+
+function marketAbroad(g, used) {
+  const f = pick(FOREIGN);
+  const pos = pick(['BR', 'OBR', 'OBR', 'ZÁL', 'ZÁL', 'ÚTO', 'ÚTO']);
+  const t = userTierMean(g);
+  const p = makePlayer(pos, rand(t - 4, t + 11), used, { first: f.first, last: f.last, nat: f.country });
+  return { id: uid(), player: p, source: 'abroad', clubId: null, sourceName: `${f.club} (${f.country})`, price: Math.max(10000, Math.round((p.value * rand(1.15, 1.5)) / 10000) * 10000) };
+}
+//@@SUB
+  const buyer = toClubId ? CLUB_BY_ID[toClubId] : rnd() < 0.6 ? pick(CLUBS.filter((c) => c.id !== g.clubId && g.players[c.id].length < 26)) : null;
+  if (buyer) { p.morale = 70; p.bench = 0; g.players[buyer.id].push(p); dest = buyer.name; } else { const f = pick(FOREIGN); dest = `${f.club} (${f.country})`; }
+=>>
+  const candidates = Object.keys(g.players).filter((id) => id !== g.clubId && g.clubs[id] && g.players[id].length < 28 && Math.abs(tierOf(g, id) - tierOf(g, g.clubId)) <= 1);
+  const buyerId = toClubId && g.players[toClubId] ? toClubId : !toClubId && candidates.length && rnd() < 0.6 ? pick(candidates) : null;
+  if (buyerId) { p.morale = 70; p.bench = 0; g.players[buyerId].push(p); dest = CLUB_BY_ID[buyerId].name; } else { const f = pick(FOREIGN); dest = toClubId ? CLUB_BY_ID[toClubId].name : `${f.club} (${f.country})`; }
+//@@SUB
+  const buyer = pick(CLUBS.filter((c) => c.id !== g.clubId));
+  const amount = Math.round((p.value * rand(1.05, 1.55)) / 50000) * 50000;
+  addMsg(g, 'nabidka', `Nabídka na hráče: ${p.name}`, `Klub ${buyer.name} projevil zájem o hráče ${p.name} (${POS_LABEL[p.pos].toLowerCase()}, OVR ${p.ovr}, tržní hodnota ${fmtFull(p.value)}).\n\nNabízí ${fmtFull(amount)}. Nabídka platí do ${Math.min(ROUNDS, g.round + 3)}. kola.`, { offer: { playerId: p.id, clubId: buyer.id, amount, status: 'pending', expires: g.round + 2 } });
+=>>
+  const myTier = tierOf(g, g.clubId);
+  const buyers = Object.keys(g.players).filter((id) => id !== g.clubId && g.clubs[id] && tierOf(g, id) <= myTier && tierOf(g, id) >= myTier - 1 && clubStrength(g, id) >= p.ovr - 6);
+  if (!buyers.length) return;
+  const buyer = CLUB_BY_ID[pick(buyers)];
+  const amount = Math.max(10000, Math.round((p.value * rand(1.05, 1.55)) / 10000) * 10000);
+  addMsg(g, 'nabidka', `Nabídka na hráče: ${p.name}`, `Klub ${buyer.name} projevil zájem o hráče ${p.name} (${POS_LABEL[p.pos].toLowerCase()}, OVR ${p.ovr}, tržní hodnota ${fmtFull(p.value)}).\n\nNabízí ${fmtFull(amount)}. Nabídka platí do ${Math.min(roundsOf(g), g.round + 3)}. kola.`, { offer: { playerId: p.id, clubId: buyer.id, amount, status: 'pending', expires: g.round + 2 } });
+//@@REPLACE pushEvent
+function pushEvent(m, kind, side, text, data = null) {
+  if (m.silent) return;
+  m.events.push({ id: m.events.length + 1, minute: m.minute, kind, side, text, ...(data || {}) });
+}
+//@@SUB
+  pushEvent(m, 'goal', side, `${base}${assist ? ` Asistence: ${assist.name}.` : ''} Stav ${m.score.home}:${m.score.away}.`);
+=>>
+  pushEvent(m, 'goal', side, `${base}${assist ? ` Asistence: ${assist.name}.` : ''} Stav ${m.score.home}:${m.score.away}.`, { p: shooter.id, a: assist ? assist.id : null, pen });
+//@@SUB
+    pushEvent(m, 'red', side, `Druhá žlutá a tím i červená! ${pl.name} (${T.nick}) musí opustit hřiště.`);
+=>>
+    pushEvent(m, 'red', side, `Druhá žlutá a tím i červená! ${pl.name} (${T.nick}) musí opustit hřiště.`, { p: pl.id });
+//@@SUB
+  } else pushEvent(m, 'yellow', side, `Žlutá karta: ${pl.name} (${T.nick}) za ${reason}.`);
+=>>
+  } else pushEvent(m, 'yellow', side, `Žlutá karta: ${pl.name} (${T.nick}) za ${reason}.`, { p: pl.id });
+//@@SUB
+  pushEvent(m, 'red', side, `Červená karta! ${pl.name} (${T.nick}) byl vyloučen za surový zákrok.`);
+=>>
+  pushEvent(m, 'red', side, `Červená karta! ${pl.name} (${T.nick}) byl vyloučen za surový zákrok.`, { p: pl.id });
+//@@SUB
+      pushEvent(m, 'save', side, tpl(SAVE_T, { p: shooter.name, gk: gk ? gk.name : 'improvizovaný brankář' }));
+=>>
+      pushEvent(m, 'save', side, tpl(SAVE_T, { p: shooter.name, gk: gk ? gk.name : 'improvizovaný brankář' }), { p: shooter.id, a: assist ? assist.id : null, q: gk ? gk.id : null });
+//@@SUB
+    if (rnd() < 0.09) pushEvent(m, 'post', side, tpl(POST_T, { p: shooter.name }));
+    else pushEvent(m, 'miss', side, tpl(MISS_T, { p: shooter.name }));
+=>>
+    if (rnd() < 0.09) pushEvent(m, 'post', side, tpl(POST_T, { p: shooter.name }), { p: shooter.id, a: assist ? assist.id : null });
+    else pushEvent(m, 'miss', side, tpl(MISS_T, { p: shooter.name }), { p: shooter.id, a: assist ? assist.id : null });
+//@@SUB
+  pushEvent(m, 'penalty', side, `Penalta pro tým ${T.nick}! ${fouler.name} fauloval ve vápně.`);
+=>>
+  pushEvent(m, 'penalty', side, `Penalta pro tým ${T.nick}! ${fouler.name} fauloval ve vápně.`, { p: taker.id, q: fouler.id });
+//@@SUB
+    pushEvent(m, 'save', side, `${gk ? gk.name : 'Brankář'} penaltu chytá! ${taker.name} neuspěl.`);
+  } else pushEvent(m, 'miss', side, `${taker.name} poslal penaltu vedle branky!`);
+=>>
+    pushEvent(m, 'save', side, `${gk ? gk.name : 'Brankář'} penaltu chytá! ${taker.name} neuspěl.`, { p: taker.id, q: gk ? gk.id : null, pen: true });
+  } else pushEvent(m, 'miss', side, `${taker.name} poslal penaltu vedle branky!`, { p: taker.id, pen: true });
+//@@SUB
+  pushEvent(m, 'play', side, tpl(FILLER_T, { p: surname(p.name), q: surname(q.name), t: T.nick }));
+=>>
+  pushEvent(m, 'play', side, tpl(FILLER_T, { p: surname(p.name), q: surname(q.name), t: T.nick }), { p: p.id, q: q.id });
+//@@SUB
+  pushEvent(m, 'injury', side, `${pl.name} (${T.nick}) zůstal ležet na trávníku a drží se za ${pick(BODY_PARTS)}. Vypadá to na zranění.`);
+=>>
+  pushEvent(m, 'injury', side, `${pl.name} (${T.nick}) zůstal ležet na trávníku a drží se za ${pick(BODY_PARTS)}. Vypadá to na zranění.`, { p: pl.id });
+//@@SUB
+  m.stats[side].fouls += 1;
+  const pl = weightedPick(act, (e) => (FOUL_W[e.slot] || 1) * (e.yellow ? 0.3 : 1));
+  const r = rnd();
+=>>
+  m.stats[side].fouls += 1;
+  const pl = weightedPick(act, (e) => (FOUL_W[e.slot] || 1) * (e.yellow ? 0.3 : 1));
+  if (!m.silent) m.fouls = [...(m.fouls || []).slice(-30), { minute: m.minute, side, p: pl.id }];
+  const r = rnd();
+//@@SUB
+  const onT = clamp(0.36 + (sEff - 65) / 200, 0.25, 0.55);
+=>>
+  const onT = clamp(0.37 + (sEff - gEff) / 160, 0.25, 0.55);

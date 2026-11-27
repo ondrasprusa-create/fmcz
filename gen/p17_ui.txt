@@ -1,0 +1,316 @@
+//@@REPLACE fmtMoney
+function fmtMoney(v) {
+  const abs = Math.abs(v);
+  const sign = v < 0 ? '−' : '';
+  if (abs >= 1e9) return `${sign}${(abs / 1e9).toLocaleString('cs-CZ', { maximumFractionDigits: abs >= 1e11 ? 0 : 1 })} mld. Kč`;
+  if (abs >= 1e6) return `${sign}${(abs / 1e6).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} mil. Kč`;
+  if (abs >= 1e3) return `${sign}${Math.round(abs / 1e3).toLocaleString('cs-CZ')} tis. Kč`;
+  return `${sign}${Math.round(abs)} Kč`;
+}
+//@@SUB
+  if (L.tier === 1) return rank <= 2 ? 'titul' : rank <= 4 ? 'pohary' : rank <= 8 ? 'horni' : rank <= 11 ? 'stred' : 'zachrana';
+=>>
+  if (L.tier === 1) return rank <= 2 ? 'titul' : rank <= 4 ? (accessOf(L.country) === 'X' ? 'spice' : 'pohary') : rank <= 8 ? 'horni' : rank <= 11 ? 'stred' : 'zachrana';
+//@@REPLACE StartScreen
+const squadKind = (id) => (EURO_SQUADS[id] || REAL_SQUADS[id] ? 'skutečný' : WORLD_STARS[id] ? 'hvězdy' : 'generovaný');
+const leaguesOf = (cc) => LEAGUE_DEFS.filter((l) => l.country === cc);
+function tierName(cc, t) {
+  if (cc === 'CZE') return TIER_LABEL[t];
+  const L = LEAGUE_DEFS.find((l) => l.country === cc && l.tier === t);
+  return L ? `${t}. · ${L.short}` : `${t}. liga`;
+}
+function clubPlace(c) {
+  if (!c.world) return `${REGION_NAMES[c.region] || ''}${c.stadium.startsWith('hřiště') ? '' : ` · ${c.stadium}`}`;
+  return `${countryName(c.country)}${c.genStadium ? '' : ` · ${c.stadium}`}`;
+}
+function StartScreen({ onStart }) {
+  const [name, setName] = useState('');
+  const [nat, setNat] = useState('CZE');
+  const [spec, setSpec] = useState('taktik');
+  const [cc, setCc] = useState('CZE');
+  const [tier, setTier] = useState(1);
+  const [lg, setLg] = useState('L1');
+  const [sel, setSel] = useState(null);
+  const club = sel ? CLUB_BY_ID[sel] : null;
+  const tiers = [...new Set(leaguesOf(cc).map((l) => l.tier))].sort((a, b) => a - b);
+  const tierLeagues = leaguesOf(cc).filter((l) => l.tier === tier);
+  const ids = [...INITIAL_LEAGUES[lg]].sort((a, b) => CLUB_BY_ID[b].base - CLUB_BY_ID[a].base);
+  const chooseCountry = (x) => { setCc(x); setTier(1); setLg(topLeagueOf(x)); setSel(null); };
+  const chooseTier = (t) => { setTier(t); const first = leaguesOf(cc).find((l) => l.tier === t); setLg(first.id); setSel(null); };
+  const nameOk = name.trim().length >= 2;
+  const ready = !!sel && nameOk;
+  const start = () => { if (ready) onStart(sel, name.trim(), nat, spec); };
+  const S = MGR_SPECS[spec];
+  const L = LEAGUE_BY_ID[lg];
+  const nRounds = (ids.length % 2 ? ids.length : ids.length - 1) * (L.rr || 2);
+  const access = ACCESS[accessOf(cc)] || [];
+  const chip = (on) => `rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${on ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/60' : 'bg-slate-800/70 text-slate-300 hover:bg-slate-700/70 hover:text-white'}`;
+  return (
+    <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 sm:px-6">
+      <div className="mb-6">
+        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-sm font-medium text-emerald-300">
+          <Trophy className="h-4 w-4" /> Kariérní režim · {COUNTRY_LIST.length} zemí · {LEAGUE_DEFS.length} soutěží · 2026/27
+        </div>
+        <h1 className="fm-display text-5xl font-bold leading-none text-white sm:text-6xl">Fotbalový manažer</h1>
+        <p className="mt-3 max-w-3xl text-base text-slate-400">Vytvoř si trenéra, vyber si jeden z {CLUB_LIST.length.toLocaleString('cs-CZ')} skutečných klubů – od Premier League, LaLigy a Bundesligy přes Chance Ligu až po krajské přebory – a veď ho den po dni: letní příprava, liga, poháry, přestupní okna i tiskové konference. Hra se průběžně ukládá do prohlížeče.</p>
+      </div>
+
+      <section className={`${cardCls} mb-7 p-4 sm:p-5`} aria-labelledby="mgr-title">
+        <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 id="mgr-title" className="fm-display flex items-center gap-2 text-2xl font-bold text-white"><UserRound className="h-5 w-5 text-emerald-300" />Profil trenéra</h2>
+          <span className="text-sm text-slate-400">Krok 1 ze 2</span>
+        </div>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="space-y-3 lg:col-span-4">
+            <div>
+              <label htmlFor="manager-name" className="mb-1.5 block text-sm font-medium text-slate-300">Jméno a příjmení</label>
+              <input id="manager-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={28} placeholder="např. Karel Brückner ml." autoComplete="off" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-base text-white placeholder-slate-600 focus:border-emerald-500 focus:outline-none" />
+            </div>
+            <div>
+              <label htmlFor="manager-nat" className="mb-1.5 block text-sm font-medium text-slate-300">Národnost</label>
+              <select id="manager-nat" value={nat} onChange={(e) => setNat(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-base text-white focus:border-emerald-500 focus:outline-none">
+                {MGR_NATS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+              </select>
+            </div>
+            <div className="flex items-center gap-3 rounded-xl bg-black/30 p-3">
+              <span className="fm-display grid h-12 w-12 shrink-0 place-items-center rounded-full bg-emerald-500 text-lg font-bold text-slate-950">{nameOk ? initials(name) : '?'}</span>
+              <div className="min-w-0">
+                <div className="truncate font-semibold text-white">{nameOk ? name.trim() : 'Nový trenér'}</div>
+                <div className="truncate text-xs text-slate-400">{NAT_NAME[nat]} · {S.label}</div>
+              </div>
+            </div>
+          </div>
+          <div className="lg:col-span-8">
+            <div className="mb-1.5 text-sm font-medium text-slate-300" id="spec-label">Trenérská specializace</div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-labelledby="spec-label">
+              {Object.entries(MGR_SPECS).map(([k, s]) => {
+                const Icon = s.icon; const on = spec === k;
+                return (
+                  <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setSpec(k)} className={`flex flex-col rounded-xl border p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${on ? 'border-emerald-400 bg-emerald-500/10 ring-2 ring-emerald-400/30' : 'border-slate-700 bg-slate-900/60 hover:border-slate-500'}`}>
+                    <span className="flex items-center gap-2"><span className={`grid h-9 w-9 place-items-center rounded-lg bg-white/5 ${s.tone}`}><Icon className="h-5 w-5" /></span><span className="fm-display text-lg font-bold text-white">{s.label}</span>{on && <Check className="ml-auto h-4 w-4 text-emerald-400" />}</span>
+                    <span className="mt-2 block text-xs text-slate-400">{s.desc}</span>
+                    <span className="mt-2 block space-y-1 text-xs text-slate-300">{s.perks.map((x) => <span key={x} className="flex gap-1.5"><Check className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />{x}</span>)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="fm-display text-2xl font-bold text-white">Výběr klubu</h2>
+        <span className="text-sm text-slate-400">Krok 2 ze 2</span>
+      </div>
+      <section className={`${cardCls} mb-4 space-y-3 p-3 sm:p-4`} aria-label="Země a soutěž">
+        {COUNTRY_GROUPS.map((G) => (
+          <div key={G.label} className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
+            <div className="flex shrink-0 items-center gap-1.5 pt-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 sm:w-16"><Globe className="h-3.5 w-3.5" />{G.label}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {G.codes.map((x) => (
+                <button key={x} type="button" onClick={() => chooseCountry(x)} aria-pressed={cc === x} className={chip(cc === x)}>{countryName(x)}</button>
+              ))}
+            </div>
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2 border-t border-white/5 pt-3">
+          {tiers.map((t) => (
+            <button key={t} type="button" onClick={() => chooseTier(t)} className={`rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${tier === t ? 'border-emerald-400 bg-emerald-500/15 text-emerald-200' : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'}`}>
+              {tierName(cc, t)}
+            </button>
+          ))}
+        </div>
+        {tierLeagues.length > 1 && (
+          <div className="flex flex-wrap gap-1.5">
+            {tierLeagues.map((l) => (
+              <button key={l.id} type="button" onClick={() => { setLg(l.id); setSel(null); }} className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${lg === l.id ? 'bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50' : 'bg-slate-800/70 text-slate-400 hover:text-white'}`}>
+                {l.short}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="fm-display text-xl font-bold text-white">{L.full}</h3>
+        <span className="text-sm text-slate-400">{countryName(cc)} · {tier}. úroveň · {ids.length} týmů · {nRounds} kol{L.up ? ` · postupuje ${L.up === 1 ? 'vítěz' : `${L.up} nejlepších`}` : ''}{tier === 1 && !access.length ? ' · bez evropských pohárů' : ''}{L.up === 0 && tier > 1 ? ' · uzavřená soutěž bez postupu' : ''}</span>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {ids.map((id) => {
+          const c = CLUB_BY_ID[id];
+          const ek = previewExpect(lg, id);
+          const exp = EXPECT[ek];
+          const isSel = sel === id;
+          const kind = squadKind(id);
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSel(id)}
+              aria-pressed={isSel}
+              className={`group relative overflow-hidden rounded-2xl border p-4 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${isSel ? 'border-emerald-400 bg-slate-800/80 ring-2 ring-emerald-400/40' : 'border-slate-800 bg-slate-900/70 hover:border-slate-600 hover:bg-slate-800/60'}`}
+            >
+              <div className="absolute inset-y-0 left-0 w-1" style={{ background: c.color }} />
+              <div className="flex items-start gap-3">
+                <ClubBadge club={c} size="md" />
+                <div className="min-w-0 flex-1">
+                  <div className="fm-display truncate text-lg font-bold leading-tight text-white">{c.name}</div>
+                  <div className="truncate text-xs text-slate-400">{clubPlace(c)}</div>
+                </div>
+                {isSel && <Check className="h-5 w-5 shrink-0 text-emerald-400" />}
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-lg bg-slate-950/60 py-1.5"><div className="text-xs text-slate-500">Pokladna</div><div className="fm-display text-base font-bold text-emerald-300">{fmtMoney(c.budget).replace(' Kč', '')}</div></div>
+                <div className="rounded-lg bg-slate-950/60 py-1.5"><div className="text-xs text-slate-500">Síla</div><div className="fm-display text-base font-bold text-sky-300">{Math.round(c.base)}</div></div>
+                <div className="rounded-lg bg-slate-950/60 py-1.5"><div className="text-xs text-slate-500">Kádr</div><div className={`fm-display text-sm font-bold leading-6 ${kind === 'generovaný' ? 'text-slate-300' : 'text-amber-300'}`}>{kind}</div></div>
+              </div>
+              <div className={`mt-3 inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold ${exp.tone}`}><Flag className="h-3 w-3" />{exp.label}</div>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-4 text-xs text-slate-500">Kádr „skutečný“ = celá soupiska podle reality, „hvězdy“ = skutečné klíčové hráče doplňují generovaní hráči odpovídající národnosti, „generovaný“ = celý kádr je vytvořený hrou. Mzdy, rozpočty a příjmy odpovídají úrovni dané země a soutěže, peníze se počítají v Kč.</p>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-slate-950/90 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
+          {club ? <ClubBadge club={club} size="md" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/5"><Shield className="h-5 w-5 text-slate-500" /></span>}
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-semibold text-white">{nameOk ? name.trim() : 'Zadej jméno trenéra'} · {S.label}</div>
+            <div className="truncate text-xs text-slate-400">{NAT_NAME[nat]} · {club ? `${club.name} (${L.short}, ${countryName(cc)})` : 'zatím bez klubu'}</div>
+          </div>
+          <button type="button" disabled={!ready} onClick={start} className={`${btnPrimary} shrink-0`}>
+            <Play className="h-4 w-4" /><span className="hidden sm:inline">{!nameOk ? 'Nejdřív zadej jméno' : !club ? 'Vyber si klub' : `Převzít ${club.name}`}</span><span className="sm:hidden">{ready ? 'Převzít klub' : !nameOk ? 'Zadej jméno' : 'Vyber klub'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+//@@SUB
+  const rel = REL_ZONE[L.tier];
+  const zone = (pos) => {
+    if (L.tier === 1) return pos === 1 ? 'bg-amber-400' : pos <= 4 ? 'bg-sky-400' : pos > table.length - rel ? 'bg-rose-500' : 'bg-transparent';
+=>>
+  const rel = relZone(lg);
+  const euroN = L.country === 'CZE' ? 4 : (ACCESS[accessOf(L.country)] || []).length;
+  const zone = (pos) => {
+    if (L.tier === 1) return pos === 1 ? 'bg-amber-400' : pos <= euroN ? 'bg-sky-400' : pos > table.length - rel ? 'bg-rose-500' : 'bg-transparent';
+//@@SUB
+  const pickLeague = (id) => { setLg(id); setTier(LEAGUE_BY_ID[id].tier); setViewRound(Math.min(game.round, leagueRounds(game.leagues[id].clubs.length) - 1)); };
+  const tierLeagues = LEAGUE_DEFS.filter((l) => l.tier === tier);
+=>>
+  const pickLeague = (id) => { setLg(id); setTier(LEAGUE_BY_ID[id].tier); setViewRound(Math.min(game.round, pairingsFor(game, id).length - 1)); };
+  const tierLeagues = LEAGUE_DEFS.filter((l) => l.tier === tier && l.country === L.country);
+  const tiers = [...new Set(leaguesOf(L.country).map((l) => l.tier))].sort((a, b) => a - b);
+  const pickCountry = (x) => pickLeague(x === LEAGUE_BY_ID[myLg].country ? myLg : topLeagueOf(x));
+//@@SUB
+          {[1, 2, 3, 4, 5].map((t) => (
+            <button key={t} type="button" onClick={() => { setTier(t); pickLeague(t === LEAGUE_BY_ID[myLg].tier ? myLg : LEAGUE_DEFS.find((l) => l.tier === t).id); }} className={`rounded-lg px-2.5 py-1.5 text-sm font-semibold ${tier === t ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50' : 'text-slate-300 hover:bg-slate-800'}`}>{TIER_LABEL[t]}</button>
+          ))}
+=>>
+          <select value={L.country} onChange={(e) => pickCountry(e.target.value)} aria-label="Země" className="max-w-[11rem] rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm font-semibold text-slate-100">
+            {COUNTRY_GROUPS.map((G) => <optgroup key={G.label} label={G.label}>{G.codes.map((x) => <option key={x} value={x}>{countryName(x)}{x === LEAGUE_BY_ID[myLg].country ? ' ★' : ''}</option>)}</optgroup>)}
+          </select>
+          {tiers.map((t) => (
+            <button key={t} type="button" onClick={() => { setTier(t); pickLeague(t === LEAGUE_BY_ID[myLg].tier && L.country === LEAGUE_BY_ID[myLg].country ? myLg : leaguesOf(L.country).find((l) => l.tier === t).id); }} className={`rounded-lg px-2.5 py-1.5 text-sm font-semibold ${tier === t ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50' : 'text-slate-300 hover:bg-slate-800'}`}>{tierName(L.country, t)}</button>
+          ))}
+//@@SUB
+                <span className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-full bg-sky-400" />Evropské poháry</span>
+=>>
+                {euroN > 0 && <span className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-full bg-sky-400" />Evropské poháry</span>}
+//@@SUB
+            <span className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-full bg-rose-500" />Sestupové pásmo{L.tier >= 3 ? ' (počet sestupujících se řídí postupy a sestupy z vyšších soutěží)' : ''}</span>
+=>>
+            {rel > 0 ? <span className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-full bg-rose-500" />Sestupové pásmo{L.tier >= 3 && L.country === 'CZE' ? ' (počet sestupujících se řídí postupy a sestupy z vyšších soutěží)' : ''}</span> : <span>{LEAGUE_DEFS.some((x) => x.upTo === L.pool) ? 'Bez sestupu (uzavřená soutěž)' : 'Bez sestupu – nejnižší soutěž této země ve hře'}</span>}
+//@@SUB
+  const L = info.lg ? LEAGUE_BY_ID[info.lg] : { full: `${c.country || ''} · evropský klub` };
+=>>
+  const L = info.lg ? LEAGUE_BY_ID[info.lg] : { full: `${countryName(c.country || '')} · evropský klub` };
+//@@SUB
+          <div>{L.full}{c.region ? ` · ${REGION_NAMES[c.region]}` : ''}</div>
+          <div className="text-slate-400">{c.stadium.startsWith('hřiště') ? 'Domácí hřiště klubu' : c.stadium}
+=>>
+          <div>{L.full}{c.region ? ` · ${REGION_NAMES[c.region]}` : c.world && info.lg ? ` · ${countryName(c.country)}` : ''}</div>
+          <div className="text-slate-400">{c.stadium.startsWith('hřiště') || c.genStadium ? 'Domácí hřiště klubu' : c.stadium}
+//@@SUB
+        <p className="rounded-xl border border-slate-800 bg-slate-950/50 p-4 text-sm text-slate-400">{c.euro ? 'Soupisku evropského klubu uvidíš, jakmile vás los svede dohromady – načte se před vaším vzájemným zápasem.' : 'Soupiska tohoto klubu se v nižší soutěži nesleduje podrobně – zápasy se počítají podle celkové síly týmu. Podrobný kádr se vytvoří, jakmile se klub dostane do 1. nebo 2. ligy nebo do tvé soutěže.'}</p>
+=>>
+        <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4 text-sm text-slate-400">
+          <p>Zápasy tohoto klubu se zatím počítají podle celkové síly týmu – podrobně se sleduje jen tvoje soutěž a 1. a 2. liga tvé země.{WORLD_STARS[clubId] || EURO_SQUADS[clubId] || REAL_SQUADS[clubId] ? ' Klub má v databázi skutečné hráče.' : ''}</p>
+          {act && <button type="button" onClick={() => act((g) => { materializeClub(g, clubId, allNames(g)); })} className={`${btnGhost} mt-3`}><Users className="h-4 w-4" />Načíst soupisku</button>}
+        </div>
+//@@SUB
+            {LEAGUE_DEFS.map((L) => <option key={L.id} value={L.id}>{L.full}</option>)}
+=>>
+            {leaguesOf(userNation(game)).map((L) => <option key={L.id} value={L.id}>{L.full}</option>)}
+//@@SUB
+  const countries = [...new Set(EURO_LIST.map((c) => c.country))].sort();
+  const forList = EURO_LIST.filter((c) => country === 'vse' || c.country === country).map((c) => c.id);
+=>>
+  const uc = userNation(game);
+  const countries = [...new Set([...COUNTRY_LIST, ...EURO_LIST.map((c) => c.country)])].filter((x) => x !== uc).sort((a, b) => countryName(a).localeCompare(countryName(b), 'cs'));
+  const forList = country === 'vse' ? EURO_LIST.filter((c) => c.country !== uc).map((c) => c.id) : [...new Set([...Object.keys(game.clubs).filter((id) => clubNation(id) === country && !RESERVE_PARENT[id] && LEAGUE_BY_ID[game.clubs[id].lg].tier <= 2), ...EURO_LIST.filter((c) => c.country === country).map((c) => c.id)])];
+//@@SUB
+            {countries.map((c) => <option key={c} value={c}>{c}</option>)}
+=>>
+            {countries.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}
+//@@SUB
+              <span className="shrink-0 text-xs text-slate-500">{CLUB_BY_ID[id].country || LEAGUE_BY_ID[game.clubs[id].lg].short}</span>
+=>>
+              <span className="shrink-0 text-xs text-slate-500">{kind === 'for' ? countryName(clubNation(id)) : LEAGUE_BY_ID[game.clubs[id].lg].short}</span>
+//@@SUB
+  const cz = [T.a, T.b].some((id) => id && !id.startsWith('eu-'));
+=>>
+  const cz = [T.a, T.b].some((id) => isHome(game, id));
+//@@SUB
+const cz = !r.id.startsWith('eu-');
+=>>
+const cz = isHome(game, r.id);
+//@@SUB
+!id.startsWith('eu-') ? 'font-semibold text-sky-200'
+=>>
+isHome(game, id) ? 'font-semibold text-sky-200'
+//@@SUB
+            <SectionTitle icon={Flag}>České kluby v předkolech</SectionTitle>
+=>>
+            <SectionTitle icon={Flag}>Naši zástupci · {countryName(userNation(game))}</SectionTitle>
+            {!C.czech.length && <p className="text-sm text-slate-400">{accessOf(userNation(game)) === 'X' ? 'Kluby z této země nehrají evropské poháry UEFA.' : 'Letos v pohárech nemáme žádného zástupce.'}</p>}
+//@@SUB
+            <SectionTitle icon={Info}>Přístupový klíč pro Česko</SectionTitle>
+            <div className="space-y-1.5 text-sm text-slate-300">
+              {[['1. místo'
+=>>
+            <SectionTitle icon={Info}>Přístupový klíč · {countryName(userNation(game))}</SectionTitle>
+            {userNation(game) !== 'CZE' ? (
+              <>
+                <div className="space-y-1.5 text-sm text-slate-300">
+                  {(ACCESS[accessOf(userNation(game))] || []).map((s, i) => <div key={i} className="flex gap-2"><b className="w-16 shrink-0 text-white">{i + 1}. místo</b><span>{stepLabel(s)}</span></div>)}
+                  {!(ACCESS[accessOf(userNation(game))] || []).length && <div>Země nepatří do UEFA – kluby hrají jen domácí soutěže.</div>}
+                </div>
+                <p className="mt-3 text-xs text-slate-500">Zjednodušený přístupový klíč podle síly asociace. Ročník 2026/27 začíná skutečným složením ligových fází, od další sezóny rozhoduje konečné pořadí v nejvyšší lize. Los ligové fáze proběhne po {CUP_DRAW_AFTER}. ligovém kole.</p>
+              </>
+            ) : (<>
+            <div className="space-y-1.5 text-sm text-slate-300">
+              {[['1. místo'
+//@@SUB
+ Neúspěšné týmy padají do nižší soutěže stejně jako ve skutečnosti. Los ligové fáze proběhne po {CUP_DRAW_AFTER}. ligovém kole.</p>
+          </section>
+=>>
+ Neúspěšné týmy padají do nižší soutěže stejně jako ve skutečnosti. Los ligové fáze proběhne po {CUP_DRAW_AFTER}. ligovém kole.</p>
+            </>)}
+          </section>
+//@@SUB
+Pokud český klub v předkolech dopadne jinak
+=>>
+Pokud náš klub v předkolech dopadne jinak
+//@@SUB
+Čeští zástupci se doplní podle výsledků předkol.
+=>>
+Zástupci naší země se doplní podle výsledků předkol.
+//@@SUB
+              <p className="text-slate-400">{L.tier === 1 ? 'Nejvyšší soutěž. Poslední dva týmy sestupují do 2. ligy.' : `Nejlepší ${up === 1 ? 'tým postupuje' : `${up} týmy postupují`} do vyšší soutěže.`}</p>
+=>>
+              <p className="text-slate-400">{L.tier === 1 ? (rel ? `Nejvyšší soutěž země ${countryName(L.country)}. ${rel === 1 ? 'Poslední tým sestupuje' : `Poslední ${rel} ${rel <= 4 ? 'týmy sestupují' : 'týmů sestupuje'}`} o soutěž níž.` : `Nejvyšší soutěž země ${countryName(L.country)} – uzavřená liga bez sestupu.`) : up ? `Nejlepší ${up === 1 ? 'tým postupuje' : `${up} ${up <= 4 ? 'týmy postupují' : 'týmů postupuje'}`} do vyšší soutěže.` : 'Uzavřená soutěž bez postupu.'}</p>
+//@@SUB
+Kluby a soutěže podle ročníku 2026/27. Soupisky 1. a 2. ligy podle veřejných zdrojů, hodnocení hráčů (OVR) je herní odhad; nižší soutěže mají generované kádry.
+=>>
+Kluby a soutěže podle ročníku 2026/27 (složení nižších soutěží v zahraničí je orientační). Celé skutečné soupisky mají kluby české 1. a 2. ligy a vybrané evropské kluby, u dalších klubů jsou skuteční klíčoví hráči a zbytek kádru je generovaný; hodnocení hráčů (OVR) je herní odhad.

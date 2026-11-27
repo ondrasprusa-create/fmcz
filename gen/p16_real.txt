@@ -1,0 +1,791 @@
+//@@SUB
+  House, Building2, PiggyBank, MailOpen, ChevronsRight, Gauge, Goal, ChartLine,
+=>>
+  House, Building2, PiggyBank, MailOpen, ChevronsRight, Gauge, Goal, ChartLine,
+  Binoculars, Mic, Flame, Sprout, Hourglass, Lock, UserRound, SlidersHorizontal,
+//@@SUB
+  nabidka: { label: 'Nabídka', icon: Coins, cls: 'text-amber-300 bg-amber-400/10' },
+};
+=>>
+  nabidka: { label: 'Nabídka', icon: Coins, cls: 'text-amber-300 bg-amber-400/10' },
+  skaut: { label: 'Skauting', icon: Binoculars, cls: 'text-cyan-300 bg-cyan-400/10' },
+  media: { label: 'Média', icon: Mic, cls: 'text-pink-300 bg-pink-400/10' },
+  finance: { label: 'Finance', icon: PiggyBank, cls: 'text-teal-300 bg-teal-400/10' },
+};
+//@@REPLACE calcValue
+function calcValue(ovr, age) {
+  const af = age <= 20 ? 1.45 : age <= 23 ? 1.3 : age <= 27 ? 1.1 : age <= 29 ? 0.95 : age <= 31 ? 0.75 : age <= 33 ? 0.5 : 0.3;
+  const v = 320000 * Math.pow(1.185, ovr - 50) * af;
+  return Math.max(10000, Math.round(v / (v >= 1e6 ? 50000 : 5000)) * (v >= 1e6 ? 50000 : 5000));
+}
+//@@REPLACE financeBase
+function financeBase(g) {
+  // referenční týdenní mzdový účet: férové mzdy 26 nejlepších hráčů A-týmu a B-týmu podle kvality kádru
+  const mult = wageMult(g, g.clubId) || 1;
+  const fair = (p, k) => 1800 * Math.pow(1.135, p.ovr - 50) * k;
+  const A = [...g.players[g.clubId]].sort((a, b) => b.ovr - a.ovr).slice(0, 26);
+  let s = A.reduce((t, p) => t + fair(p, mult), 0);
+  if (A.length && A.length < 22) s *= 22 / A.length;
+  const B = g.reserveId && g.players[g.reserveId] ? g.players[g.reserveId] : [];
+  const bm = (g.reserveId && wageMult(g, g.reserveId)) || 0.5;
+  s += B.reduce((t, p) => t + fair(p, bm), 0) * 0.85;
+  return Math.max(2000, Math.round(s * WAGE_REF_K));
+}
+//@@SUB
+    if (rnd() < clamp(0.12 + recent * 0.05, 0, 0.5)) {
+=>>
+    if (rnd() < clamp((0.12 + recent * 0.05) * (isSpec(g, 'mladez') && p.age <= 21 ? 1.6 : 1), 0, 0.7)) {
+//@@REPLACE maybeOffer
+function maybeOffer(g, force = false) {
+  if (!force && rnd() > 0.16) return null;
+  if (!transferWindow(g).open) return null;
+  const squad = g.players[g.clubId].filter((p) => p.injury === 0);
+  if (squad.length <= MIN_SQUAD) return null;
+  const p = weightedPick(squad, (x) => Math.pow(1.12, x.ovr - 60) * (x.age <= 25 ? 1.5 : 1));
+  if (!p || g.inbox.some((m) => m.offer && m.offer.status === 'pending' && m.offer.playerId === p.id)) return null;
+  const myTier = tierOf(g, g.clubId);
+  const dom = Object.keys(g.players).filter((id) => id !== g.clubId && id !== g.reserveId && g.clubs[id] && tierOf(g, id) <= myTier && tierOf(g, id) >= myTier - 1 && clubStrength(g, id) >= p.ovr - 6);
+  const abroad = p.ovr >= 64 ? EURO_LIST.filter((c) => c.country !== 'CZE' && c.base >= p.ovr + 1 && c.base <= p.ovr + 13).map((c) => c.id) : [];
+  const pool = [...dom, ...shuffle(abroad).slice(0, Math.max(2, Math.ceil(dom.length / 2)))];
+  if (!pool.length) return null;
+  const bid = pick(pool);
+  const buyer = CLUB_BY_ID[bid];
+  const foreign = !!buyer.euro;
+  const amount = Math.max(10000, Math.round((p.value * rand(foreign ? 1.15 : 1.0, foreign ? 1.7 : 1.45)) / 10000) * 10000);
+  const expDate = addDays(g.date || seasonStartISO(g), 5);
+  addMsg(g, 'nabidka', `Nabídka na hráče: ${p.name}`, `${buyer.name}${foreign ? ` (${buyer.country})` : ''} projevil zájem o hráče ${p.name} (${POS_LABEL[p.pos].toLowerCase()}, ${p.age} let, OVR ${p.ovr}, tržní hodnota ${fmtFull(p.value)}).\n\nNabízí ${fmtFull(amount)}. Nabídka platí do ${fmtDateCz(expDate)}.\n\nMůžeš ji přijmout, odmítnout, nebo zkusit vyjednat vyšší částku. Při přehnaném požadavku ale může klub od jednání odstoupit.`, { imp: true, offer: { playerId: p.id, clubId: bid, amount, status: 'pending', expires: 999, expDate } });
+  return g.inbox[0].id;
+}
+//@@SUB
+  if (g.balance < e.price) return { error: 'V klubové pokladně není dost peněz.' };
+=>>
+  const tw = transferWindow(g);
+  if (e.price > 0 && !tw.open) return { error: `Přestupní okno je zavřené. ${tw.text}` };
+  if (g.budget && e.price > g.budget.transfer) return { error: `Přestupní částka převyšuje přestupový rozpočet (${fmtMoney(g.budget.transfer)}). Peníze můžeš přesunout z mzdového rozpočtu v sekci Klub a finance.` };
+  if (g.budget && wageBill(g) + e.player.wage > g.budget.wage) return { error: `Plat ${fmtMoney(e.player.wage)} týdně se nevejde do mzdového rozpočtu (volno ${fmtMoney(Math.max(0, g.budget.wage - wageBill(g)))}). Uprav rozdělení rozpočtu v sekci Klub a finance.` };
+  if (g.balance < e.price) return { error: 'V klubové pokladně není dost peněz.' };
+//@@SUB
+    p.wage = Math.max(p.wage, e.player.wage);
+=>>
+    p.wage = e.player.wage;
+//@@SUB
+  squad.push(p);
+  g.balance -= e.price;
+=>>
+  squad.push(p);
+  g.balance -= e.price;
+  if (g.budget) g.budget.transfer = Math.max(0, g.budget.transfer - e.price);
+  finAdd(g, 'tout', e.price);
+  g.souhra = clamp((g.souhra ?? 55) - (isSpec(g, 'taktik') ? 1.5 : 3), 20, 100);
+//@@SUB
+function sellPlayer(g, playerId, price, toClubId = null) {
+  const squad = g.players[g.clubId];
+=>>
+function sellPlayer(g, playerId, price, toClubId = null) {
+  const tw = transferWindow(g);
+  if (!tw.open) return { error: `Přestupní okno je zavřené. ${tw.text}` };
+  const squad = g.players[g.clubId];
+//@@SUB
+  g.balance += price;
+  repairLineup(g);
+=>>
+  g.balance += price;
+  if (g.budget) g.budget.transfer += Math.round(price * 0.75);
+  finAdd(g, 'tin', price);
+  repairLineup(g);
+//@@SUB
+přestoupil do klubu ${dest}. Do pokladny přibylo ${fmtFull(price)}.`);
+=>>
+přestoupil do klubu ${dest}. Do pokladny přibylo ${fmtFull(price)}.${g.budget ? ` Přestupový rozpočet se navýšil o ${fmtFull(Math.round(price * 0.75))}.` : ''}`);
+//@@SUB
+isUser, tac: isUser ? { ...DEFAULT_TAC, ...(g.tac || {}) } : aiTac(style) };
+=>>
+isUser, coh: isUser ? cohFactor(g) : 1, mgr: isUser && g.manager ? g.manager.spec : null, tac: isUser ? { ...DEFAULT_TAC, ...(g.tac || {}) } : aiTac(style) };
+//@@SUB
+  pw.att += toAtt; pw.def += toDef; pw.mid = Math.max(pw.mid * 0.5, pw.mid - (toAtt + toDef) * 0.9);
+  return pw;
+=>>
+  pw.att += toAtt; pw.def += toDef; pw.mid = Math.max(pw.mid * 0.5, pw.mid - (toAtt + toDef) * 0.9);
+  if (T.coh && T.coh !== 1) { pw.att *= T.coh; pw.def *= T.coh; pw.mid *= T.coh; }
+  return pw;
+//@@SUB
+  const ratio = (pw[side].att * (side === 'home' && !m.neutral ? 1.08 : 1)) / (pw[os].def * 0.636);
+=>>
+  const ratio = (pw[side].att * (side === 'home' && !m.neutral ? 1.08 : 1) * (T.mgr === 'motivator' && m.minute >= 55 && m.score[side] < m.score[os] ? 1.12 : 1)) / (pw[os].def * 0.636);
+//@@SUB
+    if (rnd() < 0.015 && p.injury === 0) p.injury = randInt(1, 2);
+=>>
+    if (rnd() < 0.015 && p.injury === 0) injurePlayer(g, p, g.reserveId, 'reserve');
+//@@SUB
+      if (e.sentOff && !prep) {
+        p.reds += 1;
+        p.suspended = Math.max(p.suspended, e.straightRed ? 2 : 1);
+        if (isUser) addMsg(g, 'kadr', `Trest pro hráče ${p.name}`, `${p.name} byl vyloučen a disciplinární komise mu udělila zákaz startu na ${p.suspended} ${plural(p.suspended, 'zápas', 'zápasy', 'zápasů')}.`);
+      } else if (Math.floor(p.yellows / 5) > Math.floor(oldY / 5)) {
+        p.suspended = Math.max(p.suspended, 1);
+        if (isUser) addMsg(g, 'kadr', `${p.name} si odpyká trest`, `${p.name} obdržel v sezóně už ${p.yellows}. žlutou kartu a příští zápas vynechá.`);
+      }
+      if (e.injured && (!prep || rnd() < 0.5)) {
+        p.injury = Math.max(p.injury, e.injuryWeeks);
+        if (isUser) addMsg(g, 'zraneni', `Zranění: ${p.name}`, `Lékaři po vyšetření potvrdili, že ${p.name} bude mimo hru přibližně ${e.injuryWeeks} ${plural(e.injuryWeeks, 'týden', 'týdny', 'týdnů')}.`);
+      }
+=>>
+      if (e.sentOff && !prep && !m.euro) {
+        p.reds += 1;
+        p.suspended = Math.max(p.suspended, 1);
+        if (isUser) addMsg(g, 'kadr', `Stopka pro hráče ${p.name}`, `${p.name} byl ${e.straightRed ? 'vyloučen přímou červenou kartou' : 'vyloučen po druhé žluté kartě'}. Disciplinární komise mu udělila zákaz startu na 1 soutěžní zápas, v příštím ligovém kole tedy nemůže nastoupit.`);
+      } else if (e.sentOff && !prep) {
+        p.reds += 1;
+        if (isUser) addMsg(g, 'kadr', `Červená karta v poháru: ${p.name}`, `${p.name} byl vyloučen v evropském poháru. Trest se týká jen pohárových soutěží, v lize nastoupit může.`);
+      } else if (!m.euro && Math.floor(p.yellows / 4) > Math.floor(oldY / 4)) {
+        p.suspended = Math.max(p.suspended, 1);
+        if (isUser) addMsg(g, 'kadr', `${p.name} si odpyká stopku za karty`, `${p.name} obdržel v sezóně už ${p.yellows}. žlutou kartu. Za každé 4 žluté karty následuje stop na 1 zápas, a tak příští ligové kolo vynechá.`);
+      }
+      if (e.injured && (!prep || rnd() < 0.5)) injurePlayer(g, p, T.clubId, 'match');
+//@@REPLACE seasonStartISO
+const seasonStartISO = (g) => isoOf(new Date(Date.UTC(seasonYear(g), 6, 1, 12)));
+//@@REPLACE roundDateISO
+function roundDateISO(g, r) {
+  const R = roundsOf(g); const Y = seasonYear(g);
+  const A = Math.floor(R / 2);
+  if (r <= A) {
+    const first = nextSatUTC(Y, 6, 25);
+    const idx = A <= 1 ? 0 : Math.round(((r - 1) * 20) / (A - 1));
+    return isoOf(new Date(first.getTime() + idx * 7 * DAY_MS));
+  }
+  const S = R - A; const first = nextSatUTC(Y + 1, 1, 6);
+  const idx = S <= 1 ? 0 : Math.round(((r - A - 1) * 16) / (S - 1));
+  return isoOf(new Date(first.getTime() + idx * 7 * DAY_MS));
+}
+//@@REPLACE extraDateISO
+function extraDateISO(g, q) {
+  const R = roundsOf(g); const Y = seasonYear(g); const gap = q.after;
+  const played = (g.friendlies || []).filter((f) => f.played && f.after === gap).length
+    + (g.cups ? g.cups.user.log.filter((l) => l.after === gap).length : 0)
+    + (gap === 0 && g.pre && g.pre.season === g.season && g.pre.res && g.pre.res.sf1 ? (g.pre.status === 'done' ? 2 : 1) : 0);
+  let base; let step = 1;
+  if (gap === 0) { base = isoOf(nextSatUTC(Y, 6, 8)); step = 3; }
+  else if (gap >= R) base = addDays(roundDateISO(g, R), 4);
+  else if (gap === Math.floor(R / 2)) { base = isoOf(new Date(Date.UTC(Y + 1, 0, 20, 12))); step = 3; }
+  else base = addDays(roundDateISO(g, gap), 3);
+  return addDays(base, played * step);
+}
+//@@SUB
+  if (!g.date) g.date = g.round > 0 ? roundDateISO(g, Math.min(g.round, roundsOf(g))) : seasonStartISO(g);
+}
+=>>
+  if (!g.date) g.date = g.round > 0 ? roundDateISO(g, Math.min(g.round, roundsOf(g))) : seasonStartISO(g);
+  ensureV6(g);
+}
+//@@AFTER nextEventInfo
+/* ---- Realismus: profil trenéra, souhra, rozpočty, dny, skauting a média ---- */
+const MGR_SPECS = {
+  taktik: { label: 'Taktik', icon: Target, tone: 'text-sky-300', desc: 'Tým rychleji pochopí tvé taktické pokyny a lépe funguje jako celek.', perks: ['Taktická souhra roste o 50 % rychleji', 'Vyšší startovní souhra a menší propad po změně rozestavení', 'Bonus 1,5 % k výkonu týmu v zápase'] },
+  motivator: { label: 'Motivátor', icon: Flame, tone: 'text-amber-300', desc: 'Udržíš kabinu nahoře a umíš tým vyburcovat k obratu.', perks: ['Výhry zvedají morálku víc, prohry jí berou méně', 'Silnější účinek odpovědí na tiskových konferencích', 'Víc šancí, když tým po 55. minutě prohrává'] },
+  mladez: { label: 'Práce s mládeží', icon: Sprout, tone: 'text-emerald-300', desc: 'Talenti pod tvým vedením rychleji dorůstají ke svému potenciálu.', perks: ['Hráči do 21 let se během sezóny zlepšují rychleji', 'Silnější letní růst mladíků v A i B-týmu', 'Akademie posílá talenty s vyšším potenciálem'] },
+};
+const MGR_NATS = [['CZE', 'Česko'], ['SVK', 'Slovensko'], ['POL', 'Polsko'], ['GER', 'Německo'], ['AUT', 'Rakousko'], ['HUN', 'Maďarsko'], ['CRO', 'Chorvatsko'], ['SRB', 'Srbsko'], ['SLO', 'Slovinsko'], ['UKR', 'Ukrajina'], ['NED', 'Nizozemsko'], ['BEL', 'Belgie'], ['DEN', 'Dánsko'], ['NOR', 'Norsko'], ['SWE', 'Švédsko'], ['ENG', 'Anglie'], ['SCO', 'Skotsko'], ['IRL', 'Irsko'], ['FRA', 'Francie'], ['ESP', 'Španělsko'], ['POR', 'Portugalsko'], ['ITA', 'Itálie'], ['BRA', 'Brazílie'], ['ARG', 'Argentina']];
+const NAT_NAME = Object.fromEntries(MGR_NATS);
+const isSpec = (g, s) => !!(g && g.manager && g.manager.spec === s);
+const specOf = (g) => MGR_SPECS[(g.manager || {}).spec] || MGR_SPECS.taktik;
+const initials = (n) => String(n || 'T').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const MONTHS_CZ = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(Math.round(v))}`;
+
+/* Mzdy podle reality české ligy (týdně): velká trojka > zbytek 1. ligy > FNL > ČFL/MSFL > divize > kraj */
+const BIG3 = new Set(['slavia-praha', 'sparta-praha', 'viktoria-plzen']);
+const TIER_WAGE = { 1: 2.5, 2: 1.6, 3: 1.2, 4: 0.7, 5: 0.5 };
+const WAGE_REF_K = 0.97;
+function wageMult(g, cid) {
+  const c = g.clubs && g.clubs[cid];
+  const L = c && LEAGUE_BY_ID[c.lg];
+  if (!L) return null;
+  const big = BIG3.has(cid) || BIG3.has(RESERVE_PARENT[cid]);
+  if (L.tier === 1) return big ? 4.5 : TIER_WAGE[1];
+  return (TIER_WAGE[L.tier] || 0.5) * (big ? 1.6 : 1);
+}
+const roundWage = (v) => (v >= 20000 ? Math.round(v / 500) * 500 : v >= 2000 ? Math.round(v / 100) * 100 : Math.round(v / 10) * 10);
+const roundMoney = (v) => (Math.abs(v) >= 1e6 ? Math.round(v / 10000) * 10000 : Math.abs(v) >= 1e4 ? Math.round(v / 1000) * 1000 : Math.round(v / 10) * 10);
+function fairWage(p, mult) {
+  const h = ((strHash(`w:${p.id}`) >>> 0) % 1000) / 1000;
+  const exp = p.age >= 30 ? 1.1 : p.age <= 20 ? 0.75 : p.age <= 22 ? 0.9 : 1;
+  return Math.max(100, roundWage(1800 * Math.pow(1.135, p.ovr - 50) * mult * (0.85 + h * 0.3) * exp));
+}
+function applyClubWages(g, cid, mode = 'fair') {
+  const mult = wageMult(g, cid);
+  if (!mult || !g.players[cid]) return;
+  g.players[cid].forEach((p) => {
+    const f = fairWage(p, mult);
+    p.wage = mode === 'blend' && p.wage > 0 ? roundWage(clamp((p.wage + f) / 2, f * 0.8, f * 1.3)) : f;
+  });
+}
+function applyAllWages(g, userMode = 'fair') {
+  Object.keys(g.players).forEach((cid) => applyClubWages(g, cid, cid === g.clubId || cid === g.reserveId ? userMode : 'fair'));
+}
+const wageBill = (g) => g.players[g.clubId].reduce((s, p) => s + p.wage, 0) + reserveWages(g);
+function priceEntries(g, entries) {
+  const mult = wageMult(g, g.clubId) || 1;
+  entries.forEach((e) => {
+    const src = e.source === 'league' && g.players[e.clubId] ? g.players[e.clubId].find((x) => x.id === e.player.id) : null;
+    const k = e.source === 'free' ? 1.15 : e.source === 'abroad' ? 1.25 : 1.1;
+    e.player.wage = roundWage(Math.max(fairWage(e.player, mult) * k, src ? src.wage * 1.05 : 0));
+  });
+}
+function monthlyIncome(g) {
+  const bill = financeBase(g);
+  const tier = LEAGUE_BY_ID[userLeague(g)].tier;
+  const tvK = tier === 1 ? 1.5 : tier === 2 ? 0.6 : 0.1;
+  return { sponsor: roundMoney(bill * (3.4 - tvK) * (0.9 + g.board / 650)), tv: roundMoney(bill * tvK) };
+}
+const homeGateK = (g) => 18.75 / Math.max(6, roundsOf(g) / 2);
+function finAdd(g, k, v) {
+  if (!v) return;
+  if (!g.finAcc) g.finAcc = { sponsor: 0, tv: 0, gate: 0, wages: 0 };
+  if (k in g.finAcc) g.finAcc[k] += v;
+  if (!g.sfin || g.sfin.season !== g.season) g.sfin = { season: g.season, sponsor: 0, tv: 0, gate: 0, wages: 0, tin: 0, tout: 0 };
+  g.sfin[k] = (g.sfin[k] || 0) + v;
+  if (k === 'wages') { if (!g.mAcc) g.mAcc = { wages: 0 }; g.mAcc.wages += v; }
+}
+
+/* Přestupní okna: léto 1. 7. – 1. 9., zima 7. 1. – 20. 2. */
+function transferWindow(g, iso) {
+  const d = iso || g.date || seasonStartISO(g); const Y = seasonYear(g);
+  const sumEnd = `${Y}-09-01`; const winStart = `${Y + 1}-01-07`; const winEnd = `${Y + 1}-02-20`;
+  if (d <= sumEnd) return { open: true, until: sumEnd, text: `Letní přestupní okno je otevřené do ${fmtDateCz(sumEnd, true)}.` };
+  if (d < winStart) return { open: false, opens: winStart, text: `Přestupní okno je zavřené, zimní okno se otevře ${fmtDateCz(winStart, true)}. Volné hráče lze podepsat kdykoli.` };
+  if (d <= winEnd) return { open: true, until: winEnd, text: `Zimní přestupní okno je otevřené do ${fmtDateCz(winEnd, true)}.` };
+  return { open: false, opens: null, text: 'Přestupní okno je zavřené až do léta. Volné hráče lze podepsat kdykoli.' };
+}
+function windowNews(g, iso) {
+  const Y = seasonYear(g);
+  if (iso === `${Y}-09-02`) addMsg(g, 'prestupy', 'Letní přestupní okno je zavřené', `Až do otevření zimního okna (${fmtDateCz(`${Y + 1}-01-07`)}) už nelze kupovat ani prodávat hráče s platnou smlouvou. Volné hráče bez klubu můžeš podepsat kdykoli.`);
+  else if (iso === `${Y + 1}-01-07`) { refreshMarket(g); addMsg(g, 'prestupy', 'Zimní přestupní okno je otevřené', `Okno potrvá do ${fmtDateCz(`${Y + 1}-02-20`)}. Skauti aktualizovali přestupní listinu.`); }
+  else if (iso === `${Y + 1}-02-21`) addMsg(g, 'prestupy', 'Zimní přestupní okno je zavřené', 'Do konce sezóny už nelze kupovat ani prodávat hráče s platnou smlouvou. Volní hráči jsou k dispozici i nadále.');
+}
+
+/* Fáze sezóny pro horní lištu */
+function seasonPhase(g) {
+  const R = roundsOf(g); const Y = seasonYear(g); const A = Math.floor(R / 2);
+  if (g.seasonOver) return { key: 'end', label: 'Sezóna skončila' };
+  if (g.round >= R) return { key: 'end', label: 'Po posledním kole' };
+  if (g.round === 0) return { key: 'pre', label: `Přípravné období (Léto ${Y})` };
+  if (g.round === A) return { key: 'winter', label: `Zimní přestávka (${Y}/${String(Y + 1).slice(2)}) · jaro začíná ${fmtDateCz(roundDateISO(g, A + 1), true)}` };
+  return { key: g.round < A ? 'autumn' : 'spring', label: `${g.round < A ? 'Podzimní' : 'Jarní'} část · ${g.round + 1}. kolo z ${R}` };
+}
+
+/* Zranění po dnech (1–4 týdny) */
+const INJURIES = [
+  { t: 'natažený sval', d: [7, 14], w: 6 },
+  { t: 'natažený zadní stehenní sval', d: [10, 21], w: 4 },
+  { t: 'výron kotníku', d: [10, 24], w: 4 },
+  { t: 'pohmožděné koleno', d: [7, 14], w: 3 },
+  { t: 'natržený lýtkový sval', d: [14, 28], w: 2 },
+  { t: 'zhmožděné stehno', d: [7, 10], w: 3 },
+  { t: 'zánět achillovy šlachy', d: [10, 21], w: 2 },
+  { t: 'podvrtnuté koleno', d: [14, 28], w: 2 },
+  { t: 'otřes mozku', d: [7, 12], w: 1 },
+  { t: 'naražená žebra', d: [7, 14], w: 2 },
+  { t: 'přetížená třísla', d: [7, 12], w: 3 },
+];
+const injLabel = (p) => (p.injDays > 0 ? `${p.injDays} ${plural(p.injDays, 'den', 'dny', 'dní')}` : `${p.injury} ${plural(p.injury, 'týden', 'týdny', 'týdnů')}`);
+const injShort = (p) => (p.injDays > 0 ? `${p.injDays} d.` : `${p.injury} t.`);
+function gamesUntil(g, back) {
+  let n = 0;
+  for (let r = g.round + 1; r <= roundsOf(g); r += 1) { const dt = roundDateISO(g, r); if (dt > back) break; if (dt > g.date) n += 1; }
+  return n;
+}
+function injurePlayer(g, p, cid, src = 'match', imp = false) {
+  const it = weightedPick(INJURIES, (x) => x.w);
+  const hi = src === 'match' ? it.d[1] : Math.min(it.d[1], 14);
+  const days = randInt(it.d[0], Math.max(it.d[0], hi));
+  const own = cid === g.clubId || cid === g.reserveId;
+  if (!own) { p.injury = Math.max(p.injury, Math.ceil(days / 7)); return null; }
+  if ((p.injDays || 0) >= days) return null;
+  p.injDays = days; p.injury = Math.ceil(days / 7); p.injType = it.t;
+  if (cid !== g.clubId) return null;
+  const back = addDays(g.date || seasonStartISO(g), days);
+  const games = gamesUntil(g, back);
+  const where = src === 'training' ? 'v tréninku' : 'v zápase';
+  addMsg(g, 'zraneni', `Lékařská zpráva: ${p.name}`, `${p.name} si ${where} přivodil zranění.\n\nDiagnóza: ${it.t}\nPředpokládaná doba léčby: ${days} dní (${Math.ceil(days / 7)} ${plural(Math.ceil(days / 7), 'týden', 'týdny', 'týdnů')})\nOčekávaný návrat do tréninku: ${fmtDateCz(back)}\n\n${games ? `Hráč pravděpodobně vynechá ${games} ${plural(games, 'ligové kolo', 'ligová kola', 'ligových kol')}.` : 'Do dalšího ligového kola by měl být fit.'} Do uzdravení ho nelze postavit do sestavy.`, { imp, med: { pid: p.id, type: it.t, days, back } });
+  return g.inbox[0].id;
+}
+
+/* Taktická souhra */
+function cohFactor(g) { const s = g.souhra ?? 60; return (0.965 + s * 0.00045) * (isSpec(g, 'taktik') ? 1.015 : 1); }
+const cohInfo = (v) => (v >= 80 ? { label: 'Výborná', bar: 'bg-emerald-400' } : v >= 65 ? { label: 'Dobrá', bar: 'bg-lime-400' } : v >= 50 ? { label: 'Průměrná', bar: 'bg-amber-400' } : { label: 'Slabá', bar: 'bg-rose-500' });
+function cohesionAfterMatch(g, m, side, gain) {
+  const T = side && m.teams ? m.teams[side] : null;
+  if (!T) return;
+  syncCustom(g);
+  const shape = T.formation === 'vlastní' ? `v:${shapeName(fslots('vlastní'))}` : T.formation;
+  const tk = isSpec(g, 'taktik');
+  let s = g.souhra ?? 55;
+  if (g.cohForm && g.cohForm !== shape) s -= tk ? 5 : 9;
+  g.cohForm = shape;
+  s += gain * (tk ? 1.5 : 1) * Math.max(0, 100 - s) / 55;
+  g.souhra = clamp(Math.round(s * 10) / 10, 20, 100);
+}
+function youthGrowth(g, cid, p) {
+  const dev = seasonGrowth(p);
+  if (dev > 0 && p.age <= 22 && (cid === g.clubId || cid === g.reserveId) && isSpec(g, 'mladez')) return Math.min(Math.max(0, (p.pa || p.ovr) - p.ovr), Math.round(dev * 1.4 + 0.4));
+  return dev;
+}
+const mgrMorale = (g, d) => (isSpec(g, 'motivator') ? (d > 0 ? Math.round(d * 1.3) : Math.round(d * 0.7)) : d);
+
+/* Skautské zprávy */
+function eventKey(g) {
+  const q = dueExtra(g);
+  return q ? `X${g.season}-${q.src}-${q.key}` : `L${g.season}-${g.round}`;
+}
+function clubForm(g, cid, n = 5) {
+  const out = [];
+  for (let r = g.round - 1; r >= 0 && out.length < n; r -= 1) {
+    const f = (g.fixtures[r] || []).find((x) => x.home === cid || x.away === cid);
+    if (!f || !f.played) continue;
+    const gf = f.home === cid ? f.hg : f.ag; const ga = f.home === cid ? f.ag : f.hg;
+    out.push(gf > ga ? 'V' : gf < ga ? 'P' : 'R');
+  }
+  return out.reverse();
+}
+function teamRatings(players, formation, ids) {
+  const slots = fslots(formation);
+  const byId = Object.fromEntries(players.map((p) => [p.id, p]));
+  const lineup = ids || autoLineup(players, formation).lineup;
+  return lineupRatings(lineup.map((id, i) => (byId[id] && slots[i] ? { p: byId[id], slot: slots[i].pos } : null)).filter(Boolean));
+}
+function scoutReport(g, ev) {
+  const opp = ev.opp; const oc = CLUB_BY_ID[opp];
+  if (!oc) return null;
+  if (!g.players[opp] && ev.kind === 'cup') materializeEuro(g, opp);
+  const sq = g.players[opp];
+  if (!sq || sq.length < 11) return null;
+  const tac = g.aiTactics[opp] || { formation: '4-4-2', style: 'bal' };
+  syncCustom(g);
+  const r1 = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 10) / 10]));
+  const th = r1(teamRatings(sq, tac.formation));
+  const ou = r1(teamRatings(g.players[g.clubId], g.formation, g.lineup));
+  const league = ev.kind === 'league';
+  const table = league ? computeTable(g) : null;
+  const pos = table && g.round > 0 ? (table.find((r) => r.id === opp) || {}).pos || null : null;
+  const form = league ? clubForm(g, opp, 5) : [];
+  const dang = sq.filter((p) => isAvailable(p) && p.pos !== 'BR').map((p) => ({ p, s: (p.goals || 0) * 4 + (p.assists || 0) * 2 + (p.ovr - 55) * 1.3 + (p.pos === 'ÚTO' ? 4 : p.pos === 'ZÁL' ? 1.5 : 0) })).sort((a, b) => b.s - a.s).slice(0, 2).map((x) => x.p);
+  const missing = sq.filter((p) => !isAvailable(p) && p.ovr >= th.overall).length;
+  const diff = ou.overall - th.overall;
+  const verdict = diff >= 4 ? 'jsme jasnými favority' : diff >= 1.5 ? 'mírnými favority jsme my' : diff > -1.5 ? 'čeká nás vyrovnaný souboj' : diff > -4 ? 'soupeř je mírným favoritem' : 'soupeř je výrazně silnější';
+  const st = STYLES[tac.style] || STYLES.bal;
+  const R = Math.round;
+  const tips = [];
+  if (th.att > ou.def + 2) tips.push(`Jejich útok (${R(th.att)}) je silnější než naše obrana (${R(ou.def)}). Pomůže nižší obranná linie a méně riskantní rozehrávka.`);
+  if (th.mid > ou.mid + 2) tips.push(`Ve středu pole budou silnější (${R(th.mid)} vs. ${R(ou.mid)}). Zvaž formaci se třemi středními záložníky.`);
+  else if (ou.mid > th.mid + 2) tips.push('Záloha je naší výhodou. Držme míč a diktujme tempo hry.');
+  if (th.def + 2 < ou.att) tips.push(`Jejich obrana (${R(th.def)}) je zranitelná. Vyšší tempo a presink mohou přinést šance.`);
+  if (tac.style === 'att') tips.push('Soupeř hraje útočně a vysoko postavenou obranou. Za jeho zády bude prostor pro rychlé protiútoky.');
+  else if (tac.style === 'def') tips.push('Soupeř zatáhne do hlubokého bloku. Trpělivá kombinace a hra do šířky pomohou obranu otevřít.');
+  if (dang[0]) tips.push(`Pozor na hráče ${dang[0].name}${dang[0].goals ? ` (${dang[0].goals} ${plural(dang[0].goals, 'gól', 'góly', 'gólů')} v sezóně)` : ''}. Je to jejich nejnebezpečnější muž.`);
+  if (missing) tips.push(`Soupeři chybí ${missing} ${plural(missing, 'opora', 'opory', 'opor')} kvůli zranění nebo trestu.`);
+  if (!tips.length) tips.push('Síly jsou vyrovnané. Rozhodne forma dne, standardní situace a zápasová kondice.');
+  const body = `Skautské oddělení připravilo rozbor soupeře před zápasem ${ev.label} (${ev.home ? 'doma' : 'venku'}, ${fmtDateCz(ev.date)}).\n\nRozestavení: ${tac.formation}, styl: ${st.label.toLowerCase()}${pos ? `\nV tabulce: ${pos}. místo` : ''}${form.length ? `\nForma: ${form.join(' ')}` : ''}\nSíla sestavy: soupeř ${R(th.overall)}, my ${R(ou.overall)}, takže ${verdict}.\n\nNejnebezpečnější hráči: ${dang.map((p) => `${p.name} (${p.pos}, OVR ${p.ovr})`).join(', ') || '—'}\n\nDoporučení:\n${tips.map((t) => `• ${t}`).join('\n')}`;
+  addMsg(g, 'skaut', `Skautská zpráva: ${oc.name}`, body, { imp: true, scout: { opp, home: !!ev.home, label: ev.label, date: ev.date, formation: tac.formation, style: tac.style, ours: ou, theirs: th, verdict, danger: dang.map((p) => ({ id: p.id, name: p.name, pos: p.pos, ovr: p.ovr, age: p.age, nat: p.nat, goals: p.goals || 0 })), form, pos, tips } });
+  return g.inbox[0].id;
+}
+
+/* Tiskové konference */
+const PRESS_WHO = ['Redaktor deníku Sport', 'Reportérka iSport.cz', 'Redaktor ČT sport', 'Reportér Blesku', 'Redaktorka webu Sport.cz', 'Reportér regionálního Deníku'];
+const PRESS = {
+  start: { q: (o) => `Sezóna začíná zápasem s týmem ${o}. Jaké jsou ambice mužstva?`, a: [
+    { tone: 'Sebevědomě', t: 'Chceme hrát o nejvyšší příčky a ukázat to hned v prvním zápase.', mor: 4, board: 1, promise: 'win' },
+    { tone: 'Věcně', t: 'Půjdeme zápas od zápasu. Cíl, který nám dalo vedení, chceme splnit.', mor: 1, board: 3 },
+    { tone: 'Opatrně', t: 'Tým se teprve sehrává, na velké řeči je brzy.', mor: 2, board: -2 },
+  ] },
+  derby: { q: (o) => `Blíží se derby s týmem ${o}. Co vzkážete fanouškům?`, a: [
+    { tone: 'Bojovně', t: 'Derby se nehraje, derby se vyhrává. Tři body zůstanou u nás.', mor: 5, board: 1, promise: 'win' },
+    { tone: 'Klidně', t: 'Je to zápas jako každý jiný, hraje se o tři body.', mor: -1, board: 1 },
+    { tone: 'S respektem', t: 'Soupeře respektujeme, ale fanouškům chceme udělat radost. Prohrát nechceme.', mor: 2, board: 1, promise: 'nolose' },
+  ] },
+  top: { q: (o) => `Zápas s týmem ${o} je soubojem o špičku tabulky. Bude rozhodovat?`, a: [
+    { tone: 'Sebevědomě', t: 'Chceme soupeři odskočit. Jdeme vyhrát.', mor: 4, board: 1, promise: 'win' },
+    { tone: 'Klidně', t: 'Do konce sezóny je daleko, rozhodovat se teď nic nebude.', mor: 1, board: 0 },
+    { tone: 'Odvést tlak', t: 'Favoritem je soupeř, tlak je na něm.', mor: 2, board: -2 },
+  ] },
+  outsider: { q: (o) => `${o} je jasným favoritem. S čím do zápasu jdete?`, a: [
+    { tone: 'Sebevědomě', t: 'Nikoho se nebojíme a chceme bodovat.', mor: 4, board: 1, promise: 'nolose' },
+    { tone: 'Takticky', t: 'Budeme kompaktní a počkáme si na svou šanci.', mor: 1, board: 1 },
+    { tone: 'Realisticky', t: 'Bude to hodně těžké, každý bod bude úspěch.', mor: -2, board: 0 },
+  ] },
+  krize: { q: (o, n) => `Tým nevyhrál ${n} ${plural(n, 'zápas', 'zápasy', 'zápasů')} v řadě a teď ho čeká ${o}. Cítíte tlak vedení?`, a: [
+    { tone: 'Zastat se hráčů', t: 'Za kabinou si stojím. Hráči makají a sérii zlomíme.', mor: 5, board: -2 },
+    { tone: 'Kriticky', t: 'Výkony nebyly dobré a přidat musíme všichni, já první.', mor: -2, board: 3 },
+    { tone: 'Hledat důvody', t: 'Chybí nám zranění hráči a nemáme štěstí. Otočí se to.', mor: 1, board: -3 },
+  ] },
+  serie: { q: (o, n) => `Máte za sebou ${n} ${plural(n, 'výhru', 'výhry', 'výher')} v řadě, teď přijde ${o}. Kam až to může dojít?`, a: [
+    { tone: 'Sebevědomě', t: 'Tenhle tým dnes může porazit kohokoli, i {opp}.', mor: 4, board: 0, promise: 'win' },
+    { tone: 'Pokorně', t: 'Nohy na zemi. Další zápas je vždycky ten nejtěžší.', mor: 1, board: 2 },
+    { tone: 'Ambiciózně', t: 'Chceme v sérii pokračovat a zůstat neporažení.', mor: 2, board: 1, promise: 'nolose' },
+  ] },
+  finis: { q: (o) => `Sezóna vrcholí a čeká vás ${o}. Co rozhodne závěr ročníku?`, a: [
+    { tone: 'Sebevědomě', t: 'Hlava a srdce. Jdeme si pro tři body.', mor: 4, board: 1, promise: 'win' },
+    { tone: 'Věcně', t: 'Kvalita a zdraví hráčů. Připravujeme se jako vždy.', mor: 1, board: 1 },
+    { tone: 'Uvolněně', t: 'Hráči si mají závěr užít, tlak jim nepomůže.', mor: 3, board: -2 },
+  ] },
+  euro: { q: (o, n, label) => `Čeká vás evropský zápas (${label}) s týmem ${o}. Co pro klub znamená?`, a: [
+    { tone: 'Ambiciózně', t: 'Chceme ukázat, že český fotbal do Evropy patří. Jdeme vyhrát.', mor: 4, board: 2, promise: 'win' },
+    { tone: 'Užít si to', t: 'Je to odměna za ligu. Užijeme si atmosféru a uvidíme.', mor: 2, board: -1 },
+    { tone: 'Priorita liga', t: 'Prioritou zůstává liga, šanci dostanou i další hráči.', mor: -1, board: -2 },
+  ] },
+};
+function pressConference(g, ev, key) {
+  const opp = CLUB_BY_ID[ev.opp]; const us = CLUB_BY_ID[g.clubId];
+  if (!opp) return null;
+  const R = roundsOf(g);
+  const form = clubForm(g, g.clubId, 6);
+  let won = 0; for (let i = form.length - 1; i >= 0 && form[i] === 'V'; i -= 1) won += 1;
+  let dry = 0; for (let i = form.length - 1; i >= 0 && form[i] !== 'V'; i -= 1) dry += 1;
+  const tier = LEAGUE_BY_ID[userLeague(g)].tier;
+  let ctx = null;
+  if (ev.kind === 'cup') ctx = 'euro';
+  else {
+    const table = computeTable(g);
+    const pos = (id) => (table.find((r) => r.id === id) || {}).pos || 99;
+    if (tier <= 2 && us.region && us.region === opp.region) ctx = 'derby';
+    else if (g.round === 0) ctx = 'start';
+    else if (g.round >= 4 && pos(g.clubId) <= 3 && pos(ev.opp) <= 4) ctx = 'top';
+    else if (dry >= 3) ctx = 'krize';
+    else if (won >= 3) ctx = 'serie';
+    else if (R - g.round <= 3) ctx = 'finis';
+    else if (clubStrength(g, ev.opp) >= clubStrength(g, g.clubId) + 3 && rnd() < 0.5) ctx = 'outsider';
+  }
+  if (!ctx) return null;
+  if (g.lastPress && daysBetween(g.lastPress, g.date) < 6 && !['derby', 'euro', 'top'].includes(ctx)) return null;
+  g.lastPress = g.date;
+  const P = PRESS[ctx];
+  const q = P.q(opp.name, ctx === 'krize' ? dry : won, ev.label);
+  const who = pick(PRESS_WHO);
+  const opts = P.a.map((a) => ({ ...a, t: a.t.replace('{opp}', opp.nick) }));
+  addMsg(g, 'media', `Tisková konference před zápasem s týmem ${opp.nick}`, `${who} se ptá:\n\n„${q}“\n\nZvol odpověď. Tvoje slova ovlivní morálku kabiny i důvěru vedení a média si je zapamatují.`, { imp: true, press: { key, opp: ev.opp, ctx, q, who, opts, status: 'pending' } });
+  return g.inbox[0].id;
+}
+function respondPress(g, msgId, idx) {
+  const m = g.inbox.find((x) => x.id === msgId);
+  if (!m || !m.press || m.press.status !== 'pending') return { error: 'Na tuto otázku už odpovědět nelze.' };
+  const o = m.press.opts[idx];
+  if (!o) return { error: 'Neplatná odpověď.' };
+  const mor = o.mor > 0 && isSpec(g, 'motivator') ? Math.round(o.mor * 1.5) : o.mor;
+  g.players[g.clubId].forEach((p) => { p.morale = clamp(p.morale + mor, 5, 100); });
+  g.board = clamp(g.board + o.board, 0, 100);
+  m.press.status = 'answered'; m.press.pick = idx; m.press.eff = { mor, board: o.board, promise: o.promise || null };
+  m.read = true;
+  if (o.promise) g.promise = { key: m.press.key, type: o.promise, opp: m.press.opp };
+  return { ok: `Odpověď zazněla v médiích. Morálka týmu ${signed(mor)}, důvěra vedení ${signed(o.board)}.` };
+}
+function resolvePress(g, key, gf, ga) {
+  g.inbox.forEach((m) => { if (m.press && m.press.key === key && m.press.status === 'pending') m.press.status = 'expired'; });
+  if (!g.promise || g.promise.key !== key) return;
+  const pr = g.promise; g.promise = null;
+  const opp = CLUB_BY_ID[pr.opp];
+  const win = gf > ga; const lose = gf < ga;
+  let mor = 0; let board = 0; let txt = '';
+  if (pr.type === 'win') {
+    if (win) { mor = 3; board = 3; txt = `Před zápasem jste slíbil výhru nad týmem ${opp ? opp.nick : 'soupeře'} a slovo jste dodržel. Fanoušci i vedení oceňují sebevědomí.`; }
+    else if (lose) { mor = -3; board = -4; txt = `Před zápasem jste sliboval výhru, tým ale prohrál ${gf}:${ga}. Média vám vaše slova připomínají a vedení je nespokojené.`; }
+    else { board = -1; txt = `Slibovaná výhra nepřišla, remíza ${gf}:${ga} je pro fanoušky zklamáním.`; }
+  } else if (lose) { mor = -2; board = -3; txt = `Tvrdil jste, že tým neprohraje, ale prohra ${gf}:${ga} vaše slova vyvrátila.`; }
+  else { mor = 2; board = 2; txt = `Tým dodržel vaše slova a neprohrál (${gf}:${ga}). Média chválí, že jste mužstvo dobře připravil.`; }
+  g.players[g.clubId].forEach((p) => { p.morale = clamp(p.morale + mor, 5, 100); });
+  g.board = clamp(g.board + board, 0, 100);
+  addMsg(g, 'media', win || (!lose && pr.type === 'nolose') ? 'Média: slovo dodrženo' : 'Média připomínají vaše slova', `${txt}\n\nDůvěra vedení ${signed(board)}, morálka týmu ${signed(mor)}.`);
+}
+
+/* Vyjednávání o přestupní částce */
+function negotiateOffer(g, msgId, pct) {
+  const m = g.inbox.find((x) => x.id === msgId);
+  if (!m || !m.offer || m.offer.status !== 'pending') return { error: 'Nabídka už neplatí.' };
+  const o = m.offer;
+  if ((o.neg || 0) >= 2) return { error: 'Klub už o ceně dál jednat nechce.' };
+  const p = g.players[g.clubId].find((x) => x.id === o.playerId);
+  if (!p) return { error: 'Hráč už v kádru není.' };
+  m.read = true;
+  const buyer = CLUB_BY_ID[o.clubId];
+  const ask = Math.round((o.amount * (1 + pct)) / 10000) * 10000;
+  const r = ask / Math.max(10000, p.value);
+  const prob = clamp(1.6 - r * 0.72, 0.04, 0.9) * (o.neg ? 0.75 : 1);
+  o.neg = (o.neg || 0) + 1;
+  if (rnd() < prob) {
+    o.amount = ask; o.expDate = addDays(g.date, 3);
+    o.note = `${buyer.name} přistoupil na tvůj požadavek ${fmtFull(ask)}. Stačí prodej potvrdit.`;
+    return { ok: `${buyer.nick} souhlasí s částkou ${fmtMoney(ask)}.` };
+  }
+  if (rnd() < 0.55) {
+    const mid = Math.round((o.amount + ask) / 2 / 10000) * 10000;
+    if (mid > o.amount) {
+      o.amount = mid; o.neg = 2; o.expDate = addDays(g.date, 3);
+      o.note = `${buyer.name} tvůj požadavek odmítl, ale poslal protinávrh ${fmtFull(mid)}. Víc už nabídnout nechce.`;
+      return { ok: `Protinávrh od klubu ${buyer.nick}: ${fmtMoney(mid)}.` };
+    }
+  }
+  o.status = 'withdrawn';
+  o.note = `${buyer.name} považuje požadavek za přehnaný a od jednání odstoupil.`;
+  return { ok: `${buyer.nick} od jednání odstoupil.` };
+}
+
+/* Simulace jednoho dne */
+function processDay(g, quiet = false) {
+  const stops = [];
+  const iso = g.date;
+  const d = dOf(iso);
+  const user = g.clubId;
+  [user, g.reserveId].filter((id) => id && g.players[id]).forEach((cid) => g.players[cid].forEach((p) => {
+    if (p.injury > 0 && !(p.injDays > 0)) p.injDays = p.injury * 7;
+    if (p.injDays > 0) {
+      p.injDays -= 1;
+      p.injury = Math.ceil(p.injDays / 7);
+      if (p.injDays === 0) {
+        if (cid === user) addMsg(g, 'zraneni', `${p.name} je zpět v tréninku`, `Zdravotní úsek uvolnil hráče ${p.name} do plného tréninku${p.injType ? ` po zranění (${p.injType})` : ''}. Je k dispozici pro další zápas, zápasovou kondici ale bude teprve nabírat.`, { med: { pid: p.id, type: p.injType || null, days: 0, back: iso } });
+        p.injType = null;
+      }
+    }
+  }));
+  if (g.souhra !== undefined) g.souhra = clamp(Math.round((g.souhra + (isSpec(g, 'taktik') ? 0.15 : 0.1) * Math.max(0, 100 - g.souhra) / 55) * 100) / 100, 20, 100);
+  if (d.getUTCDay() === 1) { const w = wageBill(g); g.balance -= w; finAdd(g, 'wages', w); }
+  if (d.getUTCDate() === 1) {
+    const inc = monthlyIncome(g);
+    g.balance += inc.sponsor + inc.tv;
+    finAdd(g, 'sponsor', inc.sponsor); finAdd(g, 'tv', inc.tv);
+    const mw = (g.mAcc && g.mAcc.wages) || 0;
+    g.mAcc = { wages: 0 };
+    if (mw > 0) addMsg(g, 'finance', `Finanční přehled za ${MONTHS_CZ[(d.getUTCMonth() + 11) % 12]}`, `Sponzorské smlouvy: +${fmtFull(inc.sponsor)}\nTV práva a centrální příjmy: +${fmtFull(inc.tv)}\nVyplacené mzdy za uplynulý měsíc: −${fmtFull(mw)}\n\nStav pokladny: ${fmtFull(g.balance)}${g.budget ? `\nPřestupový rozpočet: ${fmtFull(g.budget.transfer)}\nMzdy: ${fmtFull(wageBill(g))} z ${fmtFull(g.budget.wage)} týdně` : ''}`);
+  }
+  windowNews(g, iso);
+  const tw = transferWindow(g, iso);
+  g.inbox.forEach((m) => { if (m.offer && m.offer.status === 'pending' && m.offer.expDate && (iso > m.offer.expDate || !tw.open)) m.offer.status = 'expired'; });
+  const ev = nextEventInfo(g);
+  const matchDay = !!(ev && ev.date === iso);
+  if (tw.open && !matchDay && !g.seasonOver && rnd() < (tw.until && daysBetween(iso, tw.until) <= 5 ? 0.07 : 0.03)) { const id = maybeOffer(g, true); if (id) stops.push(id); }
+  if (!matchDay && g.round < roundsOf(g) && !g.seasonOver && rnd() < 0.0045) {
+    const cands = g.players[user].filter(isAvailable);
+    if (cands.length) { const id = injurePlayer(g, pick(cands), user, 'training', true); if (id) stops.push(id); }
+  }
+  if (!quiet && ev && ev.date && ev.opp && (ev.kind === 'league' || ev.kind === 'cup')) {
+    const left = daysBetween(iso, ev.date);
+    const key = eventKey(g);
+    if (left >= 0 && left <= 2 && g.scoutKey !== key) { g.scoutKey = key; const id = scoutReport(g, ev); if (id) stops.push(id); }
+    if (left >= 0 && left <= 1 && g.pressKey !== key) { g.pressKey = key; const id = pressConference(g, ev, key); if (id) stops.push(id); }
+  }
+  return stops;
+}
+function advanceDays(g, target) {
+  let stop = null; let n = 0;
+  if (!g.date) g.date = seasonStartISO(g);
+  while (g.date < target && n < 400) {
+    n += 1;
+    g.date = addDays(g.date, 1);
+    const ids = processDay(g);
+    if (ids.length) { const m = g.inbox.find((x) => x.id === ids[0]); if (m) stop = { id: m.id, title: m.title }; break; }
+  }
+  return { stop, days: n };
+}
+function catchUpTo(g, target) {
+  if (!target) return;
+  if (!g.date) { g.date = target; return; }
+  let n = 0;
+  while (g.date < target && n < 400) { n += 1; g.date = addDays(g.date, 1); processDay(g, true); }
+}
+
+/* Přestupový a mzdový rozpočet */
+function budgetWeeks(g) { return Math.max(8, Math.round(daysBetween(g.date || seasonStartISO(g), `${seasonYear(g) + 1}-05-31`) / 7)); }
+function wageBudgetRange(g) {
+  const b = g.budget; const bill = wageBill(g); const weeks = budgetWeeks(g);
+  const lo = Math.min(b.wage, Math.ceil(bill / 100) * 100);
+  const hi = Math.max(lo, Math.floor((b.wage + b.transfer / weeks) / 100) * 100);
+  return { lo, hi, weeks, bill };
+}
+function setWageBudget(g, w) {
+  if (!g.budget) return { error: 'Rozpočty zatím nejsou nastavené.' };
+  const { lo, hi, weeks } = wageBudgetRange(g);
+  const nw = clamp(Math.round(w / 100) * 100, lo, hi);
+  const delta = nw - g.budget.wage;
+  g.budget.transfer = Math.max(0, Math.round(g.budget.transfer - delta * weeks));
+  g.budget.wage = nw;
+  return { ok: `Rozpočty upraveny: přestupový ${fmtMoney(g.budget.transfer)}, mzdový ${fmtMoney(nw)} týdně.` };
+}
+function seasonSetup(g) {
+  const fresh = !g.budget;
+  applyAllWages(g, fresh ? 'fair' : 'blend');
+  priceEntries(g, g.market || []);
+  const bill = wageBill(g); const ref = financeBase(g);
+  const share = g.board >= 70 ? 0.35 : g.board >= 45 ? 0.3 : 0.2;
+  g.budget = { transfer: Math.max(0, roundMoney(g.balance * share)), wage: roundMoney(Math.max(bill * 1.08, ref * 1.1)) };
+  g.finAcc = { sponsor: 0, tv: 0, gate: 0, wages: 0 };
+  g.sfin = { season: g.season, sponsor: 0, tv: 0, gate: 0, wages: 0, tin: 0, tout: 0 };
+  g.mAcc = { wages: 0 };
+  const tk = isSpec(g, 'taktik');
+  g.souhra = fresh || g.souhra === undefined ? (tk ? 62 : 50) : clamp(Math.round(g.souhra * 0.75 + (tk ? 10 : 0)), 35, 100);
+  Object.assign(g, { cohForm: null, scoutKey: null, pressKey: null, promise: null, lastPress: null });
+  g.inbox.forEach((m) => { if (!m.date && m.season === g.season) m.date = g.date; });
+  if (!fresh) addMsg(g, 'vedeni', `Rozpočty na sezónu ${seasonLabel(g.season)}`, `Představenstvo schválilo rozpočty na novou sezónu.\n\nPřestupový rozpočet: ${fmtFull(g.budget.transfer)}\nMzdový rozpočet: ${fmtFull(g.budget.wage)} týdně (aktuálně vyplácíme ${fmtFull(bill)})\n\nPoměr mezi přestupy a platy můžeš upravit posuvníkem v sekci Klub a finance. Hráči s platnou smlouvou si letos řekli o úpravu platů podle své aktuální kvality.`);
+}
+function setManagerSpec(g, spec) {
+  if (!g.manager || !g.manager.legacy || !MGR_SPECS[spec]) return { error: 'Specializaci už nelze změnit.' };
+  g.manager.spec = spec;
+  delete g.manager.legacy;
+  return { ok: `Specializace trenéra: ${MGR_SPECS[spec].label}.` };
+}
+function ensureV6(g) {
+  if (!g.manager) g.manager = { name: g.managerName && g.managerName !== 'Neznámý trenér' ? g.managerName : 'Trenér', nat: 'CZE', spec: 'taktik', legacy: true };
+  if (g.managerName === 'Neznámý trenér') g.managerName = g.manager.name;
+  if (g.v6) return;
+  g.v6 = true;
+  Object.values(g.players).forEach((sq) => sq.forEach((p) => { p.value = calcValue(p.ovr, p.age); }));
+  applyAllWages(g, 'fair');
+  g.market = generateMarket(g);
+  const bill = wageBill(g); const ref = financeBase(g);
+  g.budget = { transfer: Math.max(0, roundMoney(g.balance * 0.3)), wage: roundMoney(Math.max(bill * 1.08, ref * 1.1)) };
+  g.finAcc = { sponsor: 0, tv: 0, gate: 0, wages: 0 };
+  g.sfin = { season: g.season, sponsor: 0, tv: 0, gate: 0, wages: 0, tin: 0, tout: 0 };
+  g.mAcc = { wages: 0 };
+  if (g.souhra === undefined) g.souhra = 60;
+  g.inbox.forEach((m) => { if (m.offer && m.offer.status === 'pending') m.offer.status = 'expired'; });
+  addMsg(g, 'vedeni', 'Nová pravidla hospodaření klubu', `Klub přešel na realistické hospodaření: mzdy se vyplácejí každé pondělí, sponzoři a TV platí měsíčně a hráčské platy odpovídají české lize.\n\nPřestupový rozpočet: ${fmtFull(g.budget.transfer)}\nMzdový rozpočet: ${fmtFull(g.budget.wage)} týdně\n\nV sekci Klub a finance si jednou můžeš zvolit trenérskou specializaci.`);
+}
+//@@SUB
+function createGame(clubId, managerName) {
+=>>
+function createGame(clubId, managerName = '', nat = 'CZE', spec = 'taktik') {
+//@@SUB
+version: SAVE_VERSION, managerName: managerName.trim() || 'Neznámý trenér', clubId,
+=>>
+version: SAVE_VERSION, managerName: String(managerName || '').trim() || 'Trenér', manager: { name: String(managerName || '').trim() || 'Trenér', nat: NAT_NAME[nat] ? nat : 'CZE', spec: MGR_SPECS[spec] ? spec : 'taktik' }, v6: true, clubId,
+//@@SUB 2
+  setupPre(g);
+  g.date = seasonStartISO(g);
+=>>
+  setupPre(g);
+  g.date = seasonStartISO(g);
+  seasonSetup(g);
+//@@SUB
+Klubová pokladna: ${fmtFull(g.balance)}.
+=>>
+Klubová pokladna: ${fmtFull(g.balance)}.\nPřestupový rozpočet: ${fmtFull(g.budget.transfer)}\nMzdový rozpočet: ${fmtFull(g.budget.wage)} týdně (aktuálně vyplácíme ${fmtFull(wageBill(g))}).
+//@@SUB
+  addMsg(g, 'kadr', 'Zpráva od asistenta trenéra', `Připravil jsem základní sestavu
+=>>
+  addMsg(g, 'kadr', 'Plán letní přípravy', `Letní příprava startuje ${fmtDateCz(g.date)}. Během července nás čekají přípravné zápasy${g.pre ? ' a pozvánka na přípravný turnaj' : ''}. První ligové kolo se hraje ${fmtDateCz(roundDateISO(g, 1))}.\n\nTlačítkem Pokračovat posouváš hru den po dni. Hra se zastaví, když přijde důležitá zpráva (skautská zpráva, tisková konference, nabídka na hráče, zranění) nebo když je den zápasu. Přátelská utkání domluvíš v Kalendáři.\n\nTvoje specializace: ${specOf(g).label}. ${specOf(g).desc}`);
+  addMsg(g, 'kadr', 'Zpráva od asistenta trenéra', `Připravil jsem základní sestavu
+//@@SUB
+  if (ri < roundsOf(g)) g.date = roundDateISO(g, ri + 1);
+=>>
+  if (ri < roundsOf(g)) catchUpTo(g, roundDateISO(g, ri + 1));
+//@@SUB
+    if (p.injury > 0) {
+      p.injury -= 1;
+      if (p.injury === 0 && cid === user) addMsg(g, 'zraneni', `${p.name} je zpět`, `${p.name} se po zranění vrátil do plného tréninku a je k dispozici pro další zápas.`);
+    }
+=>>
+    if (p.injury > 0 && cid !== user && cid !== g.reserveId) p.injury -= 1;
+//@@SUB
+  const result = !uf ? 'X' : gf > ga ? 'V' : gf < ga ? 'P' : 'R';
+=>>
+  const result = !uf ? 'X' : gf > ga ? 'V' : gf < ga ? 'P' : 'R';
+  if (uf) resolvePress(g, `L${g.season}-${ri}`, gf, ga);
+//@@SUB
+    p.morale = clamp(Math.round(p.morale + d + (60 - p.morale) * 0.05), 5, 100);
+=>>
+    p.morale = clamp(Math.round(p.morale + mgrMorale(g, d) + (60 - p.morale) * 0.05), 5, 100);
+//@@SUB
+  if (uf) gainSharpness(g, m, 10);
+=>>
+  if (uf) { gainSharpness(g, m, 10); cohesionAfterMatch(g, m, userSide, 3); }
+//@@SUB
+  if (rnd() < 0.05) {
+    const cands = squad.filter(isAvailable);
+    if (cands.length) {
+      const p = pick(cands);
+      p.injury = randInt(1, 2);
+      addMsg(g, 'zraneni', `Zranění v tréninku: ${p.name}`, `${p.name} si v tréninku přivodil lehké zranění a bude chybět ${p.injury} ${plural(p.injury, 'týden', 'týdny', 'týdnů')}.`);
+    }
+  }
+
+  const table = computeTable(g);
+=>>
+  const table = computeTable(g);
+//@@SUB
+  const bill = financeBase(g);
+  const sponsor = Math.round((bill * 0.55) / 100) * 100;
+  const tv = Math.round((bill * 0.25) / 100) * 100;
+  const gate = userSide === 'home' ? Math.round((bill * 0.85 * rand(0.85, 1.15) * (1 + (table.length / 2 + 0.5 - row.pos) / 30)) / 100) * 100 : 0;
+  const wages = squad.reduce((s, p) => s + p.wage, 0) + reserveWages(g);
+  g.balance += sponsor + tv + gate - wages;
+  g.finances.push({ season: g.season, round: ri + 1, sponsor, tv, gate, wages, balance: g.balance });
+=>>
+  const bill = financeBase(g);
+  const derbyK = uf && CLUB_BY_ID[uf.home].region && CLUB_BY_ID[uf.home].region === CLUB_BY_ID[uf.away].region ? 1.25 : 1;
+  const gateNow = userSide === 'home' ? roundMoney(bill * homeGateK(g) * derbyK * rand(0.85, 1.15) * (1 + (table.length / 2 + 0.5 - row.pos) / 30)) : 0;
+  g.balance += gateNow;
+  finAdd(g, 'gate', gateNow);
+  const acc = g.finAcc || { sponsor: 0, tv: 0, gate: 0, wages: 0 };
+  g.finAcc = { sponsor: 0, tv: 0, gate: 0, wages: 0 };
+  g.finances.push({ season: g.season, round: ri + 1, sponsor: acc.sponsor, tv: acc.tv, gate: acc.gate, wages: acc.wages, balance: g.balance });
+//@@SUB
+  maybeOffer(g);
+  if ((ri + 1) % 6 === 0) developmentTick(g);
+=>>
+  if ((ri + 1) % 6 === 0) developmentTick(g);
+//@@SUB
+  g.date = extraDateISO(g, q);
+  applyMatchToPlayers(g, m);
+=>>
+  catchUpTo(g, extraDateISO(g, q));
+  applyMatchToPlayers(g, m);
+//@@SUB
+  const friendly = q.src !== 'cup';
+=>>
+  const friendly = q.src !== 'cup';
+  if (!friendly) resolvePress(g, `X${g.season}-${q.src}-${q.key}`, gf, ga);
+//@@SUB
+  gainSharpness(g, m, q.src === 'pre' ? 22 : q.src === 'fr' ? 16 : 10);
+=>>
+  gainSharpness(g, m, q.src === 'pre' ? 22 : q.src === 'fr' ? 16 : 10);
+  cohesionAfterMatch(g, m, us, q.src === 'cup' ? 3 : 4);
+//@@SUB
+      const dev = seasonGrowth(p);
+=>>
+      const dev = youthGrowth(g, cid, p);
+//@@SUB
+suspended: 0, injury: 0, fitness: 100,
+=>>
+suspended: 0, injury: 0, injDays: 0, injType: null, fitness: 100,
+//@@SUB
+      kept.push(y);
+      if (isUser) addMsg(g, 'kadr', `Talent z akademie
+=>>
+      if (isUser && isSpec(g, 'mladez')) y.pa = clamp((y.pa || y.ovr) + randInt(3, 8), y.ovr, 95);
+      kept.push(y);
+      if (isUser) addMsg(g, 'kadr', `Talent z akademie
+//@@SUB
+  const prize = [6, 4, 2.5, 1.5].map((x) => Math.round((bill * x) / 1000) * 1000);
+=>>
+  const prize = [1.2, 0.8, 0.5, 0.3].map((x) => roundMoney(bill * x));
+//@@SUB
+  for (let i = 0; i < 4; i++) entries.push(marketAbroad(g, used));
+  return entries.sort((a, b) => b.player.ovr - a.player.ovr);
+=>>
+  for (let i = 0; i < 4; i++) entries.push(marketAbroad(g, used));
+  priceEntries(g, entries);
+  return entries.sort((a, b) => b.player.ovr - a.player.ovr);
+//@@SUB
+    if (e) g.market.push(e);
+  }
+  g.market.sort((a, b) => b.player.ovr - a.player.ovr);
+=>>
+    if (e) g.market.push(e);
+  }
+  priceEntries(g, g.market);
+  g.market.sort((a, b) => b.player.ovr - a.player.ovr);
+//@@SUB
+if (p && p.injury > 0) issues.push(`${p.name} je zraněný (ještě ${p.injury} ${plural(p.injury, 'týden', 'týdny', 'týdnů')}).`);
+=>>
+if (p && p.injury > 0) issues.push(`${p.name} je zraněný (ještě ${injLabel(p)}).`);
+//@@SUB
+      p.value = calcValue(p.ovr, p.age);
+      p.wage = Math.round(Math.max(p.wage, calcWage(p.ovr) * 0.9) / 100) * 100;
+=>>
+      p.value = calcValue(p.ovr, p.age);

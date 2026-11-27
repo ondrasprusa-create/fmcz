@@ -1,0 +1,1085 @@
+//@@SUB
+  CalendarDays, CalendarPlus, Plus, Handshake, Plane, Medal, Globe, Sun, Snowflake,
+=>>
+  CalendarDays, CalendarPlus, Plus, Handshake, Plane, Medal, Globe, Sun, Snowflake,
+  House, Building2, PiggyBank, MailOpen, ChevronsRight, Gauge, Goal, ChartLine,
+//@@BEFORE createGame
+/* ---- Herní kalendář po dnech ---- */
+const DAY_MS = 86400000;
+const CZ_DAYS = ['Neděle', 'Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota'];
+const isoOf = (d) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+const dOf = (iso) => new Date(`${iso}T12:00:00Z`);
+const addDays = (iso, n) => isoOf(new Date(dOf(iso).getTime() + n * DAY_MS));
+const daysBetween = (a, b) => Math.round((dOf(b) - dOf(a)) / DAY_MS);
+const seasonYear = (g) => 2025 + g.season;
+const seasonStartISO = (g) => isoOf(new Date(Date.UTC(seasonYear(g), 6, 4, 12)));
+const nextSatUTC = (y, m, d) => { const t = new Date(Date.UTC(y, m, d, 12)); return new Date(t.getTime() + ((6 - t.getUTCDay() + 7) % 7) * DAY_MS); };
+function fmtDateCz(iso, short) {
+  if (!iso) return '';
+  const d = dOf(iso);
+  return `${short ? CZ_DAYS[d.getUTCDay()].slice(0, 2) : CZ_DAYS[d.getUTCDay()]} ${d.getUTCDate()}. ${d.getUTCMonth() + 1}. ${d.getUTCFullYear()}`;
+}
+
+function roundDateISO(g, r) {
+  const R = roundsOf(g); const Y = seasonYear(g);
+  const A = Math.floor(R / 2);
+  if (r <= A) {
+    const first = nextSatUTC(Y, 6, 18);
+    const idx = A <= 1 ? 0 : Math.round(((r - 1) * 21) / (A - 1));
+    return isoOf(new Date(first.getTime() + idx * 7 * DAY_MS));
+  }
+  const S = R - A; const first = nextSatUTC(Y + 1, 1, 6);
+  const idx = S <= 1 ? 0 : Math.round(((r - A - 1) * 16) / (S - 1));
+  return isoOf(new Date(first.getTime() + idx * 7 * DAY_MS));
+}
+
+function extraDateISO(g, q) {
+  const R = roundsOf(g); const Y = seasonYear(g); const gap = q.after;
+  const played = (g.friendlies || []).filter((f) => f.played && f.after === gap).length
+    + (g.cups ? g.cups.user.log.filter((l) => l.after === gap).length : 0)
+    + (gap === 0 && g.pre && g.pre.season === g.season && g.pre.res && g.pre.res.sf1 ? (g.pre.status === 'done' ? 2 : 1) : 0);
+  let base; let step = 1;
+  if (gap === 0) base = isoOf(nextSatUTC(Y, 6, 11));
+  else if (gap >= R) base = addDays(roundDateISO(g, R), 4);
+  else if (gap === Math.floor(R / 2)) { base = isoOf(new Date(Date.UTC(Y + 1, 0, 20, 12))); step = 3; }
+  else base = addDays(roundDateISO(g, gap), 3);
+  return addDays(base, played * step);
+}
+
+function nextEventInfo(g) {
+  if (!g || g.gameOver) return null;
+  if (g.seasonOver) return { kind: 'season', date: null, label: 'Konec sezóny' };
+  const q = dueExtra(g);
+  if (q) return { kind: q.src, date: extraDateISO(g, q), opp: q.opp, home: q.home, neutral: !!q.neutral, label: q.label };
+  if (g.round >= roundsOf(g)) return { kind: 'wait', date: g.date, label: 'Čeká se na konec sezóny' };
+  const f = g.fixtures[g.round].find((x) => x.home === g.clubId || x.away === g.clubId);
+  return { kind: 'league', date: roundDateISO(g, g.round + 1), opp: f ? (f.home === g.clubId ? f.away : f.home) : null, home: f ? f.home === g.clubId : false, label: `${LEAGUE_BY_ID[userLeague(g)].full} · ${g.round + 1}. kolo` };
+}
+//@@SUB
+  setupPre(g);
+  const club = CLUB_BY_ID[clubId];
+=>>
+  setupPre(g);
+  g.date = seasonStartISO(g);
+  const club = CLUB_BY_ID[clubId];
+//@@SUB
+  setupPre(g);
+  const L = LEAGUE_BY_ID[userLeague(g)];
+=>>
+  setupPre(g);
+  g.date = seasonStartISO(g);
+  const L = LEAGUE_BY_ID[userLeague(g)];
+//@@SUB
+function advanceRound(g, m) {
+  const ri = g.round;
+=>>
+function advanceRound(g, m) {
+  const ri = g.round;
+  if (ri < roundsOf(g)) g.date = roundDateISO(g, ri + 1);
+//@@SUB
+  const q = dueExtra(g);
+  if (!q) return;
+  applyMatchToPlayers(g, m);
+=>>
+  const q = dueExtra(g);
+  if (!q) return;
+  g.date = extraDateISO(g, q);
+  applyMatchToPlayers(g, m);
+//@@SUB
+  if (!g.cups) { setupEuro(g); cupsTick(g); }
+}
+=>>
+  if (!g.cups) { setupEuro(g); cupsTick(g); }
+  if (!g.date) g.date = g.round > 0 ? roundDateISO(g, Math.min(g.round, roundsOf(g))) : seasonStartISO(g);
+}
+//@@REPLACE GLOBAL_CSS
+const GLOBAL_CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap');
+.fm-root{font-family:'Barlow',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased;--c1:#10b981;--c2:#0f172a;--acc:#10b981;--acc-ink:#04140d;--acc-rgb:16,185,129;--c1-rgb:16,185,129;--c2-rgb:15,23,42}
+.fm-display{font-family:'Barlow Condensed','Barlow',ui-sans-serif,system-ui,sans-serif;letter-spacing:.01em}
+.fm-bg{background:radial-gradient(1100px 620px at -5% -10%,rgba(var(--c1-rgb),.34),transparent 62%),radial-gradient(900px 520px at 105% -5%,rgba(var(--c2-rgb),.13),transparent 60%),radial-gradient(800px 600px at 50% 120%,rgba(var(--c1-rgb),.12),transparent 60%),#060a14}
+.fm-card{background:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.02)),rgba(var(--c1-rgb),.05);border:1px solid rgba(255,255,255,.085);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);box-shadow:0 18px 40px -22px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.06)}
+.fm-card-hero{background:linear-gradient(120deg,rgba(var(--c1-rgb),.55),rgba(var(--c1-rgb),.12) 45%,rgba(var(--c2-rgb),.10)),rgba(8,12,24,.72);border:1px solid rgba(255,255,255,.1);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 22px 50px -24px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.08)}
+.fm-btn-primary{background:var(--acc);color:var(--acc-ink);box-shadow:0 8px 22px -10px rgba(var(--acc-rgb),.85)}
+.fm-btn-primary:hover:not(:disabled){filter:brightness(1.1)}
+.fm-acc{color:var(--acc)}
+.fm-acc-bg{background:var(--acc);color:var(--acc-ink)}
+.fm-acc-soft{background:rgba(var(--acc-rgb),.16);color:#fff}
+.fm-side{background:linear-gradient(180deg,rgba(var(--c1-rgb),.42),rgba(6,10,20,.92) 34%),#050813;border-right:1px solid rgba(255,255,255,.07)}
+.fm-nav{color:#cbd5e1}
+.fm-nav:hover{background:rgba(255,255,255,.06);color:#fff}
+.fm-nav-on{background:linear-gradient(90deg,rgba(var(--acc-rgb),.28),rgba(var(--acc-rgb),.05));color:#fff;box-shadow:inset 3px 0 0 var(--acc)}
+.fm-topbar{background:linear-gradient(90deg,rgba(var(--c1-rgb),.9),rgba(var(--c1-rgb),.5) 42%,rgba(8,12,24,.82));border-bottom:1px solid rgba(255,255,255,.09);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.fm-continue{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 55%),var(--acc);color:var(--acc-ink);box-shadow:0 10px 28px -10px rgba(var(--acc-rgb),.95),inset 0 -2px 0 rgba(0,0,0,.18)}
+.fm-continue:hover:not(:disabled){filter:brightness(1.08)}
+.fm-pitch{background:repeating-linear-gradient(180deg,#14532d 0,#14532d 10%,#166534 10%,#166534 20%)}
+.fm-mini-pitch{background:repeating-linear-gradient(180deg,#1b6b34 0,#1b6b34 12.5%,#1f7a3b 12.5%,#1f7a3b 25%)}
+.fm-scroll::-webkit-scrollbar{height:6px;width:6px}.fm-scroll::-webkit-scrollbar-thumb{background:#334155;border-radius:9px}.fm-scroll::-webkit-scrollbar-track{background:transparent}
+@keyframes fmPulse{0%,100%{opacity:1}50%{opacity:.3}}.fm-live{animation:fmPulse 1.2s ease-in-out infinite}
+@keyframes fmGoal{0%{background-color:rgba(52,211,153,.35)}100%{background-color:rgba(52,211,153,.07)}}.fm-goal{animation:fmGoal 1.8s ease-out}
+@keyframes fmTick{0%{transform:translateY(-3px);opacity:.4}100%{transform:none;opacity:1}}.fm-tick{animation:fmTick .14s ease-out}
+@media (prefers-reduced-motion:reduce){.fm-live,.fm-goal,.fm-tick{animation:none}}
+`;
+//@@REPLACE cardCls,btnPrimary
+const cardCls = 'fm-card rounded-2xl';
+const btnPrimary = 'fm-btn-primary inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-40';
+//@@REPLACE POS_STYLE
+const POS_STYLE = {
+  BR: 'bg-amber-400 text-amber-950 border-amber-300',
+  OBR: 'bg-sky-500 text-white border-sky-400',
+  ZÁL: 'bg-emerald-500 text-emerald-950 border-emerald-400',
+  ÚTO: 'bg-rose-500 text-white border-rose-400',
+};
+//@@REPLACE PosBadge
+function PosBadge({ pos }) {
+  return <span className={`inline-flex w-11 shrink-0 justify-center rounded-md border px-1 py-0.5 text-xs font-bold shadow-sm ${POS_STYLE[pos]}`}>{pos}</span>;
+}
+//@@SUB
+          className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${value === o.value ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'}`}
+=>>
+          className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${value === o.value ? 'fm-acc-bg' : 'text-slate-300 hover:bg-white/5'}`}
+//@@SUB
+        {Icon && <Icon className="h-5 w-5 text-emerald-400" />}
+=>>
+        {Icon && <Icon className="fm-acc h-5 w-5" />}
+//@@REPLACE ClubBadge
+const hexLum = (c) => { const [r, g, b] = hexRgb(c); return r * 0.299 + g * 0.587 + b * 0.114; };
+const hexSat = (c) => { const v = hexRgb(c); return Math.max(...v) - Math.min(...v); };
+const mixHex = (a, b, t) => { const x = hexRgb(a); const y = hexRgb(b); return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')}`; };
+const rgbStr = (c) => hexRgb(c).join(',');
+
+function clubTheme(club) {
+  if (!club) return {};
+  const c1 = club.color || '#10b981';
+  let c2 = club.color2 || '#f8fafc';
+  if (colorDist(c1, c2) < 40) c2 = hexLum(c1) > 128 ? '#0f172a' : '#f8fafc';
+  let acc = c1;
+  if (hexLum(c1) < 70) acc = hexSat(c2) > 80 && hexLum(c2) > 70 && hexLum(c2) < 225 ? c2 : mixHex(c1, '#ffffff', 0.42);
+  else if (hexLum(c1) > 215 || (hexSat(c1) < 30 && hexLum(c1) > 170)) acc = hexSat(c2) > 60 && hexLum(c2) > 55 ? c2 : '#38bdf8';
+  const tint = hexLum(c1) > 205 ? c2 : c1;
+  return { '--c1': c1, '--c2': c2, '--acc': acc, '--acc-ink': hexLum(acc) > 150 ? '#0b1220' : '#ffffff', '--acc-rgb': rgbStr(acc), '--c1-rgb': rgbStr(tint), '--c2-rgb': rgbStr(c2) };
+}
+
+const CREST_SHAPES = {
+  shield: 'M8 6 H92 V52 C92 80 70 98 50 108 C30 98 8 80 8 52 Z',
+  modern: 'M10 6 H90 V68 L50 106 L10 68 Z',
+  crest: 'M50 4 C66 4 80 8 92 14 V58 C92 84 72 100 50 108 C28 100 8 84 8 58 V14 C20 8 34 4 50 4 Z',
+  round: 'M50 10 A46 46 0 1 1 49.9 10 Z',
+  pointed: 'M8 10 L28 4 L50 10 L72 4 L92 10 V60 C92 84 72 100 50 108 C28 100 8 84 8 60 Z',
+};
+const CREST_PATTERNS = ['stripes', 'sash', 'halves', 'border', 'band', 'chevron', 'quarters', 'plain'];
+
+function crestDesign(club) {
+  const h = strHash(`crest:${club.id}`) >>> 0;
+  const shapes = Object.keys(CREST_SHAPES);
+  const shape = shapes[h % shapes.length];
+  const pattern = CREST_PATTERNS[Math.floor(h / 7) % CREST_PATTERNS.length];
+  const emblem = ['star', 'ball', 'none', 'stars', 'none'][Math.floor(h / 61) % 5];
+  let c1 = club.color || '#334155';
+  let c2 = club.color2 || '#f8fafc';
+  if (colorDist(c1, c2) < 40) c2 = hexLum(c1) > 128 ? '#0f172a' : '#f8fafc';
+  if (hexLum(c1) > 215 && hexLum(c2) < 200) { const t = c1; c1 = c2; c2 = t; }
+  return { shape, pattern, emblem, c1, c2 };
+}
+
+function ClubBadge({ club, size = 'md' }) {
+  const w = { sm: 26, md: 40, lg: 60, xl: 84, xxl: 120 }[size] || size;
+  const d = crestDesign(club);
+  const cid = `cr-${club.id}`;
+  const txt = (club.short || '?').slice(0, 4);
+  const ink = hexLum(d.c1) > 150 ? '#0b1220' : '#ffffff';
+  const halo = ink === '#ffffff' ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.7)';
+  const round = d.shape === 'round';
+  const pat = {
+    stripes: [0, 1, 2, 3, 4, 5, 6].map((k) => (k % 2 ? <rect key={k} x={k * 14.3} y="0" width="14.3" height="112" fill={d.c2} /> : null)),
+    sash: <path d="M-8 30 L22 -2 L112 86 L82 118 Z" fill={d.c2} />,
+    halves: <rect x="50" y="0" width="50" height="112" fill={d.c2} />,
+    border: null,
+    band: <rect x="0" y="40" width="100" height="24" fill={d.c2} />,
+    chevron: <path d="M0 34 L50 66 L100 34 L100 54 L50 86 L0 54 Z" fill={d.c2} />,
+    quarters: <g fill={d.c2}><rect x="50" y="0" width="50" height="56" /><rect x="0" y="56" width="50" height="56" /></g>,
+    plain: <path d="M0 84 L100 84 L100 112 L0 112 Z" fill={d.c2} opacity=".9" />,
+  }[d.pattern];
+  return (
+    <svg viewBox="0 0 100 112" width={w} height={Math.round(w * 1.12)} className="shrink-0" aria-hidden="true" style={{ filter: w >= 40 ? 'drop-shadow(0 2px 3px rgba(0,0,0,.45))' : undefined }}>
+      <defs>
+        <clipPath id={cid}><path d={CREST_SHAPES[d.shape]} /></clipPath>
+        <linearGradient id="cr-gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".32" /><stop offset=".45" stopColor="#fff" stopOpacity="0" /></linearGradient>
+      </defs>
+      <g clipPath={`url(#${cid})`}>
+        <rect width="100" height="112" fill={d.c1} />
+        {pat}
+        {round && <circle cx="50" cy="56" r="33" fill={d.c1} stroke={d.c2} strokeWidth="5" />}
+        <rect width="100" height="112" fill="url(#cr-gloss)" />
+      </g>
+      <path d={CREST_SHAPES[d.shape]} fill="none" stroke={d.pattern === 'border' ? d.c2 : 'rgba(255,255,255,.28)'} strokeWidth={d.pattern === 'border' ? 9 : 2} clipPath={`url(#${cid})`} />
+      <path d={CREST_SHAPES[d.shape]} fill="none" stroke="#0b1220" strokeWidth="3.5" strokeLinejoin="round" />
+      {d.emblem === 'star' && <path d="M50 17 L53.5 26 L63 26 L55.5 31.5 L58.5 40.5 L50 35 L41.5 40.5 L44.5 31.5 L37 26 L46.5 26 Z" fill={ink} stroke={halo} strokeWidth="1.5" />}
+      {d.emblem === 'stars' && [36, 50, 64].map((x) => <circle key={x} cx={x} cy="27" r="3.6" fill={ink} stroke={halo} strokeWidth="1.2" />)}
+      {d.emblem === 'ball' && <g><circle cx="50" cy="28" r="9" fill="#fff" stroke="#0b1220" strokeWidth="2" /><path d="M50 22.5 L54.5 26 L52.8 31.2 L47.2 31.2 L45.5 26 Z" fill="#0b1220" /></g>}
+      <text x="50" y={round ? 66 : d.emblem === 'none' ? 64 : 72} textAnchor="middle" fontFamily="'Barlow Condensed', Arial, sans-serif" fontWeight="700" fontSize={txt.length > 3 ? 22 : txt.length === 3 ? 27 : 32} fill={ink} stroke={halo} strokeWidth="3" paintOrder="stroke" letterSpacing=".5">{txt}</text>
+    </svg>
+  );
+}
+
+const AV_SKIN = ['#f6d6bd', '#eec4a2', '#e2ad86', '#cf9467', '#ad7349', '#865633', '#5e3b24'];
+const AV_HAIR = ['#17120e', '#2b1d14', '#4a2f1b', '#6b4423', '#9a6a2f', '#d1a55a', '#8b8f96', '#7c2d12'];
+const DARK_NATS = new Set(['NGA', 'GHA', 'SEN', 'CIV', 'CMR', 'MLI', 'GAM', 'GUI', 'BFA', 'COD', 'ANG', 'CPV', 'TOG', 'BEN', 'ZAM', 'ZIM', 'KEN', 'HAI', 'JAM', 'SLE', 'GNB', 'GAB', 'CGO', 'NIG', 'MAD', 'TAN', 'UGA', 'RSA', 'SUD', 'ETH', 'CTA', 'LBR', 'EQG', 'MTN', 'BDI', 'RWA']);
+const MIXED_NATS = new Set(['BRA', 'COL', 'VEN', 'ECU', 'URU', 'PAR', 'PER', 'MEX', 'CUW', 'SUR', 'MAR', 'ALG', 'TUN', 'EGY', 'TUR', 'FRA', 'POR', 'NED', 'BEL', 'ENG', 'USA', 'CAN', 'DOM', 'CRC', 'PAN', 'HON']);
+const HAIR_PATHS = [
+  'M19.5 25 C19 12 45 12 44.5 25 C42 18 22 18 19.5 25 Z',
+  'M19.5 25 C19 12 45 12 44.5 25 C42 18 22 18 19.5 25 Z',
+  'M19 27 C17.5 11 46.5 10.5 45 25 C41.5 17 31 15.5 26 19 C23.5 21 21 23 19 27 Z',
+  null,
+  'M19 25 C18 11 46 11 45 25 L46.5 39 C44 35 43.5 30 42.5 25 C39.5 18 24.5 18 21.5 25 C20.5 30 20 35 17.5 39 Z',
+  'M28.5 9.5 C30 7 34 7 35.5 9.5 L35.5 21 L28.5 21 Z',
+  null,
+  'M19 25 C19 11 45 11 45 25 L41.5 20.5 L38.5 24 L35.5 19.5 L32 23.5 L29 19.5 L26 23.5 L22.5 20.5 Z',
+];
+
+function PlayerAvatar({ p, club, size = 40, gk }) {
+  const h = strHash(`av:${p.id || ''}:${p.name}`) >>> 0;
+  const pickN = (k, n) => Math.floor(h / k) % n;
+  const dark = DARK_NATS.has(p.nat);
+  const mixed = MIXED_NATS.has(p.nat);
+  const skin = dark ? AV_SKIN[4 + pickN(7, 3)] : mixed ? AV_SKIN[pickN(7, 6)] : AV_SKIN[pickN(7, 4)];
+  const style = pickN(11, 8);
+  const hair = dark ? AV_HAIR[pickN(13, 2)] : (p.age || 25) >= 33 && pickN(17, 3) === 0 ? AV_HAIR[6] : AV_HAIR[pickN(13, 7)];
+  const beard = (p.age || 25) >= 20 ? ['full', 'stubble', null, null, 'stubble', null][pickN(19, 6)] : null;
+  const shade = mixHex(skin, '#000000', 0.18);
+  const kitC = gk || (club ? club.color : '#475569');
+  const trim = club ? (colorDist(club.color, club.color2) < 40 ? '#f8fafc' : club.color2) : '#94a3b8';
+  const bg = club ? mixHex(club.color, '#0b1220', 0.62) : '#1e293b';
+  const cid = 'av-clip';
+  return (
+    <svg viewBox="0 0 64 64" width={size} height={size} className="shrink-0 rounded-full" role="img" aria-label={`Portrét hráče ${p.name}`} style={{ boxShadow: '0 0 0 1.5px rgba(255,255,255,.14)' }}>
+      <defs><clipPath id={cid}><circle cx="32" cy="32" r="32" /></clipPath></defs>
+      <g clipPath={`url(#${cid})`}>
+        <rect width="64" height="64" fill={bg} />
+        <circle cx="32" cy="18" r="26" fill="#fff" opacity=".05" />
+        <path d="M4 66 C6 51 17 45.5 32 45.5 C47 45.5 58 51 60 66 Z" fill={kitC} />
+        <path d="M4 66 C6 51 17 45.5 32 45.5 L32 66 Z" fill="#000" opacity=".12" />
+        <rect x="27" y="35.5" width="10" height="12" rx="3.5" fill={shade} />
+        <path d="M24.5 45.8 L32 53.5 L39.5 45.8" fill="none" stroke={trim} strokeWidth="2.6" strokeLinejoin="round" />
+        <ellipse cx="20.2" cy="28.5" rx="2.4" ry="3.6" fill={shade} />
+        <ellipse cx="43.8" cy="28.5" rx="2.4" ry="3.6" fill={shade} />
+        <ellipse cx="32" cy="27" rx="12.2" ry="14.2" fill={skin} />
+        {style === 3 ? (
+          <g fill={hair}>{[[22, 17, 6.2], [28, 12.5, 6.5], [36, 12.5, 6.5], [42, 17, 6.2], [19.8, 23, 4.6], [44.2, 23, 4.6], [32, 11, 6]].map(([x, y, r]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={r} />)}</g>
+        ) : HAIR_PATHS[style] ? (
+          <path d={HAIR_PATHS[style]} fill={hair} opacity={style === 1 ? 0.6 : 1} />
+        ) : null}
+        {style === 5 && <path d="M19.5 25 C19 13 45 13 44.5 25 C42 18 22 18 19.5 25 Z" fill={hair} opacity=".35" />}
+        <rect x="24" y="22.6" width="6.2" height="1.7" rx=".85" fill={hair} opacity=".9" />
+        <rect x="33.8" y="22.6" width="6.2" height="1.7" rx=".85" fill={hair} opacity=".9" />
+        <circle cx="27.2" cy="27.4" r="1.45" fill="#111827" />
+        <circle cx="36.8" cy="27.4" r="1.45" fill="#111827" />
+        <path d="M32 28.5 L30.4 32.8 L33.2 32.8" fill="none" stroke={shade} strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+        {beard && <path d="M20.5 30 C21 38 26 41.5 32 41.5 C38 41.5 43 38 43.5 30 C42 35 39 37.5 32 37.6 C25 37.5 22 35 20.5 30 Z" fill={hair} opacity={beard === 'full' ? 0.92 : 0.32} />}
+        <path d="M28.6 35.6 Q32 37.6 35.4 35.6" fill="none" stroke="#7f1d1d" strokeWidth="1.2" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
+//@@REPLACE TABS,Header
+const NAV = [
+  { id: 'prehled', label: 'Domů', icon: House },
+  { id: 'schranka', label: 'Schránka', icon: Inbox },
+  { id: 'kadr', label: 'Kádr', icon: Users },
+  { id: 'taktika', label: 'Taktika', icon: Target },
+  { id: 'rezerva', label: 'A/B tým', icon: Repeat },
+  { id: 'kalendar', label: 'Kalendář', icon: CalendarDays },
+  { id: 'liga', label: 'Soutěže', icon: Trophy, also: ['pohary'] },
+  { id: 'prestupy', label: 'Přestupy', icon: ArrowLeftRight },
+  { id: 'klub', label: 'Klub a finance', icon: Landmark },
+];
+const PAGE_TITLE = { prehled: 'Domů', schranka: 'Schránka', kadr: 'Kádr', taktika: 'Taktika', rezerva: 'A-tým a B-tým', kalendar: 'Kalendář', liga: 'Soutěže', pohary: 'Soutěže', prestupy: 'Přestupy', klub: 'Klub a finance', zapas: 'Zápas' };
+const TABS = NAV;
+const navOn = (t, tab) => t.id === tab || (t.also && t.also.includes(tab));
+
+function Sidebar({ game, tab, setTab, match, onRestart, storageOk, unread }) {
+  const club = CLUB_BY_ID[game.clubId];
+  const live = match && match.teams && match.status !== 'finished';
+  const items = match ? [{ id: 'zapas', label: 'Zápas', icon: Swords }, ...NAV] : NAV;
+  return (
+    <aside className="fm-side sticky top-0 hidden h-screen w-60 shrink-0 flex-col lg:flex">
+      <div className="flex items-center gap-3 px-4 pb-4 pt-5">
+        <ClubBadge club={club} size="lg" />
+        <div className="min-w-0">
+          <div className="fm-display truncate text-lg font-bold leading-tight text-white">{club.name}</div>
+          <div className="truncate text-xs text-slate-300">{LEAGUE_BY_ID[userLeague(game)].full}</div>
+        </div>
+      </div>
+      <nav className="fm-scroll flex-1 space-y-0.5 overflow-y-auto px-2" aria-label="Hlavní navigace">
+        {items.map((t) => {
+          const Icon = t.icon;
+          const on = navOn(t, tab);
+          return (
+            <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-current={on ? 'page' : undefined} className={`fm-nav flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors ${on ? 'fm-nav-on' : ''}`}>
+              <Icon className="h-5 w-5 shrink-0" />
+              <span className="flex-1 truncate">{t.label}</span>
+              {t.id === 'schranka' && unread > 0 && <span className="fm-acc-bg rounded-full px-1.5 text-xs font-bold">{unread}</span>}
+              {t.id === 'zapas' && live && <span className="fm-live h-2 w-2 rounded-full bg-rose-500" />}
+            </button>
+          );
+        })}
+      </nav>
+      <div className="border-t border-white/10 p-3 text-xs text-slate-400">
+        <div className="flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-full bg-white/10 font-bold text-white">{(game.managerName || 'T').slice(0, 1)}</span><div className="min-w-0"><div className="truncate font-semibold text-slate-200">{game.managerName}</div><div>Trenér · sezóna {seasonLabel(game.season)}</div></div></div>
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <span className={`flex items-center gap-1 ${storageOk ? '' : 'text-amber-400'}`} title={storageOk ? 'Hra se automaticky ukládá do prohlížeče' : 'Prohlížeč nepovoluje ukládání'}><Save className="h-3.5 w-3.5" />{storageOk ? 'Uloženo' : 'Neukládá se'}</span>
+          <button type="button" onClick={onRestart} className="flex items-center gap-1 rounded-md px-2 py-1 text-slate-300 hover:bg-white/10" title="Začít novou kariéru"><RotateCcw className="h-3.5 w-3.5" />Nová kariéra</button>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function MobileNav({ tab, setTab, match, unread }) {
+  const live = match && match.teams && match.status !== 'finished';
+  const items = match ? [{ id: 'zapas', label: 'Zápas', icon: Swords }, ...NAV] : NAV;
+  return (
+    <nav className="fm-scroll sticky top-16 z-20 flex gap-1 overflow-x-auto border-b border-white/10 bg-slate-950/85 px-2 py-1.5 backdrop-blur lg:hidden" aria-label="Hlavní navigace">
+      {items.map((t) => {
+        const Icon = t.icon;
+        const on = navOn(t, tab);
+        return (
+          <button key={t.id} type="button" onClick={() => setTab(t.id)} className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${on ? 'fm-acc-bg' : 'text-slate-300 hover:bg-white/5'}`}>
+            <Icon className="h-4 w-4" />{t.label}
+            {t.id === 'schranka' && unread > 0 && <span className={`rounded-full px-1 text-xs font-bold ${on ? 'bg-black/20' : 'fm-acc-bg'}`}>{unread}</span>}
+            {t.id === 'zapas' && live && <span className="fm-live h-2 w-2 rounded-full bg-rose-500" />}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+function TopBar({ game, tab, setTab, match, shownDate, onContinue, advancing }) {
+  const club = CLUB_BY_ID[game.clubId];
+  const live = match && match.teams && match.status !== 'finished';
+  const ev = nextEventInfo(game);
+  const bi = boardInfo(game.board);
+  const dayCount = ev && ev.date && shownDate ? daysBetween(shownDate, ev.date) : null;
+  let label = 'POKRAČOVAT';
+  let sub = '';
+  if (advancing) { label = 'POKRAČUJI…'; sub = 'Den po dni ke zápasu'; } else if (game.gameOver) { label = 'KONEC KARIÉRY'; } else if (match && match.status !== 'finished') { label = match.status === 'pre' ? 'NA ZÁPAS' : 'ZPĚT K ZÁPASU'; sub = 'Zápas čeká'; } else if (match) { label = 'POKRAČOVAT'; sub = 'Dokončit zápas'; } else if (game.seasonOver) { label = 'NOVÁ SEZÓNA'; sub = `Start ${seasonLabel(game.season + 1)}`; } else if (ev && dayCount !== null && dayCount <= 0) { label = ev.kind === 'league' ? 'ZÁPASOVÝ DEN' : ev.kind === 'fr' ? 'PŘÁTELÁK DNES' : ev.kind === 'pre' ? 'TURNAJ DNES' : 'POHÁROVÝ VEČER'; sub = ev.opp ? `vs ${CLUB_BY_ID[ev.opp].nick}` : 'volné kolo'; } else if (ev && dayCount !== null) { sub = ev.opp ? `${CLUB_BY_ID[ev.opp].nick} za ${dayCount} ${plural(dayCount, 'den', 'dny', 'dní')}` : `kolo za ${dayCount} ${plural(dayCount, 'den', 'dny', 'dní')}`; }
+  return (
+    <header className="fm-topbar sticky top-0 z-30">
+      <div className="flex h-16 items-center gap-3 px-3 sm:px-5 lg:px-6">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="lg:hidden"><ClubBadge club={club} size="md" /></div>
+          <div className="hidden min-w-0 sm:block">
+            <div className="fm-display truncate text-xl font-bold leading-tight text-white sm:text-2xl">{PAGE_TITLE[tab] || 'Domů'}</div>
+            <div className="truncate text-xs text-white/75"><span className="lg:hidden">{club.nick} · </span>{LEAGUE_BY_ID[userLeague(game)].short} · {seasonLabel(game.season)} · {game.seasonOver ? 'sezóna skončila' : game.round >= roundsOf(game) ? 'po posledním kole' : `${game.round + 1}. kolo z ${roundsOf(game)}`}</div>
+          </div>
+        </div>
+        {live && (
+          <button type="button" onClick={() => setTab('zapas')} className="hidden items-center gap-2 rounded-xl border border-rose-400/40 bg-rose-500/15 px-3 py-1.5 text-sm font-semibold text-rose-100 md:flex">
+            <span className="fm-live h-2 w-2 rounded-full bg-rose-500" />{match.teams.home.short} {match.score.home}:{match.score.away} {match.teams.away.short} · {match.minute}′
+          </button>
+        )}
+        <div className="hidden text-right xl:block">
+          <div className="text-xs text-white/70">Pokladna</div>
+          <div className={`fm-display text-lg font-bold leading-tight tabular-nums ${game.balance < 0 ? 'text-rose-300' : 'text-white'}`}>{fmtMoney(game.balance)}</div>
+        </div>
+        <div className="hidden w-28 xl:block">
+          <div className="flex justify-between text-xs text-white/70"><span>Vedení</span><span className={`font-bold ${bi.cls}`}>{Math.round(game.board)}%</span></div>
+          <div className="mt-1.5"><Bar value={game.board} cls={bi.bar} track="bg-black/30" /></div>
+        </div>
+        <div className="text-right">
+          <div key={shownDate} className="fm-tick fm-display whitespace-nowrap text-base font-bold leading-tight text-white sm:text-lg"><span className="hidden sm:inline">{fmtDateCz(shownDate)}</span><span className="sm:hidden">{fmtDateCz(shownDate, true)}</span></div>
+          <div className="hidden truncate text-xs text-white/70 sm:block" style={{ maxWidth: 210 }}>{sub || 'Herní datum'}</div>
+        </div>
+        <button type="button" onClick={onContinue} disabled={advancing || game.gameOver} className="fm-continue fm-display flex h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-base font-bold tracking-wide sm:h-12 sm:px-5 sm:text-xl">
+          <span className="hidden sm:inline">{label}</span><span className="sm:hidden">{label.split(' ')[0]}</span><ChevronsRight className="h-5 w-5 sm:h-6 sm:w-6" />
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function Header() { return null; }
+//@@REPLACE Dashboard
+function matchOdds(g, oppId, home, neutral) {
+  const adv = neutral ? 0 : home ? 1.6 : -1.6;
+  const d = (clubStrength(g, g.clubId) - clubStrength(g, oppId) + adv) * 0.042;
+  const lh = clamp(1.38 * Math.exp(d), 0.2, 4); const la = clamp(1.12 * Math.exp(-d), 0.2, 4);
+  const pmf = (l) => { const out = []; let f = Math.exp(-l); for (let k = 0; k < 10; k++) { out.push(f); f *= l / (k + 1); } return out; };
+  const a = pmf(lh); const b = pmf(la);
+  let w = 0; let dr = 0; let ls = 0;
+  a.forEach((x, i) => b.forEach((y, j) => { if (i > j) w += x * y; else if (i === j) dr += x * y; else ls += x * y; }));
+  const s = w + dr + ls;
+  const pr = [w / s, dr / s, ls / s];
+  return { p: pr, odds: pr.map((x) => Math.max(1.03, 0.93 / x).toFixed(2)) };
+}
+
+function DashCard({ title, icon, right, children, className = '', pad = 'p-4' }) {
+  return (
+    <section className={`${cardCls} flex h-full min-w-0 flex-col ${pad} ${className}`}>
+      {title && <SectionTitle icon={icon} right={right}>{title}</SectionTitle>}
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+    </section>
+  );
+}
+
+const linkCls = 'text-xs font-semibold text-sky-300 hover:underline';
+
+function MiniFormation({ game }) {
+  const slots = fslots(game.formation);
+  const squad = game.players[game.clubId];
+  const club = CLUB_BY_ID[game.clubId];
+  const ink = hexLum(club.color) > 150 ? '#0b1220' : '#fff';
+  return (
+    <div className="fm-mini-pitch relative mx-auto w-full overflow-hidden rounded-xl border border-white/15" style={{ aspectRatio: '3 / 4', maxWidth: 220 }}>
+      <div className="absolute inset-x-3 top-1/2 h-px bg-white/30" />
+      <div className="absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/30" />
+      <div className="absolute bottom-0 left-1/2 h-8 w-24 -translate-x-1/2 border border-b-0 border-white/30" />
+      <div className="absolute left-1/2 top-0 h-8 w-24 -translate-x-1/2 border border-t-0 border-white/30" />
+      {slots.map((s, i) => {
+        const p = squad.find((x) => x.id === game.lineup[i]);
+        return (
+          <div key={i} className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" style={{ left: `${8 + s.x * 0.84}%`, top: `${s.y}%` }}>
+            <span className="grid h-5 w-5 place-items-center rounded-full border border-white/70 text-xs font-bold shadow" style={{ background: s.pos === 'BR' ? '#fbbf24' : club.color, color: s.pos === 'BR' ? '#0b1220' : ink, fontSize: 9 }}>{s.role || s.pos[0]}</span>
+            <span className="mt-0.5 whitespace-nowrap rounded bg-black/45 px-1 text-white" style={{ fontSize: 9, lineHeight: '12px' }}>{p ? surname(p.name).slice(0, 10) : '—'}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function NextMatchCard({ game, match, onPlay, onFixLineup, onNewSeason, setTab, shownDate, className }) {
+  const club = CLUB_BY_ID[game.clubId];
+  const ev = nextEventInfo(game);
+  const issues = lineupIssues(game);
+  const matchActive = match && match.status !== 'pre';
+  if (game.seasonOver || !ev) {
+    const last = game.history[game.history.length - 1];
+    return (
+      <section className={`fm-card-hero flex h-full flex-col justify-between gap-4 rounded-2xl p-6 ${className}`}>
+        <div className="flex items-center gap-4">
+          <ClubBadge club={club} size="xl" />
+          <div>
+            <div className="text-sm font-semibold text-white/75">Sezóna {seasonLabel(game.season)} skončila</div>
+            <div className="fm-display text-4xl font-bold text-white">{last ? `${last.pos}. místo · ${last.pts} bodů` : 'Konec sezóny'}</div>
+            {last && <div className="mt-1 text-sm text-white/80">{last.league}{last.move === 'up' ? ' · POSTUP!' : last.move === 'down' ? ' · sestup' : ''}</div>}
+          </div>
+        </div>
+        <p className="max-w-xl text-sm text-white/75">Vedení vyhodnotilo sezónu. Před startem nové sezóny proběhnou postupy a sestupy, hráči zestárnou a mladí se zlepší. Novou sezónu spustíš tlačítkem POKRAČOVAT vpravo nahoře.</p>
+        <div><button type="button" onClick={onNewSeason} className={btnPrimary}><Sparkles className="h-4 w-4" />Zahájit sezónu {seasonLabel(game.season + 1)}</button></div>
+      </section>
+    );
+  }
+  const opp = ev.opp ? CLUB_BY_ID[ev.opp] : null;
+  const homeC = ev.home || ev.neutral ? club : opp;
+  const awayC = ev.home || ev.neutral ? opp : club;
+  const od = opp ? matchOdds(game, ev.opp, ev.home, ev.neutral) : null;
+  const days = ev.date && shownDate ? daysBetween(shownDate, ev.date) : null;
+  const venue = ev.neutral ? 'neutrální hřiště' : homeC && homeC.stadium ? homeC.stadium : '';
+  const oppTac = opp && game.aiTactics && game.aiTactics[ev.opp];
+  const kindLabel = { league: 'Ligový zápas', cup: 'Evropské poháry', fr: 'Přátelské utkání', pre: 'Přípravný turnaj', wait: '' }[ev.kind] || '';
+  const playLabel = match ? (match.status === 'finished' ? 'Dokončit zápas' : match.status === 'pre' ? 'Přejít k zápasu' : 'Zpět k zápasu') : 'Odehrát zápas';
+  return (
+    <section className={`fm-card-hero flex h-full min-w-0 flex-col overflow-hidden rounded-2xl ${className}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-5 py-3">
+        <div className="flex items-center gap-2 text-sm font-semibold text-white"><CalendarDays className="h-4 w-4" />{kindLabel} · {ev.label}</div>
+        <div className="text-xs font-semibold text-white/80">{ev.date ? fmtDateCz(ev.date) : ''}{days !== null && days > 0 ? ` · za ${days} ${plural(days, 'den', 'dny', 'dní')}` : days === 0 ? ' · DNES' : ''}</div>
+      </div>
+      <div className="grid flex-1 gap-4 p-5 md:grid-cols-12">
+        <div className="flex flex-col justify-between gap-4 md:col-span-8">
+          {opp ? (
+            <div className="grid grid-cols-7 items-center gap-2">
+              <div className="col-span-3 flex flex-col items-center gap-2 text-center"><ClubBadge club={homeC} size="xl" /><div className="fm-display text-lg font-bold leading-tight text-white sm:text-xl">{homeC.name}</div><div className="text-xs text-white/60">{homeC.id === game.clubId ? 'my' : `síla ${Math.round(clubStrength(game, homeC.id))}`}</div></div>
+              <div className="col-span-1 text-center"><div className="fm-display text-3xl font-bold text-white/60">VS</div><div className="mt-1 text-xs text-white/60">{ev.neutral ? 'neutr.' : ev.home ? 'doma' : 'venku'}</div></div>
+              <div className="col-span-3 flex flex-col items-center gap-2 text-center"><ClubBadge club={awayC} size="xl" /><div className="fm-display text-lg font-bold leading-tight text-white sm:text-xl">{awayC.name}</div><div className="text-xs text-white/60">{awayC.id === game.clubId ? 'my' : `síla ${Math.round(clubStrength(game, awayC.id))}`}</div></div>
+            </div>
+          ) : <div className="fm-display py-6 text-center text-2xl font-bold text-white">Volné kolo</div>}
+          {od && (
+            <div>
+              <div className="mb-1.5 flex justify-between text-xs font-semibold text-white/70"><span>Predikce a kurzy</span><span>{venue}</span></div>
+              <div className="flex h-3 overflow-hidden rounded-full bg-black/30">
+                <div className="bg-emerald-400" style={{ width: `${od.p[0] * 100}%` }} />
+                <div className="bg-slate-400" style={{ width: `${od.p[1] * 100}%` }} />
+                <div className="bg-rose-500" style={{ width: `${od.p[2] * 100}%` }} />
+              </div>
+              <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                {[['Výhra', 0, 'text-emerald-300'], ['Remíza', 1, 'text-slate-200'], ['Prohra', 2, 'text-rose-300']].map(([l, i, c]) => (
+                  <div key={l} className="rounded-lg bg-black/25 px-2 py-1.5"><div className="text-xs text-white/60">{l}</div><div className={`fm-display text-xl font-bold tabular-nums ${c}`}>{Math.round(od.p[i] * 100)} %</div><div className="text-xs tabular-nums text-white/50">kurz {od.odds[i]}</div></div>
+                ))}
+              </div>
+            </div>
+          )}
+          {issues.length > 0 && !matchActive && (
+            <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 p-3 text-sm text-amber-100">
+              <div className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><div>{issues.slice(0, 2).map((t) => <div key={t}>{t}</div>)}</div></div>
+              <button type="button" onClick={onFixLineup} className={btnGhost}><Sparkles className="h-4 w-4" />Opravit</button>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={onPlay} className={`${btnPrimary} px-5`}><Play className="h-4 w-4" />{playLabel}</button>
+            <button type="button" onClick={() => setTab('taktika')} className={btnGhost}><Target className="h-4 w-4" />Taktika</button>
+            {opp && <span className="self-center text-xs text-white/60">Soupeř hraje {oppTac ? formationLabel(oppTac.formation) : '—'}</span>}
+          </div>
+        </div>
+        <div className="md:col-span-4">
+          <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-white/70"><span>Naše sestava</span><span>{formationLabel(game.formation)}</span></div>
+          <MiniFormation game={game} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function LeagueMiniCard({ game, table, setTab, className }) {
+  const L = LEAGUE_BY_ID[userLeague(game)];
+  const row = table.find((r) => r.id === game.clubId);
+  const n = 8;
+  const start = row ? clamp(row.pos - 4, 0, Math.max(0, table.length - n)) : 0;
+  const rows = table.slice(start, start + n);
+  return (
+    <DashCard className={className} title="Tabulka" icon={Trophy} right={<button type="button" onClick={() => setTab('liga')} className={linkCls}>Celá tabulka</button>}>
+      <div className="mb-1 text-xs text-slate-400">{L.full}</div>
+      <table className="w-full text-sm">
+        <thead><tr className="text-xs text-slate-500"><th className="w-6 py-1 text-left font-semibold">#</th><th className="py-1 text-left font-semibold">Klub</th><th className="py-1 text-right font-semibold">Z</th><th className="py-1 text-right font-semibold">B</th><th className="hidden py-1 pl-2 text-right font-semibold sm:table-cell">Forma</th></tr></thead>
+        <tbody>
+          {rows.map((r) => {
+            const c = CLUB_BY_ID[r.id]; const me = r.id === game.clubId;
+            return (
+              <tr key={r.id} className={me ? 'fm-acc-soft' : ''}>
+                <td className="py-1 pl-1 text-xs tabular-nums text-slate-400">{r.pos}</td>
+                <td className="max-w-0 py-1"><div className="flex items-center gap-1.5"><ClubBadge club={c} size="sm" /><span className={`truncate ${me ? 'font-bold text-white' : 'text-slate-200'}`}>{c.nick}</span></div></td>
+                <td className="py-1 text-right tabular-nums text-slate-400">{r.p}</td>
+                <td className="fm-display py-1 text-right text-base font-bold tabular-nums text-white">{r.pts}</td>
+                <td className="hidden py-1 pl-2 sm:table-cell"><div className="flex justify-end"><FormChips form={r.form} /></div></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </DashCard>
+  );
+}
+
+function InboxPreviewCard({ game, openMsg, setTab, className }) {
+  const msgs = game.inbox.slice(0, 5);
+  const unread = game.inbox.filter((m) => !m.read).length;
+  return (
+    <DashCard className={className} title="Schránka" icon={Inbox} right={<button type="button" onClick={() => setTab('schranka')} className={linkCls}>{unread ? `${unread} nepřečtených` : 'Otevřít'}</button>}>
+      {!msgs.length && <p className="py-4 text-sm text-slate-500">Žádné zprávy.</p>}
+      <ul className="space-y-1.5">
+        {msgs.map((m) => {
+          const t = MSG_TYPES[m.type] || MSG_TYPES.liga; const Icon = t.icon;
+          return (
+            <li key={m.id}>
+              <button type="button" onClick={() => openMsg(m.id)} className="flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-white/5">
+                <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg ${t.cls}`}><Icon className="h-3.5 w-3.5" /></span>
+                <span className="min-w-0 flex-1"><span className={`block truncate text-sm ${m.read ? 'text-slate-300' : 'font-bold text-white'}`}>{m.title}</span><span className="block truncate text-xs text-slate-500">{t.label} · {m.date ? fmtDateCz(m.date, true) : `${m.round + 1}. kolo`}</span></span>
+                {!m.read && <span className="fm-acc-bg mt-2 h-2 w-2 shrink-0 rounded-full" />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </DashCard>
+  );
+}
+
+function SquadStatusCard({ game, setTab, className }) {
+  const club = CLUB_BY_ID[game.clubId];
+  const squad = game.players[game.clubId];
+  const avg = (k, d = 80) => Math.round(squad.reduce((s, p) => s + (p[k] ?? d), 0) / squad.length);
+  const fit = avg('fitness'); const mor = avg('morale'); const sh = avg('sh');
+  const inj = squad.filter((p) => p.injury > 0).sort((a, b) => b.injury - a.injury);
+  const sus = squad.filter((p) => p.suspended > 0);
+  const top = [...squad].sort((a, b) => b.goals - a.goals || b.assists - a.assists || b.ovr - a.ovr)[0];
+  const mi = moraleInfo(mor);
+  return (
+    <DashCard className={className} title="Stav kádru" icon={Users} right={<button type="button" onClick={() => setTab('kadr')} className={linkCls}>Kádr</button>}>
+      <div className="space-y-2 text-sm">
+        {[['Kondice', fit, fitTone(fit), `${fit} %`], ['Morálka', mor, mor >= 70 ? 'bg-emerald-400' : mor >= 50 ? 'bg-amber-400' : 'bg-rose-500', mi.label], ['Zápasová kondice', sh, sh >= 75 ? 'bg-emerald-400' : sh >= 55 ? 'bg-amber-400' : 'bg-rose-500', `${sh} %`]].map(([l, v, cls, txt]) => (
+          <div key={l}><div className="flex justify-between text-xs"><span className="text-slate-400">{l}</span><span className="font-semibold text-slate-200">{txt}</span></div><div className="mt-1"><Bar value={v} cls={cls} /></div></div>
+        ))}
+      </div>
+      {top && (
+        <div className="mt-3 flex items-center gap-3 rounded-xl bg-black/25 p-2.5">
+          <PlayerAvatar p={top} club={club} size={40} />
+          <div className="min-w-0 flex-1"><div className="text-xs text-slate-400">Nejlepší střelec</div><div className="truncate font-semibold text-white">{top.name}</div></div>
+          <div className="text-right"><div className="fm-display text-2xl font-bold leading-none text-white">{top.goals}</div><div className="text-xs text-slate-500">{top.assists} as.</div></div>
+        </div>
+      )}
+      <div className="mt-3 flex-1">
+        <div className="mb-1 flex items-center justify-between text-xs"><span className="flex items-center gap-1 font-semibold text-rose-300"><Stethoscope className="h-3.5 w-3.5" />Zranění ({inj.length})</span>{sus.length > 0 && <span className="flex items-center gap-1 font-semibold text-amber-300"><Ban className="h-3.5 w-3.5" />Tresty: {sus.length}</span>}</div>
+        {!inj.length ? <div className="text-xs text-slate-500">Všichni hráči jsou zdraví.</div> : (
+          <div className="space-y-1">
+            {inj.slice(0, 3).map((p) => (
+              <div key={p.id} className="flex items-center gap-2 text-sm"><PlayerAvatar p={p} club={club} size={24} /><span className="min-w-0 flex-1 truncate text-slate-200">{p.name}</span><span className="shrink-0 text-xs font-semibold text-rose-300">{p.injury} {plural(p.injury, 'týden', 'týdny', 'týdnů')}</span></div>
+            ))}
+          </div>
+        )}
+      </div>
+    </DashCard>
+  );
+}
+
+function ClubMiniCard({ game, setTab, className }) {
+  const bi = boardInfo(game.board);
+  const exp = game.expect;
+  const squad = game.players[game.clubId];
+  const wages = squad.reduce((s, p) => s + p.wage, 0) + reserveWages(game);
+  return (
+    <DashCard className={className} title="Klub a vedení" icon={Landmark} right={<button type="button" onClick={() => setTab('klub')} className={linkCls}>Detail</button>}>
+      <div className="flex items-center justify-between text-sm"><span className="text-slate-400">Důvěra vedení</span><span className={`font-bold ${bi.cls}`}>{bi.label} · {Math.round(game.board)} %</span></div>
+      <div className="mt-1.5"><Bar value={game.board} cls={bi.bar} h="h-2.5" /></div>
+      <div className={`mt-3 inline-flex w-fit items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold ${exp.tone}`}><Flag className="h-3 w-3" />Očekávání: {exp.label}</div>
+      <div className="mt-3 grid flex-1 grid-cols-2 gap-2">
+        <StatTile label="Pokladna" value={fmtMoney(game.balance)} tone={game.balance < 0 ? 'text-rose-400' : 'text-emerald-300'} />
+        <StatTile label="Platy / týden" value={fmtMoney(wages)} tone="text-amber-300" />
+      </div>
+    </DashCard>
+  );
+}
+
+function ProgramCard({ game, setTab, className }) {
+  const rows = calendarRows(game);
+  const items = [];
+  rows.forEach((row) => {
+    if (items.length >= 5) return;
+    if (row.kind === 'round') {
+      if (row.r <= game.round) return;
+      const f = (game.fixtures[row.r - 1] || []).find((x) => x.home === game.clubId || x.away === game.clubId);
+      items.push({ key: `r${row.r}`, opp: f ? (f.home === game.clubId ? f.away : f.home) : null, sub: `${row.r}. kolo · ${f ? (f.home === game.clubId ? 'doma' : 'venku') : 'volno'}`, date: roundDateISO(game, row.r), icon: Trophy });
+      return;
+    }
+    if (row.gap < game.round) return;
+    row.ev.forEach((e) => {
+      if (e.type === 'cup' && !e.c.played) items.push({ key: `c${e.c.key}`, opp: e.c.opp, sub: e.c.label, icon: Star });
+      if (e.type === 'fr' && !e.f.played) items.push({ key: e.f.key, opp: e.f.opp, sub: `Přátelák · ${e.f.home ? 'doma' : 'venku'}`, icon: Handshake });
+      if (e.type === 'pre' && game.pre.status === 'accepted') game.pre.queue.forEach((q) => items.push({ key: `p${q.key}`, opp: q.opp, sub: q.label, icon: Medal }));
+    });
+  });
+  return (
+    <DashCard className={className} title="Program" icon={CalendarDays} right={<button type="button" onClick={() => setTab('kalendar')} className={linkCls}>Kalendář</button>}>
+      <div className="space-y-1.5">
+        {items.slice(0, 5).map((it) => {
+          const Icon = it.icon;
+          return (
+            <div key={it.key} className="flex items-center gap-2.5 rounded-lg bg-black/20 px-2.5 py-1.5 text-sm">
+              {it.opp ? <ClubBadge club={CLUB_BY_ID[it.opp]} size="sm" /> : <Icon className="h-5 w-5 text-slate-500" />}
+              <div className="min-w-0 flex-1"><div className="truncate font-semibold text-slate-100">{it.opp ? CLUB_BY_ID[it.opp].name : 'Volné kolo'}</div><div className="truncate text-xs text-slate-500">{it.sub}</div></div>
+              {it.date && <span className="shrink-0 text-xs tabular-nums text-slate-400">{fmtDateCz(it.date, true).replace(/ \d{4}$/, '')}</span>}
+            </div>
+          );
+        })}
+        {!items.length && <p className="text-sm text-slate-500">Sezóna je u konce.</p>}
+      </div>
+    </DashCard>
+  );
+}
+
+function MiniPlayerRow({ p, club, right, sub }) {
+  return (
+    <div className="flex items-center gap-2.5 rounded-lg bg-black/20 px-2.5 py-1.5 text-sm">
+      <PlayerAvatar p={p} club={club} size={28} />
+      <PosBadge pos={p.pos} />
+      <div className="min-w-0 flex-1"><div className="truncate font-semibold text-slate-100">{p.name}</div><div className="truncate text-xs text-slate-500">{sub}</div></div>
+      <span className="shrink-0 text-right">{right}</span>
+    </div>
+  );
+}
+
+function YoungTalents({ game, limit = 4 }) {
+  const club = CLUB_BY_ID[game.clubId];
+  const list = [...game.players[game.clubId]].filter((p) => p.age <= 22).sort((a, b) => (b.pa || b.ovr) - (a.pa || a.ovr)).slice(0, Math.max(1, limit));
+  return (
+    <div>
+      <div className="mb-2 text-xs text-slate-400">Naše mladé talenty:</div>
+      <div className="space-y-1.5">
+        {list.map((p) => { const [lo, hi] = paEstimate(p); return <MiniPlayerRow key={p.id} p={p} club={club} sub={`${p.age} let · CA ${p.ovr}`} right={<span className="text-xs font-bold text-fuchsia-300">PA {lo === hi ? lo : `${lo}–${hi}`}</span>} />; })}
+        {!list.length && <p className="text-sm text-slate-500">V kádru nemáme hráče do 22 let.</p>}
+      </div>
+    </div>
+  );
+}
+
+function KeyPlayers({ game }) {
+  const club = CLUB_BY_ID[game.clubId];
+  const list = [...game.players[game.clubId]].sort((a, b) => b.ovr - a.ovr).slice(0, 4);
+  return (
+    <div>
+      <div className="mb-2 text-xs text-slate-400">Zatím nepadl žádný gól. Naši klíčoví hráči:</div>
+      <div className="space-y-1.5">
+        {list.map((p) => <MiniPlayerRow key={p.id} p={p} club={club} sub={`${p.age} let · ${p.nat}`} right={<span className={`fm-display text-xl font-bold ${ovrTone(p.ovr)}`}>{p.ovr}</span>} />)}
+      </div>
+    </div>
+  );
+}
+
+function RecentResultsCard({ game, className }) {
+  const res = [];
+  game.fixtures.forEach((round, ri) => round.forEach((f) => { if (f.played && (f.home === game.clubId || f.away === game.clubId)) res.push({ ...f, ri }); }));
+  const recent = res.slice(-5).reverse();
+  return (
+    <DashCard className={className} title="Poslední výsledky" icon={Clock}>
+      <div className="space-y-1.5">
+        {recent.map((f) => {
+          const home = f.home === game.clubId;
+          const gf = home ? f.hg : f.ag; const ga = home ? f.ag : f.hg;
+          const r = gf > ga ? 'V' : gf < ga ? 'P' : 'R';
+          const o = CLUB_BY_ID[home ? f.away : f.home];
+          return (
+            <div key={f.id} className="flex items-center gap-2.5 rounded-lg bg-black/20 px-2.5 py-1.5 text-sm">
+              <FormChips form={[r]} />
+              <ClubBadge club={o} size="sm" />
+              <span className="min-w-0 flex-1 truncate text-slate-200">{o.name}<span className="ml-1.5 text-xs text-slate-500">{home ? 'doma' : 'venku'} · {f.ri + 1}. k.</span></span>
+              <span className="fm-display text-lg font-bold tabular-nums text-white">{gf}:{ga}</span>
+            </div>
+          );
+        })}
+      </div>
+      {recent.length < 4 && <div className={recent.length ? 'mt-3' : ''}><YoungTalents game={game} limit={5 - recent.length} /></div>}
+    </DashCard>
+  );
+}
+
+function ScorersCard({ game, setTab, className }) {
+  const list = topScorers(game, 5);
+  return (
+    <DashCard className={className} title="Střelci ligy" icon={Goal} right={<button type="button" onClick={() => setTab('liga')} className={linkCls}>Statistiky</button>}>
+      {!list.length && <KeyPlayers game={game} />}
+      <div className="space-y-1.5">
+        {list.map((p, i) => {
+          const c = CLUB_BY_ID[p.clubId]; const mine = p.clubId === game.clubId;
+          return (
+            <div key={p.id} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm ${mine ? 'fm-acc-soft' : 'bg-black/20'}`}>
+              <span className="w-4 text-xs font-bold text-slate-500">{i + 1}.</span>
+              <PlayerAvatar p={p} club={c} size={28} />
+              <div className="min-w-0 flex-1"><div className="truncate font-semibold text-slate-100">{p.name}</div><div className="truncate text-xs text-slate-500">{c.nick}</div></div>
+              <span className="fm-display text-xl font-bold tabular-nums text-white">{p.goals}</span>
+            </div>
+          );
+        })}
+      </div>
+    </DashCard>
+  );
+}
+
+function Dashboard({ game, table, match, onPlay, onFixLineup, onNewSeason, onRead, onOffer, onPre, setTab, shownDate, openMsg }) {
+  const pre = game.pre && game.pre.status === 'offer' && game.round === 0 && !game.seasonOver && !match;
+  const om = openMsg || (() => setTab('schranka'));
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
+      {pre && <div className="md:col-span-2 xl:col-span-12"><PreseasonCard game={game} onPre={onPre} setTab={setTab} /></div>}
+      <NextMatchCard game={game} match={match} onPlay={onPlay} onFixLineup={onFixLineup} onNewSeason={onNewSeason} setTab={setTab} shownDate={shownDate} className="md:col-span-2 xl:col-span-8" />
+      <LeagueMiniCard game={game} table={table} setTab={setTab} className="xl:col-span-4" />
+      <InboxPreviewCard game={game} openMsg={om} setTab={setTab} className="xl:col-span-4" />
+      <SquadStatusCard game={game} setTab={setTab} className="xl:col-span-4" />
+      <ClubMiniCard game={game} setTab={setTab} className="xl:col-span-4" />
+      <ProgramCard game={game} setTab={setTab} className="xl:col-span-4" />
+      <RecentResultsCard game={game} className="xl:col-span-4" />
+      <ScorersCard game={game} setTab={setTab} className="xl:col-span-4" />
+    </div>
+  );
+}
+
+function InboxScreen({ game, onRead, onOffer, sel, setSel }) {
+  const [filter, setFilter] = useState('vse');
+  const filters = [{ value: 'vse', label: 'Vše' }, { value: 'vedeni', label: 'Vedení' }, { value: 'liga', label: 'Soutěže' }, { value: 'zraneni', label: 'Zdravotní' }, { value: 'prestupy', label: 'Přestupy' }, { value: 'kadr', label: 'Kádr' }];
+  const list = game.inbox.filter((m) => filter === 'vse' || m.type === filter || (filter === 'prestupy' && m.type === 'nabidka'));
+  const cur = game.inbox.find((m) => m.id === sel) || list[0] || null;
+  const squad = game.players[game.clubId];
+  const open = (m) => { setSel(m.id); if (!m.read) onRead(m.id); };
+  const t = cur ? MSG_TYPES[cur.type] || MSG_TYPES.liga : null;
+  const offerPlayer = cur && cur.offer ? squad.find((p) => p.id === cur.offer.playerId) : null;
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <section className={`${cardCls} min-w-0 p-3 lg:col-span-5 xl:col-span-4`}>
+        <div className="fm-scroll mb-2 flex gap-1 overflow-x-auto">
+          {filters.map((f) => <button key={f.value} type="button" onClick={() => setFilter(f.value)} className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold ${filter === f.value ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{f.label}</button>)}
+        </div>
+        <div className="fm-scroll overflow-y-auto pr-1" style={{ maxHeight: 'calc(100vh - 220px)', minHeight: 240 }}>
+          {!list.length && <p className="py-8 text-center text-sm text-slate-500">Žádné zprávy v této kategorii.</p>}
+          {list.map((m) => {
+            const mt = MSG_TYPES[m.type] || MSG_TYPES.liga; const Icon = mt.icon;
+            const on = cur && cur.id === m.id;
+            return (
+              <button key={m.id} type="button" onClick={() => open(m)} className={`mb-1 flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left ${on ? 'fm-nav-on' : 'hover:bg-white/5'}`}>
+                <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg ${mt.cls}`}><Icon className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1"><span className={`block truncate text-sm ${m.read ? 'text-slate-300' : 'font-bold text-white'}`}>{m.title}</span><span className="block truncate text-xs text-slate-500">{mt.label} · {m.date ? fmtDateCz(m.date, true) : `${seasonLabel(m.season)} · ${m.round + 1}. kolo`}</span></span>
+                {!m.read && <span className="fm-acc-bg mt-2 h-2 w-2 shrink-0 rounded-full" />}
+                {m.offer && m.offer.status === 'pending' && <span className="shrink-0 rounded-md bg-amber-400/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300">Čeká</span>}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <section className={`${cardCls} min-w-0 p-5 lg:col-span-7 xl:col-span-8`}>
+        {!cur ? <p className="py-10 text-center text-slate-500">Vyber zprávu vlevo.</p> : (
+          <>
+            <div className="flex items-start gap-3 border-b border-white/10 pb-4">
+              <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${t.cls}`}><t.icon className="h-5 w-5" /></span>
+              <div className="min-w-0"><h2 className="fm-display text-2xl font-bold leading-tight text-white">{cur.title}</h2><div className="mt-0.5 text-xs text-slate-400">Od: {t.label} · {cur.date ? fmtDateCz(cur.date) : `${seasonLabel(cur.season)} · ${cur.round + 1}. kolo`}</div></div>
+            </div>
+            <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-slate-200">{cur.body}</p>
+            {cur.offer && (
+              <div className="mt-5 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4">
+                {offerPlayer && <div className="mb-3 flex items-center gap-3"><PlayerAvatar p={offerPlayer} club={CLUB_BY_ID[game.clubId]} size={44} /><div><div className="font-semibold text-white">{offerPlayer.name}</div><div className="text-xs text-slate-400">CA {offerPlayer.ovr} · hodnota {fmtMoney(offerPlayer.value)}</div></div></div>}
+                {cur.offer.status === 'pending' && offerPlayer ? (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => onOffer(cur.id, true)} className={btnPrimary}><Check className="h-4 w-4" />Přijmout {fmtMoney(cur.offer.amount)}</button>
+                    <button type="button" onClick={() => onOffer(cur.id, false)} className={btnGhost}><X className="h-4 w-4" />Odmítnout</button>
+                  </div>
+                ) : <span className="text-sm font-semibold text-slate-300">{cur.offer.status === 'accepted' ? 'Nabídka přijata – hráč odešel.' : cur.offer.status === 'declined' ? 'Nabídka odmítnuta.' : 'Nabídka vypršela.'}</span>}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function BalanceChart({ fin }) {
+  const pts = fin.map((f) => f.balance);
+  if (pts.length < 2) return <div className="grid h-32 place-items-center text-sm text-slate-500">Graf se zobrazí po několika kolech.</div>;
+  const W = 600; const H = 140;
+  const lo = Math.min(...pts, 0); const hi = Math.max(...pts, 1);
+  const x = (i) => (i / (pts.length - 1)) * W; const y = (v) => H - 8 - ((v - lo) / (hi - lo || 1)) * (H - 16);
+  const line = pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-36 w-full" preserveAspectRatio="none" role="img" aria-label="Vývoj pokladny">
+      <defs><linearGradient id="fm-bal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--acc)" stopOpacity=".45" /><stop offset="1" stopColor="var(--acc)" stopOpacity="0" /></linearGradient></defs>
+      {lo < 0 && <line x1="0" x2={W} y1={y(0)} y2={y(0)} stroke="#f43f5e" strokeDasharray="4 4" strokeWidth="1" />}
+      <path d={`${line} L${W} ${H} L0 ${H} Z`} fill="url(#fm-bal)" />
+      <path d={line} fill="none" stroke="var(--acc)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function ClubScreen({ game, setTab }) {
+  const club = CLUB_BY_ID[game.clubId];
+  const squad = game.players[game.clubId];
+  const wages = squad.reduce((s, p) => s + p.wage, 0);
+  const rwages = reserveWages(game);
+  const value = squad.reduce((s, p) => s + p.value, 0);
+  const bi = boardInfo(game.board);
+  const exp = game.expect;
+  const fin = game.finances.filter((f) => f.season === game.season);
+  const sum = (k) => fin.reduce((s, f) => s + (f[k] || 0), 0);
+  const last = game.finances[game.finances.length - 1];
+  const rc = game.reserveId ? CLUB_BY_ID[game.reserveId] : null;
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
+      <section className="fm-card-hero flex flex-wrap items-center gap-5 rounded-2xl p-6 md:col-span-2 xl:col-span-12">
+        <ClubBadge club={club} size="xxl" />
+        <div className="min-w-0 flex-1">
+          <div className="fm-display text-4xl font-bold leading-none text-white">{club.name}</div>
+          <div className="mt-1 text-sm text-white/80">{club.stadium || 'Domácí stadion'} · {LEAGUE_BY_ID[userLeague(game)].full}</div>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-white/80">
+            <span className="flex items-center gap-1.5 rounded-md bg-black/25 px-2 py-1"><span className="h-3 w-3 rounded-sm border border-white/40" style={{ background: club.color }} /><span className="h-3 w-3 rounded-sm border border-white/40" style={{ background: club.color2 }} />Klubové barvy</span>
+            <span className="rounded-md bg-black/25 px-2 py-1">Trenér: {game.managerName}</span>
+            <span className="rounded-md bg-black/25 px-2 py-1">Kádr: {squad.length} hráčů</span>
+            {rc && <span className="rounded-md bg-black/25 px-2 py-1">B-tým: {rc.name}</span>}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:w-80">
+          <StatTile label="Pokladna" value={fmtMoney(game.balance)} tone={game.balance < 0 ? 'text-rose-400' : 'text-emerald-300'} />
+          <StatTile label="Hodnota kádru" value={fmtMoney(value)} />
+        </div>
+      </section>
+      <DashCard className="md:col-span-2 xl:col-span-8" title="Vývoj pokladny" icon={ChartLine} right={<span className="text-xs text-slate-400">posledních {game.finances.length} záznamů</span>}>
+        <BalanceChart fin={game.finances} />
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <StatTile label="Sponzoři (sezóna)" value={fmtMoney(sum('sponsor'))} tone="text-emerald-300" />
+          <StatTile label="TV a poháry" value={fmtMoney(sum('tv'))} tone="text-emerald-300" />
+          <StatTile label="Vstupné" value={fmtMoney(sum('gate'))} tone="text-emerald-300" />
+          <StatTile label="Platy (sezóna)" value={sum('wages') ? `−${fmtMoney(sum('wages'))}` : fmtMoney(0)} tone="text-rose-300" />
+        </div>
+      </DashCard>
+      <DashCard className="xl:col-span-4" title="Rozpočet" icon={PiggyBank}>
+        <div className="space-y-2 text-sm">
+          <div className="flex justify-between"><span className="text-slate-400">Platy A-týmu / týden</span><b className="tabular-nums text-amber-300">{fmtMoney(wages)}</b></div>
+          <div className="flex justify-between"><span className="text-slate-400">Platy B-týmu / týden</span><b className="tabular-nums text-amber-300">{fmtMoney(rwages)}</b></div>
+          {last && <div className="flex justify-between border-t border-white/10 pt-2"><span className="text-slate-400">Poslední pohyb</span><b className={`tabular-nums ${last.sponsor + last.tv + last.gate - last.wages >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{fmtMoney(last.sponsor + last.tv + last.gate - last.wages)}</b></div>}
+          <p className="pt-1 text-xs text-slate-500">Příjmy ze sponzorů, TV práv a vstupného se připisují po každém kole, platy se strhávají týdně. Poháry a přípravné turnaje přinášejí prémie navíc.</p>
+          <button type="button" onClick={() => setTab('prestupy')} className={`${btnGhost} w-full`}><ArrowLeftRight className="h-4 w-4" />Přestupový trh</button>
+        </div>
+      </DashCard>
+      <DashCard className="xl:col-span-4" title="Vedení klubu" icon={Landmark}>
+        <div className="flex items-center justify-between text-sm"><span className="text-slate-400">Důvěra</span><span className={`font-bold ${bi.cls}`}>{bi.label} · {Math.round(game.board)} %</span></div>
+        <div className="mt-2"><Bar value={game.board} cls={bi.bar} h="h-3" /></div>
+        <div className={`mt-3 inline-flex w-fit items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold ${exp.tone}`}><Flag className="h-3 w-3" />Očekávání: {exp.label}</div>
+        <p className="mt-3 text-sm text-slate-400">Při poklesu důvěry na nulu tě vedení odvolá. Důvěru ovlivňují výsledky vůči síle soupeře, pozice v tabulce, poháry a stav financí.</p>
+      </DashCard>
+      <DashCard className="xl:col-span-4" title="Historie kariéry" icon={Crown}>
+        {!game.history.length && <p className="text-sm text-slate-500">První sezóna právě probíhá.</p>}
+        <div className="space-y-1.5">
+          {game.history.slice().reverse().map((h) => (
+            <div key={h.season} className="flex items-center justify-between rounded-lg bg-black/20 px-2.5 py-1.5 text-sm"><span className="text-slate-400">{seasonLabel(h.season)} · {h.league}</span><b className="text-white">{h.pos}. místo · {h.pts} b.{h.move === 'up' ? ' ↑' : h.move === 'down' ? ' ↓' : ''}</b></div>
+          ))}
+          {(game.cupHist || []).slice().reverse().map((h) => (
+            <div key={`c${h.season}`} className="flex items-center justify-between rounded-lg bg-black/20 px-2.5 py-1.5 text-sm"><span className="text-slate-400">{seasonLabel(h.season)} · {EURO_COMPS[h.comp] ? EURO_COMPS[h.comp].short : 'Poháry'}</span><b className="text-white">{h.result}</b></div>
+          ))}
+        </div>
+      </DashCard>
+      <DashCard className="xl:col-span-4" title="Stadion a zázemí" icon={Building2}>
+        <div className="space-y-2 text-sm">
+          <div className="flex justify-between"><span className="text-slate-400">Stadion</span><b className="text-right text-white">{club.stadium || '—'}</b></div>
+          <div className="flex justify-between"><span className="text-slate-400">Soutěž</span><b className="text-white">{LEAGUE_BY_ID[userLeague(game)].full}</b></div>
+          {rc && <div className="flex justify-between"><span className="text-slate-400">Rezerva</span><b className="text-right text-white">{rc.name} · {LEAGUE_BY_ID[game.clubs[rc.id].lg].short}</b></div>}
+          <div className="flex justify-between"><span className="text-slate-400">Síla týmu</span><b className="text-white">{Math.round(clubStrength(game, game.clubId))}</b></div>
+        </div>
+      </DashCard>
+    </div>
+  );
+}
+
+function CompSwitch({ tab, setTab }) {
+  return <div className="mb-4 max-w-md"><Segmented options={[{ value: 'liga', label: 'Liga a rozpis' }, { value: 'pohary', label: 'Evropské poháry' }]} value={tab} onChange={setTab} /></div>;
+}
+//@@SUB
+function SquadTactics({ game, act, locked, notify }) {
+=>>
+function SquadTactics({ game, act, locked, notify, view = 'tactics' }) {
+//@@SUB
+      <div className="space-y-4 lg:col-span-5 xl:col-span-4">
+=>>
+      <div className={`space-y-4 lg:col-span-5 xl:col-span-4 ${view === 'squad' ? 'hidden' : ''}`}>
+//@@SUB
+      <section className={`${cardCls} p-4 lg:col-span-7 xl:col-span-8`}>
+=>>
+      <section className={`${cardCls} p-4 ${view === 'squad' ? 'lg:col-span-12' : 'lg:col-span-7 xl:col-span-8'}`}>
+//@@SUB
+                    <td className={tdCls}>
+                      <div className="font-semibold text-white"><NameEditor value={p.name} onSave={(n) => act((g) => renamePlayer(g, g.clubId, p.id, n))} /></div>
+                      <div className="flex flex-wrap gap-x-2 text-xs text-slate-500">
+=>>
+                    <td className={tdCls}>
+                      <div className="flex items-center gap-2.5">
+                      {view === 'squad' && <PlayerAvatar p={p} club={CLUB_BY_ID[game.clubId]} size={38} />}
+                      <div className="min-w-0">
+                      <div className="font-semibold text-white"><NameEditor value={p.name} onSave={(n) => act((g) => renamePlayer(g, g.clubId, p.id, n))} /></div>
+                      <div className="flex flex-wrap gap-x-2 text-xs text-slate-500">
+//@@SUB
+                        {p.yellows > 0 && <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2 rounded-sm bg-yellow-400" />{p.yellows}</span>}
+                      </div>
+                    </td>
+=>>
+                        {p.yellows > 0 && <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2 rounded-sm bg-yellow-400" />{p.yellows}</span>}
+                      </div>
+                      </div>
+                      </div>
+                    </td>
+//@@SUB
+        <div className="grid h-16 w-16 place-items-center rounded-2xl border border-slate-700 bg-slate-950 text-center">
+=>>
+        <PlayerAvatar p={p} club={Object.values(CLUB_BY_ID).find((c) => c.name === clubName) || null} size={72} />
+        <div className="grid h-16 w-16 place-items-center rounded-2xl border border-slate-700 bg-slate-950 text-center">
+//@@SUB
+  const [confirm, setConfirm] = useState(null);
+=>>
+  const [confirm, setConfirm] = useState(null);
+  const [uiDate, setUiDate] = useState(null);
+  const [advancing, setAdvancing] = useState(false);
+  const [inboxSel, setInboxSel] = useState(null);
+  const contTimer = useRef(null);
+  useEffect(() => () => { if (contTimer.current) clearTimeout(contTimer.current); }, []);
+//@@SUB
+  if (!loaded) return <div className="fm-root min-h-screen bg-slate-950" />;
+=>>
+  const shownDate = game ? (uiDate && game.date && uiDate > game.date ? uiDate : game.date) : null;
+  const onContinue = () => {
+    if (!game || advancing || game.gameOver) return;
+    if (match) { setTab('zapas'); return; }
+    if (game.seasonOver) { setUiDate(null); act((g) => { startNewSeason(g); return { ok: `Sezóna ${seasonLabel(g.season)} začíná!` }; }); setTab('prehled'); return; }
+    const ev = nextEventInfo(game);
+    if (!ev || !ev.date || !shownDate || shownDate >= ev.date) { setUiDate(null); onPlay(); return; }
+    const total = daysBetween(shownDate, ev.date);
+    const delay = total > 24 ? 22 : total > 10 ? 45 : 85;
+    let cur = shownDate;
+    setAdvancing(true);
+    const tick = () => {
+      cur = addDays(cur, 1);
+      setUiDate(cur);
+      if (cur >= ev.date) { setAdvancing(false); contTimer.current = null; return; }
+      contTimer.current = setTimeout(tick, delay);
+    };
+    contTimer.current = setTimeout(tick, delay);
+  };
+  const openMsg = (id) => { setInboxSel(id); setTab('schranka'); act((g) => { const m = g.inbox.find((x) => x.id === id); if (m) m.read = true; }); };
+
+  if (!loaded) return <div className="fm-root min-h-screen bg-slate-950" />;
+//@@SUB
+    <div className="fm-root min-h-screen bg-slate-950 text-slate-100" style={{ backgroundImage: 'radial-gradient(1200px 500px at 10% -10%, rgba(16,185,129,0.08), transparent), radial-gradient(900px 400px at 100% 0%, rgba(56,189,248,0.06), transparent)' }}>
+=>>
+    <div className="fm-root fm-bg min-h-screen text-slate-100" style={game ? clubTheme(CLUB_BY_ID[game.clubId]) : undefined}>
+//@@SUB
+          <Header game={game} tab={tab} setTab={setTab} match={match} onRestart={restart} storageOk={storageOk} unread={unread} />
+          <main className="mx-auto max-w-7xl px-3 py-5 sm:px-5">
+=>>
+          <div className="lg:flex">
+          <Sidebar game={game} tab={tab} setTab={setTab} match={match} onRestart={restart} storageOk={storageOk} unread={unread} />
+          <div className="min-w-0 flex-1">
+          <TopBar game={game} tab={tab} setTab={setTab} match={match} shownDate={shownDate} onContinue={onContinue} advancing={advancing} />
+          <MobileNav tab={tab} setTab={setTab} match={match} unread={unread} />
+          <main className="mx-auto max-w-screen-2xl px-3 py-4 sm:px-5 lg:px-6">
+            {(tab === 'liga' || tab === 'pohary') && <CompSwitch tab={tab} setTab={setTab} />}
+            {tab === 'schranka' && <InboxScreen game={game} sel={inboxSel} setSel={setInboxSel} onRead={(id) => act((g) => { const m = g.inbox.find((x) => x.id === id); if (m) m.read = true; })} onOffer={(id, accept) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondOffer(g, id, accept)); }} />}
+            {tab === 'klub' && <ClubScreen game={game} setTab={setTab} />}
+            {tab === 'taktika' && <SquadTactics game={game} act={act} locked={locked} notify={notify} view="tactics" />}
+//@@SUB
+                setTab={setTab}
+              />
+            )}
+            {tab === 'kadr' && <SquadTactics game={game} act={act} locked={locked} notify={notify} />}
+=>>
+                setTab={setTab}
+                shownDate={shownDate}
+                openMsg={openMsg}
+              />
+            )}
+            {tab === 'kadr' && <SquadTactics game={game} act={act} locked={locked} notify={notify} view="squad" />}
+//@@SUB
+          <footer className="mx-auto max-w-7xl px-5 pb-8 pt-2 text-xs text-slate-600">
+=>>
+          <footer className="mx-auto max-w-screen-2xl px-5 pb-8 pt-2 text-xs text-slate-500 lg:px-6">
+//@@SUB
+Postup se automaticky ukládá do tohoto prohlížeče.</footer>
+        </>
+=>>
+Postup se automaticky ukládá do tohoto prohlížeče.</footer>
+          </div>
+          </div>
+        </>
+//@@REPLACE roundRobin
+function roundRobin(ids) {
+  const list = ids.length % 2 ? [...ids, null] : [...ids];
+  const n = list.length;
+  let arr = list;
+  const last = {}; const homes = {};
+  const first = [];
+  for (let r = 0; r < n - 1; r++) {
+    const matches = [];
+    for (let i = 0; i < n / 2; i++) {
+      const a = arr[i]; const b = arr[n - 1 - i];
+      if (!a || !b) continue;
+      const la = last[a]; const lb = last[b];
+      let homeA;
+      if (la === 'H' && lb !== 'H') homeA = false;
+      else if (lb === 'H' && la !== 'H') homeA = true;
+      else if (la === 'A' && lb !== 'A') homeA = true;
+      else if (lb === 'A' && la !== 'A') homeA = false;
+      else homeA = (homes[a] || 0) < (homes[b] || 0) || ((homes[a] || 0) === (homes[b] || 0) && (r + i) % 2 === 0);
+      const [h, w] = homeA ? [a, b] : [b, a];
+      last[h] = 'H'; last[w] = 'A'; homes[h] = (homes[h] || 0) + 1;
+      matches.push([h, w]);
+    }
+    first.push(matches);
+    arr = [arr[0], arr[n - 1], ...arr.slice(1, n - 1)];
+  }
+  return [...first, ...first.map((round) => round.map(([h, a]) => [a, h]))];
+}
+//@@SUB
+  g.inbox.unshift({ id: uid(), season: g.season, round: g.round, type, title, body, read: false, ...extra });
+=>>
+  g.inbox.unshift({ id: uid(), season: g.season, round: g.round, date: g.date || null, type, title, body, read: false, ...extra });
