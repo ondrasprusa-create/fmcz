@@ -90,8 +90,8 @@ export function keyMoment(m, evts, cats) {
   const nick = (side) => (m.teams && m.teams[side] ? m.teams[side].nick : '');
   const pen = evts.find((e) => e.kind === 'penalty');
   const shotLike = ['goal', 'save', 'miss', 'post', 'offside'].includes(top.kind);
-  const pre = pen ? `Penalta · ${nick(pen.side)}` : shotLike ? `Šance · ${nick(top.side)}` : 'Klíčový moment';
-  return { cat: keyCat(top), kind: top.kind, label: `${label} · ${nick(top.side)}`, pre, text: top.text, ev: top.id, side: top.side };
+  const pre = pen ? `Penalta, ${nick(pen.side)}` : shotLike ? `Šance, ${nick(top.side)}` : 'Klíčový moment';
+  return { cat: keyCat(top), kind: top.kind, label: `${label}, ${nick(top.side)}`, pre, text: top.text, ev: top.id, side: top.side };
 }
 /** Volá se na začátku každé fáze (minuty). Může nastavit ctl.speed = 1 (stejně jako v jsx). */
 export function autoSlowCheck(st, m, evts, ctl, tk, jump) {

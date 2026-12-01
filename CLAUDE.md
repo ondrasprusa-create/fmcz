@@ -19,6 +19,8 @@
 - Zdrojová data `data/import/` (obsahují kontakty na kluby) nejsou v gitu a kontakty se ve hře nepoužívají.
 - Jemné přechody v barvách klubu (pozadí, sidebar, hero karta) nech, i když jinak design zjednodušuješ.
 - Smlouvy mají jen profesionální kluby (úroveň ligy ≤ 3).
+- Nikde ve hře nepoužívej tečku „·“ jako oddělovač. Místo ní piš čárku nebo položky rozděl rozložením.
+- Nové obrazovky stav z prvků hry (`fm-card`, `fm-pick`, `fm-dock`, `fm-go`, barva `--acc`), ne z vlastních zelených (`emerald`) stylů.
 
 ## Git za uživatele
 Uživatelé neumí s gitem, takže to děláš ty a vysvětluješ jednoduše česky:

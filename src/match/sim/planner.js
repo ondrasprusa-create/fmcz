@@ -212,7 +212,7 @@ function buildPlan(W, m, evts, vmode) {
     }
     if (res && res.kind === 'goal') {
       const gl = (m.goals || []).filter((g) => (g.tick ?? g.minute) === tk && g.side === S).slice(-1)[0];
-      beats.push(cap({ k: 'celebrate', side: S, id: shooter, dur: 3.4, slow: true, text: 'GÓÓÓL!', sub: gl ? `${gl.name}${gl.pen ? ' (pen.)' : ''} · ${m.score.home}:${m.score.away}` : `${m.score.home}:${m.score.away}`, tone: m.teams[S].isUser ? '#34d399' : '#fb7185' }, res));
+      beats.push(cap({ k: 'celebrate', side: S, id: shooter, dur: 3.4, slow: true, text: 'GÓÓÓL!', sub: gl ? `${gl.name}${gl.pen ? ' (pen.)' : ''}, ${m.score.home}:${m.score.away}` : `${m.score.home}:${m.score.away}`, tone: m.teams[S].isUser ? '#34d399' : '#fb7185' }, res));
     } else if (res && (res.kind === 'save' || res.kind === 'post')) beats.push({ k: 'collect', side: os, after: true });
     else if (res && res.kind === 'miss') beats.push({ k: 'wait', dur: 0.8, untilOut: true });
     if (res && res.kind !== 'goal' && res) capUsed.add(res.id);

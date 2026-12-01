@@ -4817,7 +4817,7 @@ const cupNation = (id) => (CLUB_BY_ID[id] && CLUB_BY_ID[id].country) || 'CZE';
 const cupCoef = (g, id) => ((g.coef && g.coef[id] !== undefined) ? g.coef[id] : (CUP_COEF[id] ?? (CLUB_BY_ID[id] && CLUB_BY_ID[id].euro ? 5 : 3)));
 const stepComp = (s) => s.split(':')[0];
 const stepRnd = (s) => s.split(':')[1];
-const stepLabel = (s) => `${EURO_COMPS[stepComp(s)].short} · ${stepRnd(s) === 'LP' ? 'ligová fáze' : QROUND[stepRnd(s)].label}`;
+const stepLabel = (s) => `${EURO_COMPS[stepComp(s)].short}, ${stepRnd(s) === 'LP' ? 'ligová fáze' : QROUND[stepRnd(s)].label}`;
 const inAnyField = (C, id) => CUP_KEYS.some((k) => C.fields[k].includes(id));
 
 function generateFields(g) {
@@ -5035,7 +5035,7 @@ function doCupDraw(g) {
     const k = U.comp;
     const Cdef = EURO_COMPS[k];
     const opps = lpDraw(g, k, g.clubId);
-    U.queue = opps.map((o, i) => ({ key: `lp${i}`, after: LP_SLOTS[k][i], kind: 'lp', md: i, opp: o.opp, home: o.home, label: `${Cdef.short} · ${i + 1}. kolo ligové fáze` }));
+    U.queue = opps.map((o, i) => ({ key: `lp${i}`, after: LP_SLOTS[k][i], kind: 'lp', md: i, opp: o.opp, home: o.home, label: `${Cdef.short}, ${i + 1}. kolo ligové fáze` }));
     U.lpOpps = opps.map((o) => o.opp);
     g.balance += Cdef.part; U.earned += Cdef.part;
     g.finances.push({ season: g.season, round: g.round, sponsor: 0, tv: Cdef.part, gate: 0, wages: 0, balance: g.balance, euro: true });
@@ -5128,7 +5128,7 @@ function koSetUserTie(g, k, st, i) {
   const rank = E.rank || {};
   const homeSecond = (rank[g.clubId] || 99) < (rank[opp] || 99);
   U.tie = { kind: 'ko', comp: k, stage: st, idx: i, opp, us: 0, them: 0, legs: S.slots.length };
-  U.queue.push(...S.slots.map((after, li) => ({ key: `${st}${li}`, after, kind: 'ko', stage: st, idx: i, leg: li + 1, opp, home: S.slots.length === 1 ? true : li === 1 ? homeSecond : !homeSecond, neutral: S.slots.length === 1, label: `${Cdef.short} · ${S.label}${S.slots.length > 1 ? `, ${li + 1}. zápas` : ` (${Cdef.venue})`}` })));
+  U.queue.push(...S.slots.map((after, li) => ({ key: `${st}${li}`, after, kind: 'ko', stage: st, idx: i, leg: li + 1, opp, home: S.slots.length === 1 ? true : li === 1 ? homeSecond : !homeSecond, neutral: S.slots.length === 1, label: `${Cdef.short}, ${S.label}${S.slots.length > 1 ? `, ${li + 1}. zápas` : ` (${Cdef.venue})`}` })));
   cupMsg(g, `${Cdef.short}: ${S.label} proti ${CLUB_BY_ID[opp].name}`, `Ve fázi ${S.label.toLowerCase()} nás čeká ${CLUB_BY_ID[opp].name} (${cupNation(opp)}).${S.slots.length > 1 ? ` Hraje se na dva zápasy (po ${S.slots[0]}. a ${S.slots[1]}. ligovém kole), rozhoduje celkové skóre. ${homeSecond ? 'Díky lepšímu umístění v ligové fázi hrajeme odvetu doma.' : 'Odvetu hrajeme venku.'}` : ` Finále se hraje na jeden zápas na neutrální půdě: ${Cdef.venue}.`}`);
 }
 
@@ -5356,9 +5356,9 @@ function drawMol(g, M) {
   const ut = r.ties.find((t) => t.h === g.clubId || t.a === g.clubId);
   if (ut && M.user.alive) {
     const home = ut.h === g.clubId; const opp = home ? ut.a : ut.h;
-    M.user.queue.push({ key: `mol-${M.season}-${r.id}`, label: `Národní pohár · ${r.label}`, after: r.after, opp, home, neutral: ut.neutral, kind: 'mol', round: r.id });
+    M.user.queue.push({ key: `mol-${M.season}-${r.id}`, label: `Národní pohár, ${r.label}`, after: r.after, opp, home, neutral: ut.neutral, kind: 'mol', round: r.id });
     const L = LEAGUE_BY_ID[g.clubs[opp] && g.clubs[opp].lg];
-    cupMsg(g, `Národní pohár · ${r.label}: ${CLUB_BY_ID[opp].name}`, `Los ${r.label === 'Finále' ? 'finále' : r.label.toLowerCase()} nám přidělil ${CLUB_BY_ID[opp].name}${L ? ` (${L.short})` : ''}. ${ut.neutral ? 'Finále se hraje na neutrálním stadionu.' : home ? 'Hrajeme doma.' : 'Hrajeme venku.'} Zápas je na programu po ${r.after}. ligovém kole.`);
+    cupMsg(g, `Národní pohár, ${r.label}: ${CLUB_BY_ID[opp].name}`, `Los ${r.label === 'Finále' ? 'finále' : r.label.toLowerCase()} nám přidělil ${CLUB_BY_ID[opp].name}${L ? ` (${L.short})` : ''}. ${ut.neutral ? 'Finále se hraje na neutrálním stadionu.' : home ? 'Hrajeme doma.' : 'Hrajeme venku.'} Zápas je na programu po ${r.after}. ligovém kole.`);
   } else if (M.user.alive && r.byes.includes(g.clubId) && ri > 0 && M.entry[ri] && !M.entry[ri].includes(g.clubId)) {
     /* volný los: postup bez zápasu */
   }
@@ -5670,7 +5670,7 @@ function respondPre(g, accept) {
   if (!P || P.status !== 'offer' || g.round > 0) return { error: 'Nabídka už neplatí.' };
   if (!accept) { P.status = 'declined'; return { ok: 'Účast v přípravném turnaji jsi odmítl.' }; }
   P.status = 'accepted';
-  P.queue = [{ key: 'sf', after: 0, stage: 'sf', opp: P.sf[0][1], home: true, neutral: P.abroad, label: `${P.name} · semifinále` }];
+  P.queue = [{ key: 'sf', after: 0, stage: 'sf', opp: P.sf[0][1], home: true, neutral: P.abroad, label: `${P.name}, semifinále` }];
   return { ok: `Přihlášeno: ${P.name}. Semifinále se hraje ještě před 1. ligovým kolem.` };
 }
 
@@ -5692,7 +5692,7 @@ function advancePre(g, m, q) {
     P.res.sf2 = koWinner(g, c, d, 1);
     const w2 = P.res.sf2.w; const l2 = w2 === c ? d : c;
     const stage = won ? 'f' : 't';
-    P.queue.push({ key: stage, after: 0, stage, opp: won ? w2 : l2, home: true, neutral: P.abroad, label: `${P.name} · ${won ? 'finále' : 'zápas o 3. místo'}` });
+    P.queue.push({ key: stage, after: 0, stage, opp: won ? w2 : l2, home: true, neutral: P.abroad, label: `${P.name}, ${won ? 'finále' : 'zápas o 3. místo'}` });
     addMsg(g, 'kadr', `${P.name}: ${won ? 'jsme ve finále' : 'hrajeme o 3. místo'}`, `Semifinále: ${CLUB_BY_ID[g.clubId].nick} – ${CLUB_BY_ID[q.opp].nick} ${rec.sa}:${rec.sb}${rec.note}. Druhé semifinále: ${CLUB_BY_ID[c].nick} – ${CLUB_BY_ID[d].nick} ${P.res.sf2.sa}:${P.res.sf2.sb}${P.res.sf2.note}.\n\n${won ? `Ve finále nás čeká ${CLUB_BY_ID[w2].name}.` : `O 3. místo zabojujeme s týmem ${CLUB_BY_ID[l2].name}.`}`);
     return;
   }
@@ -5749,7 +5749,7 @@ function scheduleFriendly(g, gap, opp, home) {
   if (g.friendlies.some((f) => !f.played && f.opp === opp)) return { error: 'S tímto klubem už máš přátelák domluvený.' };
   const money = friendlyMoney(g, opp, home);
   if (money.net < 0 && g.balance + money.net < 0) return { error: 'Na startovné soupeře nemáš v pokladně dost peněz.' };
-  g.friendlies.push({ key: `fr-${uid()}`, season: g.season, after: gap, opp, home, label: `Přátelské utkání · ${CLUB_BY_ID[opp].name}`, played: false, money });
+  g.friendlies.push({ key: `fr-${uid()}`, season: g.season, after: gap, opp, home, label: `Přátelské utkání, ${CLUB_BY_ID[opp].name}`, played: false, money });
   return { ok: `Přátelák s týmem ${CLUB_BY_ID[opp].name} je domluvený ${gap === 0 ? 'před 1. ligovým kolem' : `po ${gap}. ligovém kole`}.` };
 }
 
@@ -5838,7 +5838,7 @@ function nextEventInfo(g) {
   if (q) return { kind: q.src, date: extraDateISO(g, q), opp: q.opp, home: q.home, neutral: !!q.neutral, label: q.label };
   if (g.round >= roundsOf(g)) return { kind: 'wait', date: g.date, label: 'Čeká se na konec sezóny' };
   const f = g.fixtures[g.round].find((x) => x.home === g.clubId || x.away === g.clubId);
-  return { kind: 'league', date: roundDateISO(g, g.round + 1), opp: f ? (f.home === g.clubId ? f.away : f.home) : null, home: f ? f.home === g.clubId : false, label: `${LEAGUE_BY_ID[userLeague(g)].full} · ${g.round + 1}. kolo` };
+  return { kind: 'league', date: roundDateISO(g, g.round + 1), opp: f ? (f.home === g.clubId ? f.away : f.home) : null, home: f ? f.home === g.clubId : false, label: `${LEAGUE_BY_ID[userLeague(g)].full}, ${g.round + 1}. kolo` };
 }
 
 /* ---- Realismus: profil trenéra, souhra, rozpočty, dny, skauting a média ---- */
@@ -5938,8 +5938,8 @@ function seasonPhase(g) {
   if (g.seasonOver) return { key: 'end', label: 'Sezóna skončila' };
   if (g.round >= R) return { key: 'end', label: 'Po posledním kole' };
   if (g.round === 0) return { key: 'pre', label: `Přípravné období (Léto ${Y})` };
-  if (g.round === A) return { key: 'winter', label: `Zimní přestávka (${Y}/${String(Y + 1).slice(2)}) · jaro začíná ${fmtDateCz(roundDateISO(g, A + 1), true)}` };
-  return { key: g.round < A ? 'autumn' : 'spring', label: `${g.round < A ? 'Podzimní' : 'Jarní'} část · ${g.round + 1}. kolo z ${R}` };
+  if (g.round === A) return { key: 'winter', label: `Zimní přestávka (${Y}/${String(Y + 1).slice(2)}), jaro začíná ${fmtDateCz(roundDateISO(g, A + 1), true)}` };
+  return { key: g.round < A ? 'autumn' : 'spring', label: `${g.round < A ? 'Podzimní' : 'Jarní'} část, ${g.round + 1}. kolo z ${R}` };
 }
 
 /* Zranění po dnech (1–4 týdny) */
@@ -7171,7 +7171,7 @@ function hireScout(g, on) {
 }
 function scoutTaskLabel(t) {
   if (t.goal === 'hrac') return `Sledovat hráče ${t.name}${CLUB_BY_ID[t.from] ? ` (${CLUB_BY_ID[t.from].nick || CLUB_BY_ID[t.from].name})` : ''}`;
-  return `${SC_GOALS[t.goal] ? SC_GOALS[t.goal].label : 'Zadání'}${t.pos ? ` · ${POS_PLURAL[t.pos].toLowerCase()}` : ''} · ${t.ageMin}–${t.ageMax} let${t.src && t.src !== 'vse' ? ` · ${SC_SRC[t.src].toLowerCase()}` : ''}`;
+  return `${SC_GOALS[t.goal] ? SC_GOALS[t.goal].label : 'Zadání'}${t.pos ? `, ${POS_PLURAL[t.pos].toLowerCase()}` : ''}, ${t.ageMin}–${t.ageMax} let${t.src && t.src !== 'vse' ? `, ${SC_SRC[t.src].toLowerCase()}` : ''}`;
 }
 function createScoutTask(g, o = {}) {
   ensureScouting(g);
@@ -7587,6 +7587,15 @@ const GLOBAL_CSS = `
 .fm-go:disabled{opacity:.6;cursor:not-allowed}
 .fm-go:focus-visible{outline:none;box-shadow:inset 0 0 0 3px #fff}
 .fm-brand{border-right:1px solid var(--line)}
+/* ===== Úvod: výběrové dlaždice (země, kraj, specializace, klub) ve stylu hry ===== */
+.fm-pick{position:relative;background:linear-gradient(180deg,#1b2146,#151a35);border:1px solid var(--line);transition:border-color .15s,transform .15s,background-color .15s}
+.fm-pick:hover{border-color:var(--line-2);transform:translateY(-1px)}
+.fm-pick-on,.fm-pick-on:hover{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);background:linear-gradient(180deg,rgba(var(--acc-rgb),.22),rgba(var(--acc-rgb),.06) 70%),#1b2146}
+.fm-step{display:flex;align-items:center;gap:.5rem;padding:.55rem .9rem .45rem;font:600 16px/1 'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#98a0c3;border-bottom:3px solid transparent}
+.fm-step:hover:not(:disabled){color:#fff}
+.fm-step:disabled{opacity:.4;cursor:not-allowed}
+.fm-step[aria-current=step]{color:#fff;border-color:var(--acc);background:linear-gradient(180deg,rgba(var(--c1-rgb),0),rgba(var(--c1-rgb),.22))}
+@media (prefers-reduced-motion:reduce){.fm-pick{transition:none}.fm-pick:hover{transform:none}}
 /* ===== Horní menu: sekce + podstránky ===== */
 .fm-secnav{background:#0d1228;border-bottom:1px solid var(--line)}
 .fm-sec{display:flex;flex:none;align-items:center;gap:.45rem;padding:.7rem .95rem .6rem;font:600 16px/1 'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#98a0c3;border-bottom:3px solid transparent;transition:color .15s,background-color .15s}
@@ -8030,7 +8039,7 @@ function PosKeyCell({ p }) {
   return (
     <div className="flex flex-col items-start gap-0.5">
       <PosBadge pos={p.pos} />
-      <span className="whitespace-nowrap text-[10px] font-bold leading-none text-slate-400" title={`Přirozená pozice: ${PK_LABEL[nk]}${p.rt ? ` · přeučuje se na: ${PK_LABEL[p.rt.to].toLowerCase()}` : ''}`}>{nk}{p.rt ? <span className="text-violet-300"> → {p.rt.to}</span> : null}</span>
+      <span className="whitespace-nowrap text-[10px] font-bold leading-none text-slate-400" title={`Přirozená pozice: ${PK_LABEL[nk]}${p.rt ? `, přeučuje se na: ${PK_LABEL[p.rt.to].toLowerCase()}` : ''}`}>{nk}{p.rt ? <span className="text-violet-300"> → {p.rt.to}</span> : null}</span>
     </div>
   );
 }
@@ -8056,7 +8065,7 @@ function PosKnowMap({ p, target, onPick, height = 170 }) {
         const cls = `absolute -translate-x-1/2 -translate-y-1/2 rounded-md px-1 text-center text-[10px] font-extrabold leading-[1.05] shadow ${on ? 'ring-2 ring-violet-300 ring-offset-1 ring-offset-slate-900' : nat ? 'ring-2 ring-white/85' : ''}`;
         const inner = compact ? <>{key} <span className="text-[9px] font-bold opacity-80">{nat ? '✓' : Math.round(k)}</span></> : <>{key}<span className="block text-[9px] font-bold opacity-80">{nat ? 'přir.' : `${Math.round(k)}`}</span></>;
         const style = { left: `${x}%`, top: `${y}%`, background: L.c, color: '#0f172a', minWidth: 30, paddingTop: 1, paddingBottom: 1, whiteSpace: 'nowrap' };
-        const title = `${PK_LABEL[key]} – ${nat ? 'přirozená pozice' : `${L.label.toLowerCase()} znalost (${Math.round(k)} %)`}${on ? ' · cíl přeučování' : ''}`;
+        const title = `${PK_LABEL[key]} – ${nat ? 'přirozená pozice' : `${L.label.toLowerCase()} znalost (${Math.round(k)} %)`}${on ? ', cíl přeučování' : ''}`;
         return onPick
           ? <button key={key} type="button" aria-pressed={on} aria-label={title} title={title} onClick={() => onPick(key)} className={`${cls} hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white`} style={style}>{inner}</button>
           : <span key={key} title={title} className={cls} style={style}>{inner}</span>;
@@ -8085,7 +8094,7 @@ function RetrainBox({ game, act, p, youth, onMore }) {
         <>
           <div className="flex items-center justify-between gap-2 text-xs"><span className="text-slate-300"><b style={{ color: L.c }}>{L.label}</b> ({Math.round(k)} %){nx ? <span className="text-slate-500"> → {nx.label.toLowerCase()}</span> : null}</span><b className="whitespace-nowrap tabular-nums text-violet-200">{eta ? `≈ ${eta.label}` : ''}</b></div>
           <div className="h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Průběh k další úrovni" aria-valuenow={rtPct(k)} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-violet-400" style={{ width: `${rtPct(k)}%` }} /></div>
-          <div className="text-[11px] text-slate-500">{rtWeeksLabel(p.rt.wk || 0)} tréninku · {p.rt.min || 0} min na nové pozici v zápasech</div>
+          <div className="text-[11px] text-slate-500">{rtWeeksLabel(p.rt.wk || 0)} tréninku, {p.rt.min || 0} min na nové pozici v zápasech</div>
         </>
       ) : <p className="text-[11px] text-slate-500">{p.pos === 'BR' ? 'Brankáři se na jiné pozice nepřeučují.' : 'Vyber pozici na mapě nebo v seznamu. Učení běží v týdenním tréninku, minuty na nové pozici v zápasech ho zrychlí.'}</p>}
     </div>
@@ -8124,7 +8133,7 @@ function RetrainDialog({ game, act, pid, preset, onClose }) {
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-violet-500/15 text-violet-300"><Repeat className="h-5 w-5" /></span>
           <div className="min-w-0 flex-1 leading-tight">
             <h2 className="fm-display truncate text-lg font-bold text-white">Přeučování pozice – {p.name}</h2>
-            <div className="truncate text-xs text-slate-400">{where} · přirozená pozice <b className="text-slate-200">{nk} ({PK_LABEL[nk].toLowerCase()})</b> · všestrannost <b className="text-slate-200">{attr50(vsOf(p))}/50</b> · {p.age} let</div>
+            <div className="truncate text-xs text-slate-400">{where}, přirozená pozice <b className="text-slate-200">{nk} ({PK_LABEL[nk].toLowerCase()})</b>, všestrannost <b className="text-slate-200">{attr50(vsOf(p))}/50</b>, {p.age} let</div>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white" aria-label="Zavřít okno přeučování"><X className="h-5 w-5" /></button>
         </header>
@@ -8333,11 +8342,11 @@ const leaguesOf = (cc) => LEAGUE_DEFS.filter((l) => l.country === cc);
 function tierName(cc, t) {
   if (cc === 'CZE') return TIER_LABEL[t];
   const L = LEAGUE_DEFS.find((l) => l.country === cc && l.tier === t);
-  return L ? `${t}. · ${L.short}` : `${t}. liga`;
+  return L ? `${L.short} (${t}. úroveň)` : `${t}. liga`;
 }
 function clubPlace(c) {
-  if (!c.world) return `${REGION_NAMES[c.region] || ''}${c.stadium.startsWith('hřiště') ? '' : ` · ${c.stadium}`}`;
-  return `${countryName(c.country)}${c.genStadium ? '' : ` · ${c.stadium}`}`;
+  if (!c.world) return `${REGION_NAMES[c.region] || ''}${c.stadium.startsWith('hřiště') ? '' : `, ${c.stadium}`}`;
+  return `${countryName(c.country)}${c.genStadium ? '' : `, ${c.stadium}`}`;
 }
 /* výběr soutěže postupně: svět → světadíl → země (pyramida) → u Česka mapa krajů → kraj */
 const CZ_TILES = [['ULK', 1, 0], ['LBK', 2, 0], ['HKK', 3, 0], ['KVK', 0, 1], ['STC', 1, 1], ['PHA', 2, 1], ['PAK', 3, 1], ['OLK', 4, 1], ['MSK', 5, 1], ['PLK', 0, 2], ['JHC', 1, 2], ['VYS', 2, 2], ['JHM', 3, 2], ['ZLK', 4, 2]];
@@ -8354,14 +8363,14 @@ function ClubSearch({ onPick }) {
   return (
     <div className="relative mb-4">
       <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-500" />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Najdi klub podle jména…" aria-label="Najdi klub podle jména" autoComplete="off" className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2.5 pl-9 pr-3 text-base text-white placeholder-slate-600 focus:border-emerald-500 focus:outline-none" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Najdi klub podle jména…" aria-label="Najdi klub podle jména" autoComplete="off" className="w-full py-2.5 pl-9 pr-3 text-base" />
       {t.length >= 2 && (
-        <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-slate-700 bg-slate-950 shadow-xl">
+        <div className="fm-card absolute inset-x-0 top-full z-20 mt-1 overflow-hidden shadow-xl">
           {hits.length ? hits.map((c) => { const l = LEAGUE_BY_ID[clubLeague(c.id)]; return (
             <button key={c.id} type="button" onClick={() => { setQ(''); onPick(c.id, l); }} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-white/5">
               <ClubBadge club={c} size="sm" />
               <span className="min-w-0 flex-1 truncate font-semibold text-white">{c.name}</span>
-              <span className="shrink-0 text-xs text-slate-400">{l.short} · {countryName(l.country)}</span>
+              <span className="shrink-0 text-xs text-slate-400">{l.short}, {countryName(l.country)}</span>
             </button>
           ); }) : <div className="px-3 py-2 text-sm text-slate-400">Žádný klub se nenašel.</div>}
         </div>
@@ -8382,8 +8391,8 @@ function LeaguePicker({ cc, lg, onPick }) {
   if (['country', 'map', 'kraj'].includes(view)) crumbs.push(['country', countryName(vcc)]);
   if (['map', 'kraj'].includes(view)) crumbs.push(['map', 'Kraje']);
   if (view === 'kraj') crumbs.push(['kraj', REGION_NAMES[reg]]);
-  const tile = (on) => `rounded-xl border p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${on ? 'border-emerald-400 bg-emerald-500/15' : 'border-slate-700 bg-slate-900/70 hover:border-slate-500 hover:bg-slate-800/70'}`;
-  const pill = (l) => <button key={l.id} type="button" onClick={() => onPick(l.country, l.id)} aria-pressed={lg === l.id} className={`rounded-lg px-2.5 py-1.5 text-sm font-semibold transition-colors ${lg === l.id ? 'bg-emerald-500/25 text-emerald-100 ring-1 ring-emerald-400/70' : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white'}`}>{l.short}</button>;
+  const tile = (on) => `fm-pick p-3 text-left ${on ? 'fm-pick-on' : ''}`;
+  const pill = (l) => <button key={l.id} type="button" onClick={() => onPick(l.country, l.id)} aria-pressed={lg === l.id} className={`rounded-lg px-2.5 py-1.5 text-sm font-semibold transition-colors ${lg === l.id ? 'bg-emerald-500/20 text-white ring-1 ring-emerald-400/60' : 'bg-slate-800/70 text-slate-300'}`}>{l.short}</button>;
   const all = leaguesOf(vcc);
   const tiers = [...new Set(all.map((l) => l.tier))].sort((a, b) => a - b);
   const rows = vcc === 'CZE' ? [...tiers.filter((t) => t <= 4).map((t) => ({ t, ls: all.filter((l) => l.tier === t) })), { region: true }] : tiers.map((t) => ({ t, ls: all.filter((l) => l.tier === t) }));
@@ -8404,14 +8413,14 @@ function LeaguePicker({ cc, lg, onPick }) {
       {view === 'world' && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
           <button type="button" onClick={() => openCountry('CZE')} className={`${tile(cc === 'CZE')} lg:row-span-2`}>
-            <div className="text-xs font-bold uppercase tracking-wide text-emerald-300">Tvoje země</div>
+            <div className="text-xs font-bold uppercase tracking-wide fm-acc">Tvoje země</div>
             <div className="fm-display mt-1 text-2xl font-bold text-white">Česko</div>
             <div className="mt-1 text-xs text-slate-400">{leaguesOf('CZE').length} soutěží od 1. ligy po IV. třídu</div>
           </button>
           {COUNTRY_GROUPS.map((G) => (
             <button key={G.label} type="button" onClick={() => { setCont(G.label); setView('cont'); }} className={`${tile(G.codes.includes(cc) && cc !== 'CZE')} lg:col-span-2`}>
-              <div className="flex items-center gap-2"><Globe className="h-4 w-4 text-sky-300" /><span className="fm-display text-xl font-bold text-white">{G.label}</span><span className="ml-auto text-xs text-slate-500">{G.codes.length} zemí</span></div>
-              <div className="mt-1 truncate text-xs text-slate-400">{G.codes.slice(0, 6).map(countryName).join(' · ')}{G.codes.length > 6 ? ' …' : ''}</div>
+              <div className="flex items-center gap-2"><Globe className="h-4 w-4 fm-acc" /><span className="fm-display text-xl font-bold text-white">{G.label}</span><span className="ml-auto text-xs text-slate-500">{G.codes.length} zemí</span></div>
+              <div className="mt-1 truncate text-xs text-slate-400">{G.codes.slice(0, 6).map(countryName).join(', ')}{G.codes.length > 6 ? ' …' : ''}</div>
             </button>
           ))}
         </div>
@@ -8422,7 +8431,7 @@ function LeaguePicker({ cc, lg, onPick }) {
           {(COUNTRY_GROUPS.find((G) => G.label === cont) || COUNTRY_GROUPS[0]).codes.map((x) => (
             <button key={x} type="button" onClick={() => openCountry(x)} className={tile(cc === x)}>
               <div className="truncate font-semibold text-white">{countryName(x)}</div>
-              <div className="mt-0.5 truncate text-xs text-slate-400">{leaguesOf(x).length} {leaguesOf(x).length === 1 ? 'liga' : leaguesOf(x).length < 5 ? 'ligy' : 'lig'} · {LEAGUE_BY_ID[topLeagueOf(x)].short}</div>
+              <div className="mt-0.5 truncate text-xs text-slate-400">{leaguesOf(x).length} {leaguesOf(x).length === 1 ? 'liga' : leaguesOf(x).length < 5 ? 'ligy' : 'lig'}, {LEAGUE_BY_ID[topLeagueOf(x)].short}</div>
             </button>
           ))}
         </div>
@@ -8435,16 +8444,16 @@ function LeaguePicker({ cc, lg, onPick }) {
             if (r.region) return (
               <button key="reg" type="button" onClick={() => setView('map')} style={{ width: w }} className={`${tile(cc === 'CZE' && cur.tier >= 5)} min-w-full text-center sm:min-w-0`}>
                 <div className="fm-display text-lg font-bold text-white">Krajské a okresní soutěže</div>
-                <div className="text-xs text-slate-400">5.–10. liga · vyber kraj na mapě</div>
+                <div className="text-xs text-slate-400">5.–10. liga, vyber kraj na mapě</div>
               </button>
             );
             const on = r.ls.some((l) => l.id === lg);
             return (
-              <div key={r.t} style={{ width: w }} className={`min-w-full rounded-xl border px-3 py-2 text-center sm:min-w-0 ${on ? 'border-emerald-400 bg-emerald-500/10' : 'border-slate-700 bg-slate-900/70'}`}>
+              <div key={r.t} style={{ width: w }} className={`fm-pick min-w-full px-3 py-2 text-center sm:min-w-0 ${on ? 'fm-pick-on' : ''}`}>
                 {r.ls.length === 1 ? (
                   <button type="button" onClick={() => onPick(vcc, r.ls[0].id)} className="w-full">
                     <div className="fm-display text-lg font-bold text-white">{r.ls[0].full}</div>
-                    <div className="text-xs text-slate-400">{r.t}. úroveň · {INITIAL_LEAGUES[r.ls[0].id].length} týmů</div>
+                    <div className="text-xs text-slate-400">{r.t}. úroveň, {INITIAL_LEAGUES[r.ls[0].id].length} týmů</div>
                   </button>
                 ) : (
                   <>
@@ -8499,6 +8508,7 @@ function LeaguePicker({ cc, lg, onPick }) {
   );
 }
 
+const BRAND_CLUB = { color: '#dc2626', color2: '#eef1fb' }; // barvy značky PRO POSTUP!, než si hráč vybere klub
 const START_STEPS = ['Trenér', 'Soutěž', 'Klub'];
 function StartScreen({ onStart, onImport, cloud }) {
   const [step, setStep] = useState(0);
@@ -8524,36 +8534,40 @@ function StartScreen({ onStart, onImport, cloud }) {
   const nextOk = step === 0 ? nameOk : step === 2 ? ready : true;
   const nextLabel = step === 0 ? (nameOk ? 'Pokračovat na výběr soutěže' : 'Nejdřív zadej jméno') : step === 1 ? `Vybrat klub z ${L.short}` : club ? `Převzít ${club.name}` : 'Vyber si klub';
   const u = cloud && cloud.user;
+  const theme = clubTheme(club || BRAND_CLUB);
   // se serverem je první obrazovka přihlášení / registrace, výběr kariéry až potom
   if (cloud && !u) return (
+    <div className="fm-bg min-h-screen" style={theme}>
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
       <h1><img src="/brand/svg/logo-barevne-pruhledne.svg" alt="PRO POSTUP! – fotbalový manažer od okresu po ligu" className="w-full" /></h1>
-      <div className="mt-2 text-sm font-medium tabular-nums text-slate-400">Kariéra 2026/27 · {COUNTRY_LIST.length} zemí · {LEAGUE_DEFS.length} soutěží · {CLUB_LIST.length.toLocaleString('cs-CZ')} klubů</div>
-      <section className={`${cardCls} mt-6 space-y-4 p-5`}>
+      <div className="mt-2 text-sm font-medium tabular-nums text-slate-400">Kariéra 2026/27, {COUNTRY_LIST.length} zemí, {LEAGUE_DEFS.length} soutěží, {CLUB_LIST.length.toLocaleString('cs-CZ')} klubů</div>
+      <section className="fm-card-hero mt-6 space-y-4 p-5">
         <p className="text-base text-slate-300">Přihlas se a vyber si klub – od nejvyšších evropských lig přes českou 1. ligu až po krajské přebory. Kariéra se ukládá na server, takže ji rozehraješ na jakémkoli počítači.</p>
         <button type="button" onClick={cloud.signIn} className={`${btnPrimary} w-full justify-center`}><UserRound className="h-4 w-4" />Přihlásit se přes Google</button>
         <button type="button" onClick={cloud.signIn} className={`${btnGhost} w-full justify-center`}><UserPlus className="h-4 w-4" />Zaregistrovat se přes Google</button>
         <p className="text-xs text-slate-500">Nový účet se založí automaticky při prvním přihlášení Google účtem. Žádné další heslo nepotřebuješ.</p>
       </section>
     </div>
+    </div>
   );
   const uName = u && ((u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || u.email);
   return (
+    <div className="fm-bg min-h-screen" style={theme}>
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 sm:px-6">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1><img src="/brand/svg/logo-barevne-pruhledne.svg" alt="PRO POSTUP! – fotbalový manažer od okresu po ligu" className="h-16 w-auto sm:h-20" /></h1>
-          <div className="mt-2 text-sm font-medium tabular-nums text-slate-400">Kariéra 2026/27 · {COUNTRY_LIST.length} zemí · {LEAGUE_DEFS.length} soutěží · {CLUB_LIST.length.toLocaleString('cs-CZ')} klubů</div>
+          <div className="mt-2 text-sm font-medium tabular-nums text-slate-400">Kariéra 2026/27, {COUNTRY_LIST.length} zemí, {LEAGUE_DEFS.length} soutěží, {CLUB_LIST.length.toLocaleString('cs-CZ')} klubů</div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-400">
-            {u && <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-emerald-400" />Přihlášen: <span className="font-semibold text-slate-200">{uName}</span><button type="button" onClick={cloud.signOut} className="ml-1 underline hover:text-white">Odhlásit</button></span>}
+            {u && <span className="flex items-center gap-1.5"><Check className="h-4 w-4 fm-acc" />Přihlášen: <span className="font-semibold text-slate-200">{uName}</span><button type="button" onClick={cloud.signOut} className="ml-1 underline hover:text-white">Odhlásit</button></span>}
             {onImport && <FileButton label="Načíst uloženou hru ze souboru" accept=".json,application/json" onFile={onImport} className={btnGhost} />}
           </div>
         </div>
-        <ol className="flex flex-wrap gap-1.5" aria-label="Kroky">
+        <ol className="flex flex-wrap border-b border-white/10" aria-label="Kroky">
           {START_STEPS.map((t, k) => (
             <li key={t}>
-              <button type="button" onClick={() => go(k)} disabled={!canGo(k)} aria-current={step === k ? 'step' : undefined} className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors disabled:opacity-40 ${step === k ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/60' : k < step ? 'bg-white/5 text-slate-200 hover:bg-white/10' : 'bg-white/5 text-slate-400 hover:bg-white/10'}`}>
-                <span className={`grid h-5 w-5 place-items-center rounded-full text-xs ${k < step ? 'bg-emerald-500 text-slate-950' : 'bg-white/10'}`}>{k < step ? <Check className="h-3 w-3" /> : k + 1}</span>{t}
+              <button type="button" onClick={() => go(k)} disabled={!canGo(k)} aria-current={step === k ? 'step' : undefined} className="fm-step">
+                <span className={`grid h-5 w-5 place-items-center rounded-full text-xs ${k < step ? 'fm-acc-bg' : 'bg-white/10'}`}>{k < step ? <Check className="h-3 w-3" /> : k + 1}</span>{t}
               </button>
             </li>
           ))}
@@ -8563,26 +8577,26 @@ function StartScreen({ onStart, onImport, cloud }) {
       {step === 0 && (
       <section className={`${cardCls} p-4 sm:p-5`} aria-labelledby="mgr-title">
         <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 id="mgr-title" className="fm-display flex items-center gap-2 text-2xl font-bold text-white"><UserRound className="h-5 w-5 text-emerald-300" />Profil trenéra</h2>
+          <h2 id="mgr-title" className="fm-display flex items-center gap-2 text-2xl font-bold text-white"><UserRound className="h-5 w-5 fm-acc" />Profil trenéra</h2>
           
         </div>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="space-y-3 lg:col-span-4">
             <div>
               <label htmlFor="manager-name" className="mb-1.5 block text-sm font-medium text-slate-300">Jméno a příjmení</label>
-              <input id="manager-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={28} placeholder="např. Karel Brückner ml." autoComplete="off" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-base text-white placeholder-slate-600 focus:border-emerald-500 focus:outline-none" />
+              <input id="manager-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={28} placeholder="např. Karel Brückner ml." autoComplete="off" className="w-full px-3 py-2.5 text-base" />
             </div>
             <div>
               <label htmlFor="manager-nat" className="mb-1.5 block text-sm font-medium text-slate-300">Národnost</label>
-              <select id="manager-nat" value={nat} onChange={(e) => setNat(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-base text-white focus:border-emerald-500 focus:outline-none">
+              <select id="manager-nat" value={nat} onChange={(e) => setNat(e.target.value)} className="w-full px-3 py-2.5 text-base">
                 {MGR_NATS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
               </select>
             </div>
             <div className="flex items-center gap-3 rounded-xl bg-black/30 p-3">
-              <span className="fm-display grid h-12 w-12 shrink-0 place-items-center rounded-full bg-emerald-500 text-lg font-bold text-slate-950">{nameOk ? initials(name) : '?'}</span>
+              <span className="fm-display grid h-12 w-12 shrink-0 place-items-center rounded-full fm-acc-bg text-lg font-bold">{nameOk ? initials(name) : '?'}</span>
               <div className="min-w-0">
                 <div className="truncate font-semibold text-white">{nameOk ? name.trim() : 'Nový trenér'}</div>
-                <div className="truncate text-xs text-slate-400">{NAT_NAME[nat]} · {S.label}</div>
+                <div className="truncate text-xs text-slate-400">{NAT_NAME[nat]}, {S.label}</div>
               </div>
             </div>
           </div>
@@ -8592,10 +8606,10 @@ function StartScreen({ onStart, onImport, cloud }) {
               {Object.entries(MGR_SPECS).map(([k, s]) => {
                 const Icon = s.icon; const on = spec === k;
                 return (
-                  <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setSpec(k)} className={`flex flex-col rounded-xl border p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${on ? 'border-emerald-400 bg-emerald-500/10 ring-2 ring-emerald-400/30' : 'border-slate-700 bg-slate-900/60 hover:border-slate-500'}`}>
-                    <span className="flex items-center gap-2"><span className={`grid h-9 w-9 place-items-center rounded-lg bg-white/5 ${s.tone}`}><Icon className="h-5 w-5" /></span><span className="fm-display text-lg font-bold text-white">{s.label}</span>{on && <Check className="ml-auto h-4 w-4 text-emerald-400" />}</span>
+                  <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setSpec(k)} className={`fm-pick flex flex-col p-3 text-left ${on ? 'fm-pick-on' : ''}`}>
+                    <span className="flex items-center gap-2"><span className={`grid h-9 w-9 place-items-center rounded-lg bg-white/5 ${s.tone}`}><Icon className="h-5 w-5" /></span><span className="fm-display text-lg font-bold text-white">{s.label}</span>{on && <Check className="ml-auto h-4 w-4 fm-acc" />}</span>
                     <span className="mt-2 block text-xs text-slate-400">{s.desc}</span>
-                    <span className="mt-2 block space-y-1 text-xs text-slate-300">{s.perks.map((x) => <span key={x} className="flex gap-1.5"><Check className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />{x}</span>)}</span>
+                    <span className="mt-2 block space-y-1 text-xs text-slate-300">{s.perks.map((x) => <span key={x} className="flex gap-1.5"><Check className="mt-0.5 h-3 w-3 shrink-0 fm-acc" />{x}</span>)}</span>
                   </button>
                 );
               })}
@@ -8611,7 +8625,7 @@ function StartScreen({ onStart, onImport, cloud }) {
           <LeaguePicker cc={cc} lg={lg} onPick={setLeague} />
           <div className={`${cardCls} flex flex-wrap items-baseline gap-x-3 gap-y-1 p-4`}>
             <h3 className="fm-display text-xl font-bold text-white">{L.full}</h3>
-            <span className="text-sm text-slate-400">{ids.length} týmů · {nRounds} kol{L.up ? ` · postupuje ${L.up === 1 ? 'vítěz' : `${L.up} nejlepších`}` : ''}{L.tier === 1 && !access.length ? ' · bez evropských pohárů' : ''}</span>
+            <span className="text-sm text-slate-400">{ids.length} týmů, {nRounds} kol{L.up ? `, postupuje ${L.up === 1 ? 'vítěz' : `${L.up} nejlepších`}` : ''}{L.tier === 1 && !access.length ? ', bez evropských pohárů' : ''}</span>
           </div>
         </>
       )}
@@ -8620,7 +8634,7 @@ function StartScreen({ onStart, onImport, cloud }) {
         <>
       <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="fm-display text-xl font-bold text-white">{L.full}</h3>
-        <span className="text-sm text-slate-400">{countryName(cc)} · {L.tier}. úroveň · {ids.length} týmů · {nRounds} kol{L.up ? ` · postupuje ${L.up === 1 ? 'vítěz' : `${L.up} nejlepších`}` : ''}{L.tier === 1 && !access.length ? ' · bez evropských pohárů' : ''}{L.up === 0 && L.tier > 1 ? ' · uzavřená soutěž bez postupu' : ''}</span>
+        <span className="text-sm text-slate-400">{countryName(cc)}, {L.tier}. úroveň, {ids.length} týmů, {nRounds} kol{L.up ? `, postupuje ${L.up === 1 ? 'vítěz' : `${L.up} nejlepších`}` : ''}{L.tier === 1 && !access.length ? ', bez evropských pohárů' : ''}{L.up === 0 && L.tier > 1 ? ', uzavřená soutěž bez postupu' : ''}</span>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {ids.map((id) => {
@@ -8635,7 +8649,7 @@ function StartScreen({ onStart, onImport, cloud }) {
               type="button"
               onClick={() => setSel(id)}
               aria-pressed={isSel}
-              className={`group relative overflow-hidden rounded-2xl border p-4 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${isSel ? 'border-emerald-400 bg-slate-800/80 ring-2 ring-emerald-400/40' : 'border-slate-800 bg-slate-900/70 hover:border-slate-600 hover:bg-slate-800/60'}`}
+              className={`fm-pick group overflow-hidden p-4 text-left ${isSel ? 'fm-pick-on' : ''}`}
             >
               <div className="absolute inset-y-0 left-0 w-1" style={{ background: c.color }} />
               <div className="flex items-start gap-3">
@@ -8644,12 +8658,12 @@ function StartScreen({ onStart, onImport, cloud }) {
                   <div className="fm-display truncate text-lg font-bold leading-tight text-white">{c.name}</div>
                   <div className="truncate text-xs text-slate-400">{clubPlace(c)}</div>
                 </div>
-                {isSel && <Check className="h-5 w-5 shrink-0 text-emerald-400" />}
+                {isSel && <Check className="h-5 w-5 shrink-0 fm-acc" />}
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-lg bg-slate-950/60 py-1.5"><div className="text-xs text-slate-500">Pokladna</div><div className="fm-display text-base font-bold text-emerald-300">{fmtMoney(c.budget).replace(' Kč', '')}</div></div>
-                <div className="rounded-lg bg-slate-950/60 py-1.5"><div className="text-xs text-slate-500">Síla</div><div className="fm-display text-base font-bold text-sky-300">{Math.round(c.base)}</div></div>
-                <div className="rounded-lg bg-slate-950/60 py-1.5"><div className="text-xs text-slate-500">Kádr</div><div className={`fm-display text-sm font-bold leading-6 ${kind === 'generovaný' ? 'text-slate-300' : 'text-amber-300'}`}>{kind}</div></div>
+                <div className="bg-black/25 py-1.5"><div className="text-xs text-slate-500">Pokladna</div><div className="fm-display text-base font-bold text-emerald-300">{fmtMoney(c.budget).replace(' Kč', '')}</div></div>
+                <div className="bg-black/25 py-1.5"><div className="text-xs text-slate-500">Síla</div><div className="fm-display text-base font-bold text-sky-300">{Math.round(c.base)}</div></div>
+                <div className="bg-black/25 py-1.5"><div className="text-xs text-slate-500">Kádr</div><div className={`fm-display text-sm font-bold leading-6 ${kind === 'generovaný' ? 'text-slate-300' : 'text-amber-300'}`}>{kind}</div></div>
               </div>
               <div className={`mt-3 inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold ${exp.tone}`}><Flag className="h-3 w-3" />{exp.label}</div>
             </button>
@@ -8660,19 +8674,20 @@ function StartScreen({ onStart, onImport, cloud }) {
         </>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-slate-950/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
-          <button type="button" onClick={() => go(step - 1)} disabled={step === 0} className={`${btnGhost} shrink-0 disabled:opacity-30`}><ChevronLeft className="h-4 w-4" /><span className="hidden sm:inline">Zpět</span></button>
-          {club ? <ClubBadge club={club} size="md" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/5"><Shield className="h-5 w-5 text-slate-500" /></span>}
-          <div className="min-w-0 flex-1">
-            <div className="truncate font-semibold text-white">{nameOk ? name.trim() : 'Nový trenér'} · {S.label}</div>
-            <div className="truncate text-xs text-slate-400">{NAT_NAME[nat]} · {club ? `${club.name} (${L.short}, ${countryName(cc)})` : `${L.short}, ${countryName(cc)} · zatím bez klubu`}</div>
+      <div className="fm-dock fixed inset-x-0 bottom-0 z-30 flex">
+        <div className="mx-auto flex w-full max-w-7xl items-stretch gap-3 pl-4 sm:pl-6">
+          <button type="button" onClick={() => go(step - 1)} disabled={step === 0} className={`${btnGhost} my-auto shrink-0 disabled:opacity-30`}><ChevronLeft className="h-4 w-4" /><span className="hidden sm:inline">Zpět</span></button>
+          <span className="my-auto shrink-0">{club ? <ClubBadge club={club} size="md" /> : <span className="grid h-10 w-10 place-items-center rounded-full bg-white/5"><Shield className="h-5 w-5 text-slate-500" /></span>}</span>
+          <div className="my-auto min-w-0 flex-1 py-2">
+            <div className="truncate font-semibold text-white">{nameOk ? name.trim() : 'Nový trenér'}, {S.label}</div>
+            <div className="truncate text-xs text-slate-400">{NAT_NAME[nat]}, {club ? `${club.name} (${L.short}, ${countryName(cc)})` : `${L.short}, ${countryName(cc)}, zatím bez klubu`}</div>
           </div>
-          <button type="button" disabled={!nextOk} onClick={next} className={`${btnPrimary} shrink-0`}>
+          <button type="button" disabled={!nextOk} onClick={next} className="fm-go shrink-0">
             {step === 2 ? <Play className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}<span className="hidden sm:inline">{nextLabel}</span><span className="sm:hidden">{step === 2 ? 'Převzít' : 'Dál'}</span>
           </button>
         </div>
       </div>
+    </div>
     </div>
   );
 }
@@ -8720,7 +8735,7 @@ function SectionNav({ game, tab, setTab, match, unread, onRestart, onSettings, s
       <div className="flex items-stretch gap-1 overflow-x-auto px-2 sm:px-3" role="navigation" aria-label="Hlavní navigace">
         <button type="button" onClick={() => setTab('prehled')} className="fm-brand mr-2 flex shrink-0 items-center gap-2.5 py-1.5 pr-4 text-left" title="Přehled klubu">
           <ClubBadge club={CLUB_BY_ID[game.clubId]} size="sm" />
-          <span className="hidden min-w-0 leading-tight md:block"><span className="fm-display block max-w-[14rem] truncate text-base font-bold uppercase italic text-white">{CLUB_BY_ID[game.clubId].nick || CLUB_BY_ID[game.clubId].name}</span><span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-slate-400">{LEAGUE_BY_ID[userLeague(game)].short} · {seasonLabel(game.season)}</span></span>
+          <span className="hidden min-w-0 leading-tight md:block"><span className="fm-display block max-w-[14rem] truncate text-base font-bold uppercase italic text-white">{CLUB_BY_ID[game.clubId].nick || CLUB_BY_ID[game.clubId].name}</span><span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-slate-400">{LEAGUE_BY_ID[userLeague(game)].short}, {seasonLabel(game.season)}</span></span>
         </button>
         {match && <button type="button" onClick={() => setTab('zapas')} aria-current={tab === 'zapas' ? 'page' : undefined} className="fm-sec"><Swords className="h-4 w-4" />Zápas{live && <span className="fm-live h-2 w-2 rounded-full bg-rose-500" />}</button>}
         {NAV_SECTIONS.map((S) => { const Icon = S.icon; const on = sec && sec.id === S.id; return (
@@ -8839,14 +8854,14 @@ function TopBar({ game, tab, setTab, match, shownDate, onContinue, advancing }) 
       <div className="flex min-w-0 flex-1 items-center gap-4 overflow-hidden px-3">
         {live && tab !== 'zapas' ? (
           <button type="button" onClick={() => setTab('zapas')} className="flex min-w-0 items-center gap-2 bg-rose-500/15 px-3 py-1.5 text-sm font-semibold tabular-nums text-rose-100 ring-1 ring-rose-400/40">
-            <span className="fm-live h-2 w-2 rounded-full bg-rose-500" />{match.teams.home.short} {match.score.home}:{match.score.away} {match.teams.away.short} · {match.status === 'halftime' ? 'poločas' : clockOf(match)}
+            <span className="fm-live h-2 w-2 rounded-full bg-rose-500" />{match.teams.home.short} {match.score.home}:{match.score.away} {match.teams.away.short}, {match.status === 'halftime' ? 'poločas' : clockOf(match)}
           </button>
         ) : ev && ev.kind !== 'season' && ev.kind !== 'wait' ? (
           <div className="flex min-w-0 items-center gap-2.5">
             {opp && <ClubBadge club={opp} size="sm" />}
             <div className="min-w-0 leading-tight">
               <div className="truncate text-xs font-semibold uppercase tracking-wider text-slate-400">Další: {ev.label}</div>
-              <div className="fm-display truncate text-base font-bold uppercase text-white">{opp ? `${opp.nick || opp.name} · ${ev.neutral ? 'neutrální hřiště' : ev.home ? 'doma' : 'venku'}` : 'Volné kolo'}{dayCount !== null ? <span className="ml-2 text-slate-400">{dayCount <= 0 ? 'dnes' : `za ${dayCount} ${plural(dayCount, 'den', 'dny', 'dní')}`}</span> : null}</div>
+              <div className="fm-display truncate text-base font-bold uppercase text-white">{opp ? `${opp.nick || opp.name}, ${ev.neutral ? 'neutrální hřiště' : ev.home ? 'doma' : 'venku'}` : 'Volné kolo'}{dayCount !== null ? <span className="ml-2 text-slate-400">{dayCount <= 0 ? 'dnes' : `za ${dayCount} ${plural(dayCount, 'den', 'dny', 'dní')}`}</span> : null}</div>
             </div>
           </div>
         ) : <div className="fm-display truncate text-base font-bold uppercase text-slate-300">{ev ? ev.label : ''}</div>}
@@ -8898,13 +8913,13 @@ function upcomingItems(game) {
     if (row.kind === 'round') {
       if (row.r <= game.round) return;
       const f = (game.fixtures[row.r - 1] || []).find((x) => x.home === game.clubId || x.away === game.clubId);
-      items.push({ key: `r${row.r}`, opp: f ? (f.home === game.clubId ? f.away : f.home) : null, sub: `${row.r}. kolo · ${f ? (f.home === game.clubId ? 'doma' : 'venku') : 'volno'}`, date: roundDateISO(game, row.r) });
+      items.push({ key: `r${row.r}`, opp: f ? (f.home === game.clubId ? f.away : f.home) : null, sub: `${row.r}. kolo, ${f ? (f.home === game.clubId ? 'doma' : 'venku') : 'volno'}`, date: roundDateISO(game, row.r) });
       return;
     }
     if (row.gap < game.round) return;
     row.ev.forEach((e) => {
       if (e.type === 'cup' && !e.c.played) items.push({ key: `c${e.c.key}`, opp: e.c.opp, sub: e.c.label });
-      if (e.type === 'fr' && !e.f.played) items.push({ key: e.f.key, opp: e.f.opp, sub: `Přátelák · ${e.f.home ? 'doma' : 'venku'}` });
+      if (e.type === 'fr' && !e.f.played) items.push({ key: e.f.key, opp: e.f.opp, sub: `Přátelák, ${e.f.home ? 'doma' : 'venku'}` });
       if (e.type === 'pre' && game.pre.status === 'accepted') game.pre.queue.forEach((q) => items.push({ key: `p${q.key}`, opp: q.opp, sub: q.label }));
     });
   });
@@ -8969,7 +8984,7 @@ function InboxPanel({ game, onRead, onOffer, limit = 8 }) {
                 <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg ${t.cls}`}><Icon className="h-4 w-4" /></span>
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate text-sm ${m.read ? 'text-slate-300' : 'font-bold text-white'}`}>{m.title}</span>
-                  <span className="block text-xs text-slate-500">{t.label} · {seasonLabel(m.season)} · {m.round + 1}. kolo</span>
+                  <span className="block text-xs text-slate-500">{t.label}, {seasonLabel(m.season)}, {m.round + 1}. kolo</span>
                 </span>
                 {!m.read && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-emerald-400" />}
                 {m.offer && m.offer.status === 'pending' && <span className="shrink-0 rounded-md bg-amber-400/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300">Čeká</span>}
@@ -9064,8 +9079,8 @@ function NextMatchCard({ game, match, onPlay, onFixLineup, onNewSeason, setTab, 
           <ClubBadge club={club} size="lg" />
           <div>
             <div className="text-sm font-semibold text-white/75">Sezóna {seasonLabel(game.season)} skončila</div>
-            <div className="fm-display text-3xl font-bold text-white">{last ? `${last.pos}. místo · ${last.pts} bodů` : 'Konec sezóny'}</div>
-            {last && <div className="mt-1 text-sm text-white/80">{last.league}{last.move === 'up' ? ' · POSTUP!' : last.move === 'down' ? ' · sestup' : ''}</div>}
+            <div className="fm-display text-3xl font-bold text-white">{last ? `${last.pos}. místo, ${last.pts} bodů` : 'Konec sezóny'}</div>
+            {last && <div className="mt-1 text-sm text-white/80">{last.league}{last.move === 'up' ? ', POSTUP!' : last.move === 'down' ? ', sestup' : ''}</div>}
           </div>
         </div>
         <p className="max-w-xl text-sm text-white/75">Vedení vyhodnotilo sezónu. Před startem nové sezóny proběhnou postupy a sestupy, hráči zestárnou a mladí se zlepší. Novou sezónu spustíš i tlačítkem POKRAČOVAT vpravo nahoře.</p>
@@ -9098,8 +9113,8 @@ function NextMatchCard({ game, match, onPlay, onFixLineup, onNewSeason, setTab, 
   return (
     <section className={`fm-card-hero flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl ${className}`} style={(() => { const br = eventBrand(game, ev); return br && br.bg ? { backgroundImage: `linear-gradient(180deg, rgba(10,13,19,.35), rgba(10,13,19,.88) 55%, rgba(16,21,30,.97)), url(${br.bg})`, backgroundSize: 'cover', backgroundPosition: 'center top' } : br && br.c1 ? { backgroundImage: `linear-gradient(135deg, ${br.c1}55, transparent 60%)` } : undefined; })()} data-brand={hasBrand(eventBrand(game, ev)) ? '' : undefined}>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-white/10 px-4 py-2.5">
-        <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-white">{eventBrand(game, ev) && eventBrand(game, ev).logo ? <BrandLogo b={eventBrand(game, ev)} size={24} /> : <CalendarDays className="fm-acc h-4 w-4 shrink-0" />}<span className="truncate">Příští zápas · {kindLabel}{ev.label ? ` · ${ev.label}` : ''}</span></div>
-        <div className="text-xs font-semibold tabular-nums text-white/75">{ev.date ? fmtDateCz(ev.date) : ''}{days !== null && days > 0 ? ` · za ${days} ${plural(days, 'den', 'dny', 'dní')}` : days === 0 ? ' · DNES' : ''}</div>
+        <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-white">{eventBrand(game, ev) && eventBrand(game, ev).logo ? <BrandLogo b={eventBrand(game, ev)} size={24} /> : <CalendarDays className="fm-acc h-4 w-4 shrink-0" />}<span className="truncate">Příští zápas, {kindLabel}{ev.label ? `, ${ev.label}` : ''}</span></div>
+        <div className="text-xs font-semibold tabular-nums text-white/75">{ev.date ? fmtDateCz(ev.date) : ''}{days !== null && days > 0 ? `, za ${days} ${plural(days, 'den', 'dny', 'dní')}` : days === 0 ? ', DNES' : ''}</div>
       </div>
       <div ref={bodyRef} className="fm-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
         {opp ? (
@@ -9123,7 +9138,7 @@ function NextMatchCard({ game, match, onPlay, onFixLineup, onNewSeason, setTab, 
               {next.map((it) => (
                 <div key={it.key} className="flex min-w-0 items-center gap-1.5 rounded-md bg-black/25 px-2 py-1 text-xs">
                   <ClubBadge club={CLUB_BY_ID[it.opp]} size={20} />
-                  <span className="min-w-0"><span className="block truncate font-semibold text-white">{CLUB_BY_ID[it.opp].nick}</span><span className="block truncate text-white/50">{it.date ? `${fmtDateCz(it.date, true).replace(/ \d{4}$/, '')} · ` : ''}{it.sub}</span></span>
+                  <span className="min-w-0"><span className="block truncate font-semibold text-white">{CLUB_BY_ID[it.opp].nick}</span><span className="block truncate text-white/50">{it.date ? `${fmtDateCz(it.date, true).replace(/ \d{4}$/, '')}, ` : ''}{it.sub}</span></span>
                 </div>
               ))}
             </div>
@@ -9172,7 +9187,7 @@ function LineupStatusCard({ game, setTab, className }) {
             const un = p && !isAvailable(p);
             const ring = !p ? 'rgba(255,255,255,.45)' : un ? '#f43f5e' : fitHex(p.fitness);
             return (
-              <div key={i} className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" style={{ left: `${6 + s.x * 0.88}%`, top: `${3 + s.y * 0.9}%` }} title={p ? `${p.name} · kondice ${Math.round(p.fitness)} %${un ? ' · není k dispozici' : ''}` : 'Neobsazená pozice'}>
+              <div key={i} className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" style={{ left: `${6 + s.x * 0.88}%`, top: `${3 + s.y * 0.9}%` }} title={p ? `${p.name}, kondice ${Math.round(p.fitness)} %${un ? ', není k dispozici' : ''}` : 'Neobsazená pozice'}>
                 <span className="relative grid place-items-center rounded-full font-bold shadow" style={{ width: small ? 19 : 24, height: small ? 19 : 24, fontSize: small ? 8 : 9, background: s.pos === 'BR' ? '#fbbf24' : club.color, color: s.pos === 'BR' ? '#0b1220' : ink, border: `2.5px solid ${ring}` }}>
                   {s.role || s.pos[0]}
                   {un && <span className="absolute -right-1 -top-1 grid place-items-center rounded-full bg-rose-500 text-white" style={{ width: 11, height: 11 }}><HeartPulse style={{ width: 8, height: 8 }} /></span>}
@@ -9244,7 +9259,7 @@ function InboxFinanceCard({ game, openMsg, setTab, className }) {
             <li key={m.id}>
               <button type="button" onClick={() => openMsg(m.id)} className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-white/5 ${need ? 'bg-amber-400/5 ring-1 ring-amber-400/25' : ''}`}>
                 <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${t.cls}`}><Icon className="h-3.5 w-3.5" /></span>
-                <span className="min-w-0 flex-1"><span className={`block truncate text-sm ${m.read ? 'text-slate-300' : 'font-bold text-white'}`}>{m.title}</span><span className="block truncate text-xs text-slate-500">{t.label} · {m.date ? fmtDateCz(m.date, true) : `${m.round + 1}. kolo`}</span></span>
+                <span className="min-w-0 flex-1"><span className={`block truncate text-sm ${m.read ? 'text-slate-300' : 'font-bold text-white'}`}>{m.title}</span><span className="block truncate text-xs text-slate-500">{t.label}, {m.date ? fmtDateCz(m.date, true) : `${m.round + 1}. kolo`}</span></span>
                 {need ? <span className="shrink-0 rounded-md bg-amber-400/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300">{m.press || m.talk ? 'Odpověz' : 'Rozhodni'}</span> : !m.read && <span className="fm-acc-bg h-2 w-2 shrink-0 rounded-full" />}
               </button>
             </li>
@@ -9262,7 +9277,7 @@ function InboxFinanceCard({ game, openMsg, setTab, className }) {
             <div className="mt-1"><Bar value={wb ? Math.min(100, (wages / Math.max(1, wb)) * 100) : 0} cls={wb && wages > wb ? 'bg-rose-500' : 'bg-amber-400'} track="bg-white/10" /></div>
           </div>
           <div>
-            <div className="flex justify-between gap-1"><span className="text-slate-400">Důvěra vedení</span><span className={`font-semibold tabular-nums ${bi.cls}`}>{bi.label} · {Math.round(game.board)} %</span></div>
+            <div className="flex justify-between gap-1"><span className="text-slate-400">Důvěra vedení</span><span className={`font-semibold tabular-nums ${bi.cls}`}>{bi.label}, {Math.round(game.board)} %</span></div>
             <div className="mt-1"><Bar value={game.board} cls={bi.bar} track="bg-white/10" /></div>
           </div>
         </div>
@@ -9278,7 +9293,7 @@ function PreseasonBanner({ game, onPre }) {
     <section className={`${cardCls} flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 xl:flex-nowrap`}>
       <span className="flex shrink-0 items-center gap-2 text-sm font-semibold text-amber-200"><Sun className="h-4 w-4" />Pozvánka na turnaj</span>
       <span className="fm-display shrink-0 text-lg font-bold text-white">{P.name}</span>
-      <span className="min-w-0 flex-1 truncate text-xs text-slate-400">{P.sf.map((pair) => pair.map((id) => CLUB_BY_ID[id].nick).join(' – ')).join(' · ')} · vítěz <b className="text-emerald-300">{fmtMoney(P.prize[0])}</b> · zápasová kondice XI <b className={sharpInfo(xiSharp(game)).cls}>{xiSharp(game)} %</b></span>
+      <span className="min-w-0 flex-1 truncate text-xs text-slate-400">{P.sf.map((pair) => pair.map((id) => CLUB_BY_ID[id].nick).join(' – ')).join(', ')}, vítěz <b className="text-emerald-300">{fmtMoney(P.prize[0])}</b>, zápasová kondice XI <b className={sharpInfo(xiSharp(game)).cls}>{xiSharp(game)} %</b></span>
       <div className="ml-auto flex shrink-0 gap-2">
         <button type="button" onClick={() => onPre(false)} className={`${btnGhost} py-1.5`}>Odmítnout</button>
         <button type="button" onClick={() => onPre(true)} className={`${btnPrimary} py-1.5`}><Medal className="h-4 w-4" />Přihlásit se na turnaj</button>
@@ -9341,7 +9356,7 @@ function InboxPreviewCard({ game, openMsg, setTab, className }) {
             <li key={m.id}>
               <button type="button" onClick={() => openMsg(m.id)} className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-white/5 ${need ? 'bg-amber-400/5 ring-1 ring-amber-400/25' : ''}`}>
                 <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg ${t.cls}`}><Icon className="h-3.5 w-3.5" /></span>
-                <span className="min-w-0 flex-1"><span className={`block truncate text-sm ${m.read ? 'text-slate-300' : 'font-bold text-white'}`}>{m.title}</span><span className="block truncate text-xs text-slate-500">{t.label} · {m.date ? fmtDateCz(m.date, true) : `${m.round + 1}. kolo`}</span></span>
+                <span className="min-w-0 flex-1"><span className={`block truncate text-sm ${m.read ? 'text-slate-300' : 'font-bold text-white'}`}>{m.title}</span><span className="block truncate text-xs text-slate-500">{t.label}, {m.date ? fmtDateCz(m.date, true) : `${m.round + 1}. kolo`}</span></span>
                 {need ? <span className="mt-0.5 shrink-0 rounded-md bg-amber-400/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300">{m.press || m.talk ? 'Odpověz' : 'Rozhodni'}</span> : !m.read && <span className="fm-acc-bg mt-2 h-2 w-2 shrink-0 rounded-full" />}
               </button>
             </li>
@@ -9365,7 +9380,7 @@ function SquadStatusCard({ game, setTab, className }) {
   return (
     <DashCard className={className} title="Stav kádru" icon={Users} right={<button type="button" onClick={() => setTab('kadr')} className={linkCls}>Kádr</button>}>
       <div className="space-y-2 text-sm">
-        {[['Kondice', fit, fitTone(fit), `${fit} %`], ['Morálka', mor, mor >= 70 ? 'bg-emerald-400' : mor >= 50 ? 'bg-amber-400' : 'bg-rose-500', mi.label], ['Zápasová kondice', sh, sh >= 75 ? 'bg-emerald-400' : sh >= 55 ? 'bg-amber-400' : 'bg-rose-500', `${sh} %`], ['Taktická souhra', coh, ci.bar, `${ci.label} · ${coh} %`]].map(([l, v, cls, txt]) => (
+        {[['Kondice', fit, fitTone(fit), `${fit} %`], ['Morálka', mor, mor >= 70 ? 'bg-emerald-400' : mor >= 50 ? 'bg-amber-400' : 'bg-rose-500', mi.label], ['Zápasová kondice', sh, sh >= 75 ? 'bg-emerald-400' : sh >= 55 ? 'bg-amber-400' : 'bg-rose-500', `${sh} %`], ['Taktická souhra', coh, ci.bar, `${ci.label}, ${coh} %`]].map(([l, v, cls, txt]) => (
           <div key={l}><div className="flex justify-between text-xs"><span className="text-slate-400">{l}</span><span className="font-semibold text-slate-200">{txt}</span></div><div className="mt-1"><Bar value={v} cls={cls} /></div></div>
         ))}
       </div>
@@ -9397,7 +9412,7 @@ function ClubMiniCard({ game, setTab, className }) {
   const wages = squad.reduce((s, p) => s + p.wage, 0) + reserveWages(game);
   return (
     <DashCard className={className} title="Klub a vedení" icon={Landmark} right={<button type="button" onClick={() => setTab('klub')} className={linkCls}>Detail</button>}>
-      <div className="flex items-center justify-between text-sm"><span className="text-slate-400">Důvěra vedení</span><span className={`font-bold ${bi.cls}`}>{bi.label} · {Math.round(game.board)} %</span></div>
+      <div className="flex items-center justify-between text-sm"><span className="text-slate-400">Důvěra vedení</span><span className={`font-bold ${bi.cls}`}>{bi.label}, {Math.round(game.board)} %</span></div>
       <div className="mt-1.5"><Bar value={game.board} cls={bi.bar} h="h-2.5" /></div>
       <div className={`mt-3 inline-flex w-fit items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold ${exp.tone}`}><Flag className="h-3 w-3" />Očekávání: {exp.label}</div>
       <div className="mt-3 grid flex-1 grid-cols-2 gap-2">
@@ -9422,13 +9437,13 @@ function ProgramCard({ game, setTab, className }) {
     if (row.kind === 'round') {
       if (row.r <= game.round) return;
       const f = (game.fixtures[row.r - 1] || []).find((x) => x.home === game.clubId || x.away === game.clubId);
-      items.push({ key: `r${row.r}`, opp: f ? (f.home === game.clubId ? f.away : f.home) : null, sub: `${row.r}. kolo · ${f ? (f.home === game.clubId ? 'doma' : 'venku') : 'volno'}`, date: roundDateISO(game, row.r), icon: Trophy });
+      items.push({ key: `r${row.r}`, opp: f ? (f.home === game.clubId ? f.away : f.home) : null, sub: `${row.r}. kolo, ${f ? (f.home === game.clubId ? 'doma' : 'venku') : 'volno'}`, date: roundDateISO(game, row.r), icon: Trophy });
       return;
     }
     if (row.gap < game.round) return;
     row.ev.forEach((e) => {
       if (e.type === 'cup' && !e.c.played) items.push({ key: `c${e.c.key}`, opp: e.c.opp, sub: e.c.label, icon: Star });
-      if (e.type === 'fr' && !e.f.played) items.push({ key: e.f.key, opp: e.f.opp, sub: `Přátelák · ${e.f.home ? 'doma' : 'venku'}`, icon: Handshake });
+      if (e.type === 'fr' && !e.f.played) items.push({ key: e.f.key, opp: e.f.opp, sub: `Přátelák, ${e.f.home ? 'doma' : 'venku'}`, icon: Handshake });
       if (e.type === 'pre' && game.pre.status === 'accepted') game.pre.queue.forEach((q) => items.push({ key: `p${q.key}`, opp: q.opp, sub: q.label, icon: Medal }));
     });
   });
@@ -9469,7 +9484,7 @@ function YoungTalents({ game, limit = 4 }) {
     <div>
       <div className="mb-2 text-xs text-slate-400">Naše mladé talenty:</div>
       <div className="space-y-1.5">
-        {list.map((p) => { const [lo, hi] = paEstimate(p); return <MiniPlayerRow key={p.id} p={p} club={club} sub={`${p.age} let · CA ${p.ovr}`} right={<span className="text-xs font-bold text-fuchsia-300">PA {lo === hi ? lo : `${lo}–${hi}`}</span>} />; })}
+        {list.map((p) => { const [lo, hi] = paEstimate(p); return <MiniPlayerRow key={p.id} p={p} club={club} sub={`${p.age} let, CA ${p.ovr}`} right={<span className="text-xs font-bold text-fuchsia-300">PA {lo === hi ? lo : `${lo}–${hi}`}</span>} />; })}
         {!list.length && <p className="text-sm text-slate-500">V kádru nemáme hráče do 22 let.</p>}
       </div>
     </div>
@@ -9483,7 +9498,7 @@ function KeyPlayers({ game }) {
     <div>
       <div className="mb-2 text-xs text-slate-400">Zatím nepadl žádný gól. Naši klíčoví hráči:</div>
       <div className="space-y-1.5">
-        {list.map((p) => <MiniPlayerRow key={p.id} p={p} club={club} sub={`${p.age} let · ${p.nat}`} right={<span className={`fm-display text-xl font-bold ${ovrTone(p.ovr)}`}>{p.ovr}</span>} />)}
+        {list.map((p) => <MiniPlayerRow key={p.id} p={p} club={club} sub={`${p.age} let, ${p.nat}`} right={<span className={`fm-display text-xl font-bold ${ovrTone(p.ovr)}`}>{p.ovr}</span>} />)}
       </div>
     </div>
   );
@@ -9505,7 +9520,7 @@ function RecentResultsCard({ game, className }) {
             <div key={f.id} className="flex items-center gap-2.5 rounded-lg bg-black/20 px-2.5 py-1.5 text-sm">
               <FormChips form={[r]} />
               <ClubBadge club={o} size="sm" />
-              <span className="min-w-0 flex-1 truncate text-slate-200">{o.name}<span className="ml-1.5 text-xs text-slate-500">{home ? 'doma' : 'venku'} · {f.ri + 1}. k.</span></span>
+              <span className="min-w-0 flex-1 truncate text-slate-200">{o.name}<span className="ml-1.5 text-xs text-slate-500">{home ? 'doma' : 'venku'}, {f.ri + 1}. k.</span></span>
               <span className="fm-display text-lg font-bold tabular-nums text-white">{gf}:{ga}</span>
             </div>
           );
@@ -9560,7 +9575,7 @@ function CareerCard({ game, table, className = '' }) {
         <div className="mt-5 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
           <div className="flex items-center gap-3"><CoachIcon className="h-11 w-11 shrink-0 text-white" /><div className="min-w-0"><div className="text-xs font-semibold uppercase tracking-wider text-white/70">Trenér</div><div className="fm-display truncate text-2xl font-bold uppercase leading-tight text-white">{(game.manager && game.manager.name) || 'Trenér'}</div><div className="flex items-center gap-1.5 text-sm" title={`Pověst trenéra: ${repL} (${rep}/100). Roste s výsledky a ovlivňuje, kteří hráči a kluby o tebe stojí.`}><span className="tracking-[.15em] text-amber-300" aria-label={`Pověst ${Math.max(1, Math.min(5, Math.ceil(rep / 20)))} z 5`}>{'★'.repeat(Math.max(1, Math.min(5, Math.ceil(rep / 20))))}<span className="text-white/25">{'★'.repeat(5 - Math.max(1, Math.min(5, Math.ceil(rep / 20))))}</span></span><span className="fm-display font-bold uppercase tracking-wider text-emerald-300">{repL}</span></div></div></div>
           <div className="flex items-center gap-3"><ClubBadge club={c} size="md" /><div className="min-w-0"><div className="text-xs font-semibold uppercase tracking-wider text-white/70">Klub</div><div className="fm-display truncate text-2xl font-bold uppercase leading-tight text-white">{c.nick || c.name}</div><div className="text-sm text-white/70">Síla týmu {Math.round(clubStrength(game, game.clubId))}</div></div></div>
-          <div className="min-w-0"><div className="text-xs font-semibold uppercase tracking-wider text-white/70">Soutěž</div><div className="fm-display truncate text-2xl font-bold uppercase leading-tight text-white">{L ? L.short || L.full : ''}{row && row.p ? ` · ${row.pos}.` : ''}</div>{row && row.p ? <div className="fm-display text-sm font-bold uppercase tracking-wider text-emerald-300">{row.pos === 1 ? `Náskok ${Math.max(0, lead)} b.` : `Na lídra ztráta ${lead} b.`}</div> : <div className="text-sm text-white/70">Sezóna {seasonLabel(game.season)}</div>}</div>
+          <div className="min-w-0"><div className="text-xs font-semibold uppercase tracking-wider text-white/70">Soutěž</div><div className="fm-display truncate text-2xl font-bold uppercase leading-tight text-white">{L ? L.short || L.full : ''}{row && row.p ? `, ${row.pos}.` : ''}</div>{row && row.p ? <div className="fm-display text-sm font-bold uppercase tracking-wider text-emerald-300">{row.pos === 1 ? `Náskok ${Math.max(0, lead)} b.` : `Na lídra ztráta ${lead} b.`}</div> : <div className="text-sm text-white/70">Sezóna {seasonLabel(game.season)}</div>}</div>
           <div><div className="text-xs font-semibold uppercase tracking-wider text-white/70">Forma</div><div className="mt-1 flex gap-1">{form.length ? form.map((r, i) => <span key={i} className={`fm-chip-cut fm-display grid h-7 w-7 place-items-center text-sm font-bold ${r === 'V' ? 'bg-emerald-400 text-emerald-950' : r === 'P' ? 'bg-rose-500 text-white' : 'bg-slate-500 text-white'}`}>{r}</span>) : <span className="text-sm text-white/70">Zatím bez zápasů</span>}</div></div>
         </div>
       </div>
@@ -9576,9 +9591,9 @@ function HomeTiles({ game, setTab }) {
   const tag = S && Object.entries(S.tags || {}).sort((a, b) => b[1] - a[1])[0];
   const T = [
     { id: 'schranka', t: 'Pošta', d: `${unread} nepřečtených`, big: unread, alert: act ? `${act} čeká na tebe` : '' },
-    { id: 'kadr', t: 'Kádr', d: `${(game.players[game.clubId] || []).length} hráčů${inj ? ` · ${inj} zraněn${inj === 1 ? 'ý' : 'í'}` : ''}`, big: (game.players[game.clubId] || []).length },
+    { id: 'kadr', t: 'Kádr', d: `${(game.players[game.clubId] || []).length} hráčů${inj ? `, ${inj} zraněn${inj === 1 ? 'ý' : 'í'}` : ''}`, big: (game.players[game.clubId] || []).length },
     { id: 'prestupy', t: 'Přestupy', d: bids ? `${bids} rozjednan${bids === 1 ? 'ý' : 'é'}` : transferWindow(game).open ? 'Okno je otevřené' : 'Okno je zavřené', big: bids || '⇄' },
-    { id: 'mladez', t: 'Mládež', d: game.academy && game.academy.cats ? game.academy.cats.join(' · ') : 'Akademie', big: game.academy && game.academy.cats ? game.academy.cats[0] : 'U' },
+    { id: 'mladez', t: 'Mládež', d: game.academy && game.academy.cats ? game.academy.cats.join(', ') : 'Akademie', big: game.academy && game.academy.cats ? game.academy.cats[0] : 'U' },
     { id: 'zpravy', t: 'Novinky', d: 'Liga, přestupy, svět', big: '¶' },
     { id: 'site', t: 'Fanoušci', d: S ? `Nálada fanoušků ${Math.round(S.mood)} %` : 'Co se o nás píše', big: '#', alert: tag ? tag[0] : '' },
   ];
@@ -9633,7 +9648,7 @@ function ScoutView({ game, s }) {
         <ClubBadge club={us} size="md" /><span className="fm-display text-lg font-bold text-white">{us.nick}</span>
         <span className="text-sm text-slate-500">vs</span>
         <ClubBadge club={oc} size="md" /><span className="fm-display text-lg font-bold text-white">{oc.nick}</span>
-        <span className="ml-auto text-right text-xs text-slate-400">{s.label}<br />{fmtDateCz(s.date, true)} · {s.home ? 'doma' : 'venku'}</span>
+        <span className="ml-auto text-right text-xs text-slate-400">{s.label}<br />{fmtDateCz(s.date, true)}, {s.home ? 'doma' : 'venku'}</span>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <StatTile label="Rozestavení" value={s.formation} />
@@ -9653,7 +9668,7 @@ function ScoutView({ game, s }) {
             {s.danger.map((p) => (
               <div key={p.id} className="flex items-center gap-2.5 rounded-xl bg-black/25 p-2.5">
                 <PlayerAvatar p={p} club={oc} size={36} />
-                <div className="min-w-0 flex-1"><div className="truncate font-semibold text-white">{p.name}</div><div className="text-xs text-slate-400">{p.age} let · CA {p.ovr}{p.goals ? ` · ${p.goals} g.` : ''}</div></div>
+                <div className="min-w-0 flex-1"><div className="truncate font-semibold text-white">{p.name}</div><div className="text-xs text-slate-400">{p.age} let, CA {p.ovr}{p.goals ? `, ${p.goals} g.` : ''}</div></div>
                 <PosBadge pos={p.pos} />
               </div>
             ))}
@@ -9676,7 +9691,7 @@ function TalkView({ game, m, onTalk }) {
       {p && (
         <div className="mb-3 flex items-center gap-3">
           <PlayerAvatar p={p} club={CLUB_BY_ID[game.clubId]} size={40} />
-          <div className="min-w-0 flex-1"><div className="font-semibold text-white">{p.name}</div><div className="text-xs text-slate-400">{POS_LABEL[p.pos]} · {p.age} let · CA {p.ovr} · morálka {p.morale}</div></div>
+          <div className="min-w-0 flex-1"><div className="font-semibold text-white">{p.name}</div><div className="text-xs text-slate-400">{POS_LABEL[p.pos]}, {p.age} let, CA {p.ovr}, morálka {p.morale}</div></div>
         </div>
       )}
       <div className="mb-2 text-sm font-semibold text-emerald-200">{tk.status === 'pending' ? 'Co mu odpovíš?' : tk.status === 'answered' ? 'Tvoje odpověď' : 'Rozhovor už neplatí'}</div>
@@ -9714,7 +9729,7 @@ function PressView({ m, onPress }) {
           );
         })}
       </div>
-      {pr.status === 'answered' && pr.eff && <div className="mt-3 text-sm text-slate-300">Dopad: morálka týmu <b className={pr.eff.mor >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{signed(pr.eff.mor)}</b> · důvěra vedení <b className={pr.eff.board >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{signed(pr.eff.board)}</b>{pr.eff.promise ? ' · média tě budou po zápase brát za slovo' : ''}</div>}
+      {pr.status === 'answered' && pr.eff && <div className="mt-3 text-sm text-slate-300">Dopad: morálka týmu <b className={pr.eff.mor >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{signed(pr.eff.mor)}</b>, důvěra vedení <b className={pr.eff.board >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{signed(pr.eff.board)}</b>{pr.eff.promise ? ', média tě budou po zápase brát za slovo' : ''}</div>}
       {pr.status === 'expired' && <div className="text-sm text-slate-400">Zápas už se odehrál.</div>}
     </div>
   );
@@ -9727,12 +9742,12 @@ function MedView({ game, med }) {
   return (
     <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-rose-400/25 bg-rose-500/10 p-4">
       <PlayerAvatar p={p} club={CLUB_BY_ID[game.clubId]} size={48} />
-      <div className="min-w-0 flex-1"><div className="font-semibold text-white">{p.name}</div><div className="text-xs text-slate-400">{POS_LABEL[p.pos]} · {p.age} let · CA {p.ovr}</div></div>
+      <div className="min-w-0 flex-1"><div className="font-semibold text-white">{p.name}</div><div className="text-xs text-slate-400">{POS_LABEL[p.pos]}, {p.age} let, CA {p.ovr}</div></div>
       <div className="text-right text-sm">
         {healthy ? <span className="font-semibold text-emerald-300">Zdravý, k dispozici</span> : (
           <>
             <div className="font-semibold text-rose-200">{p.injType || 'zranění'}</div>
-            <div className="text-xs text-slate-400">ještě {injLabel(p)}{p.injDays > 0 ? ` · návrat ${fmtDateCz(addDays(game.date, p.injDays), true)}` : ''}</div>
+            <div className="text-xs text-slate-400">ještě {injLabel(p)}{p.injDays > 0 ? `, návrat ${fmtDateCz(addDays(game.date, p.injDays), true)}` : ''}</div>
           </>
         )}
       </div>
@@ -9750,7 +9765,7 @@ function OfferView({ game, m, onOffer, onNegotiate }) {
     <div className="mt-5 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4">
       <div className="mb-3 flex flex-wrap items-center gap-3">
         {p && <PlayerAvatar p={p} club={CLUB_BY_ID[game.clubId]} size={44} />}
-        <div className="min-w-0 flex-1">{p ? <><div className="font-semibold text-white">{p.name}</div><div className="text-xs text-slate-400">CA {p.ovr} · hodnota {fmtMoney(p.value)} · plat {fmtMoney(p.wage)}/týden</div></> : <div className="text-sm text-slate-400">Hráč už v kádru není.</div>}</div>
+        <div className="min-w-0 flex-1">{p ? <><div className="font-semibold text-white">{p.name}</div><div className="text-xs text-slate-400">CA {p.ovr}, hodnota {fmtMoney(p.value)}, plat {fmtMoney(p.wage)}/týden</div></> : <div className="text-sm text-slate-400">Hráč už v kádru není.</div>}</div>
         <div className="text-right">
           <div className="flex items-center justify-end gap-1.5 text-xs text-slate-300">{buyer && <ClubBadge club={buyer} size="sm" />}{buyer ? buyer.nick : ''}</div>
           <div className="fm-display text-2xl font-bold text-emerald-300">{fmtMoney(o.amount)}</div>
@@ -9789,7 +9804,7 @@ function JobOfferView({ game, m, onJob }) {
   const foreign = clubNation(J.clubId) !== userNation(game);
   const st = { accepted: J.now ? 'Nabídku jsi přijal a převzal jsi nový tým.' : 'Nabídku jsi přijal – do nového klubu nastoupíš po skončení sezóny.', declined: 'Nabídku jsi odmítl a zůstáváš v klubu.', expired: 'Nabídka už neplatí.' };
   const rows = [
-    ['Soutěž', `${L ? L.full : ''}${foreign ? ` · ${countryName(clubNation(J.clubId))}` : ''}`, Trophy],
+    ['Soutěž', `${L ? L.full : ''}${foreign ? `, ${countryName(clubNation(J.clubId))}` : ''}`, Trophy],
     ['Očekávání vedení', `${J.exp.label} (alespoň ${J.exp.target}. místo)`, Flag],
     ['Pokladna klubu', fmtMoney(J.cash), Landmark],
     ['Přestupový rozpočet', `≈ ${fmtMoney(J.tb)}`, Wallet],
@@ -9802,12 +9817,12 @@ function JobOfferView({ game, m, onJob }) {
         <ClubBadge club={c} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="fm-display truncate text-2xl font-bold leading-tight text-white">{c.name}</div>
-          <div className="text-xs text-slate-400">{c.stadium || ''} · prestiž klubu <b className="text-slate-200">{J.pr}</b> (nyní {clubPrestige(game, game.clubId)})</div>
+          <div className="text-xs text-slate-400">{c.stadium || ''}, prestiž klubu <b className="text-slate-200">{J.pr}</b> (nyní {clubPrestige(game, game.clubId)})</div>
         </div>
         <div className="text-right">
           <div className="text-xs text-slate-400">Plat trenéra</div>
           <div className="fm-display text-2xl font-bold text-emerald-300">{fmtMoney(J.wage)}</div>
-          <div className="text-xs text-slate-400">týdně · nyní {fmtMoney(J.cur || 0)}</div>
+          <div className="text-xs text-slate-400">týdně, nyní {fmtMoney(J.cur || 0)}</div>
         </div>
       </div>
       <div className="grid gap-1.5 sm:grid-cols-2">
@@ -9855,7 +9870,7 @@ function ScoutReportView({ game, r, onBuy, onDismiss, locked }) {
         <PlayerAvatar p={p} club={club || CLUB_BY_ID[game.clubId]} size={52} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2"><PosBadge pos={p.pos} /><span className="fm-display truncate text-xl font-bold text-white">{p.name}</span><ScoutRecChip rec={r.rec} /></div>
-          <div className="mt-0.5 text-xs text-slate-400">{p.age} let · {natLabel(p.nat)} · {e.sourceName}{e.loan ? ' · hostování' : ''}</div>
+          <div className="mt-0.5 text-xs text-slate-400">{p.age} let, {natLabel(p.nat)}, {e.sourceName}{e.loan ? ', hostování' : ''}</div>
         </div>
         <div className="grid grid-cols-2 gap-2 text-center">
           <div className="rounded-lg bg-black/30 px-3 py-1"><div className="text-[11px] text-slate-400">CA (odhad)</div><div className="fm-display text-xl font-bold text-white">{fmtRange(est.ca)}</div></div>
@@ -9883,7 +9898,7 @@ function ScoutReportView({ game, r, onBuy, onDismiss, locked }) {
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="rounded-lg bg-black/25 px-2.5 py-1 text-slate-300">{e.loan ? 'Poplatek za hostování' : 'Cena'}: <b className="text-white">{e.price ? fmtMoney(e.price) : 'zdarma'}</b></span>
         <span className="rounded-lg bg-black/25 px-2.5 py-1 text-slate-300">Plat: <b className="text-white">{fmtMoney(p.wage)}</b> týdně{e.loan ? ` (${e.loan.share} %)` : ''}</span>
-        <span className="text-xs text-slate-500">Skaut {r.scout} · {r.date ? fmtDateCz(r.date, true) : ''} · odhady ±{est.w}</span>
+        <span className="text-xs text-slate-500">Skaut {r.scout}, {r.date ? fmtDateCz(r.date, true) : ''}, odhady ±{est.w}</span>
       </div>
       {open ? (
         <div className="flex flex-wrap gap-2">
@@ -9918,7 +9933,7 @@ function InboxScreen({ game, onRead, onOffer, onNegotiate, onPress, onTalk, onYo
             return (
               <button key={m.id} type="button" onClick={() => open(m)} className={`mb-1 flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left ${on ? 'fm-nav-on' : 'hover:bg-white/5'}`}>
                 <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg ${mt.cls}`}><Icon className="h-4 w-4" /></span>
-                <span className="min-w-0 flex-1"><span className={`block truncate text-sm ${m.read ? 'text-slate-300' : 'font-bold text-white'}`}>{m.title}</span><span className="block truncate text-xs text-slate-500">{mt.label} · {m.date ? fmtDateCz(m.date, true) : `${seasonLabel(m.season)} · ${m.round + 1}. kolo`}</span></span>
+                <span className="min-w-0 flex-1"><span className={`block truncate text-sm ${m.read ? 'text-slate-300' : 'font-bold text-white'}`}>{m.title}</span><span className="block truncate text-xs text-slate-500">{mt.label}, {m.date ? fmtDateCz(m.date, true) : `${seasonLabel(m.season)}, ${m.round + 1}. kolo`}</span></span>
                 {need ? <span className="shrink-0 rounded-md bg-amber-400/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300">{m.press || m.talk ? 'Odpověz' : 'Rozhodni'}</span> : !m.read && <span className="fm-acc-bg mt-2 h-2 w-2 shrink-0 rounded-full" />}
               </button>
             );
@@ -9930,7 +9945,7 @@ function InboxScreen({ game, onRead, onOffer, onNegotiate, onPress, onTalk, onYo
           <>
             <div className="flex items-start gap-3 border-b border-white/10 pb-4">
               <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${t.cls}`}><t.icon className="h-5 w-5" /></span>
-              <div className="min-w-0"><h2 className="fm-display text-2xl font-bold leading-tight text-white">{cur.title}</h2><div className="mt-0.5 text-xs text-slate-400">Od: {t.label} · {cur.date ? fmtDateCz(cur.date) : `${seasonLabel(cur.season)} · ${cur.round + 1}. kolo`}</div></div>
+              <div className="min-w-0"><h2 className="fm-display text-2xl font-bold leading-tight text-white">{cur.title}</h2><div className="mt-0.5 text-xs text-slate-400">Od: {t.label}, {cur.date ? fmtDateCz(cur.date) : `${seasonLabel(cur.season)}, ${cur.round + 1}. kolo`}</div></div>
             </div>
             {cur.scout ? <ScoutView game={game} s={cur.scout} /> : <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-slate-200">{cur.body}</p>}
             {cur.press && <PressView m={cur} onPress={onPress} />}
@@ -9979,13 +9994,13 @@ function BudgetCard({ game, act, className }) {
     <DashCard className={className} title="Rozpočty" icon={PiggyBank} right={<span className={`flex items-center gap-1 text-xs font-semibold ${tw.open ? 'text-emerald-300' : 'text-slate-400'}`}>{tw.open ? <Hourglass className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}{tw.open ? 'Přestupní okno otevřené' : 'Okno zavřené'}</span>}>
       <div className="grid grid-cols-2 gap-2">
         <StatTile label="Přestupový rozpočet" value={fmtMoney(tr)} tone="text-sky-300" sub={changed ? `teď ${fmtMoney(b.transfer)}` : 'na přestupní částky'} />
-        <StatTile label="Mzdový rozpočet" value={fmtMoney(val)} tone="text-amber-300" sub={`týdně · ≈ ${fmtMoney(val * 4.33)} měsíčně`} />
+        <StatTile label="Mzdový rozpočet" value={fmtMoney(val)} tone="text-amber-300" sub={`týdně, ≈ ${fmtMoney(val * 4.33)} měsíčně`} />
       </div>
       <div className="mt-4">
         <div className="mb-1 flex justify-between text-xs text-slate-400"><span>← víc na přestupy</span><span>víc na platy →</span></div>
         <input type="range" min={lo} max={hi} step={step} value={val} onChange={(e) => setW(+e.target.value)} disabled={hi <= lo} aria-label="Rozdělení peněz mezi přestupový a mzdový rozpočet" className="w-full" style={{ accentColor: 'var(--acc)' }} />
         <div className="mt-2">
-          <div className="flex justify-between text-xs"><span className="text-slate-400">Vyplácené mzdy {fmtMoney(bill)} · volno</span><b className={val - bill < 0 ? 'text-rose-300' : 'text-emerald-300'}>{fmtMoney(val - bill)} týdně</b></div>
+          <div className="flex justify-between text-xs"><span className="text-slate-400">Vyplácené mzdy {fmtMoney(bill)}, volno</span><b className={val - bill < 0 ? 'text-rose-300' : 'text-emerald-300'}>{fmtMoney(val - bill)} týdně</b></div>
           <div className="mt-1"><Bar value={Math.min(100, (bill / Math.max(1, val)) * 100)} cls={bill > val ? 'bg-rose-500' : 'bg-amber-400'} /></div>
         </div>
         <div className="mt-3 flex gap-2">
@@ -10014,13 +10029,13 @@ function ManagerCard({ game, act, className }) {
     <DashCard className={className} title="Profil trenéra" icon={UserRound}>
       <div className="flex items-center gap-3">
         <span className="fm-acc-bg fm-display grid h-14 w-14 shrink-0 place-items-center rounded-full text-xl font-bold">{initials(mg.name)}</span>
-        <div className="min-w-0"><div className="fm-display truncate text-2xl font-bold leading-tight text-white">{mg.name}</div><div className="text-sm text-slate-400">{NAT_NAME[mg.nat] || mg.nat} · v klubu od {seasonLabel(((mg.clubs || []).slice(-1)[0] || { from: 1 }).from)}</div></div>
+        <div className="min-w-0"><div className="fm-display truncate text-2xl font-bold leading-tight text-white">{mg.name}</div><div className="text-sm text-slate-400">{NAT_NAME[mg.nat] || mg.nat}, v klubu od {seasonLabel(((mg.clubs || []).slice(-1)[0] || { from: 1 }).from)}</div></div>
       </div>
       {mg.rep !== undefined && (() => {
         const ri = repInfo(mg.rep);
         return (
           <div className="mt-3 rounded-xl bg-black/25 p-3" aria-label="Reputace trenéra">
-            <div className="flex items-center justify-between text-xs"><span className="text-slate-400">Reputace trenéra</span><span className={`font-semibold ${ri.cls}`}>{ri.label} · {Math.round(mg.rep)}</span></div>
+            <div className="flex items-center justify-between text-xs"><span className="text-slate-400">Reputace trenéra</span><span className={`font-semibold ${ri.cls}`}>{ri.label}, {Math.round(mg.rep)}</span></div>
             <div className="mt-1"><Bar value={mg.rep} cls={ri.bar} /></div>
             <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
               <div><div className="text-slate-400">Plat trenéra</div><div className="font-semibold text-white">{fmtMoney(mg.wage || 0)} týdně</div></div>
@@ -10042,7 +10057,7 @@ function ManagerCard({ game, act, className }) {
         </div>
       )}
       <div className="mt-3">
-        <div className="flex justify-between text-xs"><span className="text-slate-400">Taktická souhra týmu</span><span className="font-semibold text-slate-200">{ci.label} · {coh} %</span></div>
+        <div className="flex justify-between text-xs"><span className="text-slate-400">Taktická souhra týmu</span><span className="font-semibold text-slate-200">{ci.label}, {coh} %</span></div>
         <div className="mt-1"><Bar value={coh} cls={ci.bar} /></div>
         <InfoNote className="mt-1.5">Souhra roste tréninkem a odehranými zápasy. Klesá po změně rozestavení a s každou novou posilou. Vyšší souhra znamená lepší výkon na hřišti.</InfoNote>
       </div>
@@ -10066,12 +10081,12 @@ function ClubScreen({ game, setTab, act, onSettings }) {
         <ClubBadge club={club} size="xxl" />
         <div className="min-w-0 flex-1">
           <div className="fm-display text-4xl font-bold leading-none text-white">{club.name}</div>
-          <div className="mt-1 text-sm text-white/80">{club.stadium || 'Domácí stadion'} · {LEAGUE_BY_ID[userLeague(game)].full}</div>
+          <div className="mt-1 text-sm text-white/80">{club.stadium || 'Domácí stadion'}, {LEAGUE_BY_ID[userLeague(game)].full}</div>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-white/80">
             <span className="flex items-center gap-1.5 rounded-md bg-black/25 px-2 py-1"><span className="h-3 w-3 rounded-sm border border-white/40" style={{ background: club.color }} /><span className="h-3 w-3 rounded-sm border border-white/40" style={{ background: club.color2 }} />Klubové barvy</span>
             <span className="rounded-md bg-black/25 px-2 py-1">Trenér: {game.managerName} ({specOf(game).label})</span>
             <span className="rounded-md bg-black/25 px-2 py-1">Kádr: {squad.length} hráčů</span>
-            {rc && <span className="rounded-md bg-black/25 px-2 py-1">B-tým: {rc.name} · {LEAGUE_BY_ID[game.clubs[rc.id].lg].short}</span>}
+            {rc && <span className="rounded-md bg-black/25 px-2 py-1">B-tým: {rc.name}, {LEAGUE_BY_ID[game.clubs[rc.id].lg].short}</span>}
             {onSettings && <button type="button" onClick={onSettings} className="flex items-center gap-1.5 rounded-md bg-black/25 px-2 py-1 hover:bg-black/40"><Settings2 className="h-3.5 w-3.5" />Nastavení, měna a záloha hry</button>}
           </div>
         </div>
@@ -10095,7 +10110,7 @@ function ClubScreen({ game, setTab, act, onSettings }) {
       </DashCard>
       <ManagerCard game={game} act={act} className="xl:col-span-4" />
       <DashCard className="xl:col-span-4" title="Vedení klubu" icon={Landmark}>
-        <div className="flex items-center justify-between text-sm"><span className="text-slate-400">Důvěra</span><span className={`font-bold ${bi.cls}`}>{bi.label} · {Math.round(game.board)} %</span></div>
+        <div className="flex items-center justify-between text-sm"><span className="text-slate-400">Důvěra</span><span className={`font-bold ${bi.cls}`}>{bi.label}, {Math.round(game.board)} %</span></div>
         <div className="mt-2"><Bar value={game.board} cls={bi.bar} h="h-3" /></div>
         <div className={`mt-3 inline-flex w-fit items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold ${exp.tone}`}><Flag className="h-3 w-3" />Očekávání: {exp.label}</div>
         <InfoNote className="mt-3">Při poklesu důvěry na nulu tě vedení odvolá. Důvěru ovlivňují výsledky vůči síle soupeře, pozice v tabulce, poháry, stav financí i tvoje slova na tiskových konferencích.</InfoNote>
@@ -10104,10 +10119,10 @@ function ClubScreen({ game, setTab, act, onSettings }) {
         {!game.history.length && <p className="text-sm text-slate-500">První sezóna právě probíhá.</p>}
         <div className="space-y-1.5">
           {game.history.slice().reverse().map((h) => (
-            <div key={h.season} className="flex items-center justify-between rounded-lg bg-black/20 px-2.5 py-1.5 text-sm"><span className="min-w-0 truncate text-slate-400">{seasonLabel(h.season)} · {h.club && CLUB_BY_ID[h.club] ? `${CLUB_BY_ID[h.club].nick} · ` : ''}{h.league}</span><b className="text-white">{h.pos}. místo · {h.pts} b.{h.move === 'up' ? ' ↑' : h.move === 'down' ? ' ↓' : ''}</b></div>
+            <div key={h.season} className="flex items-center justify-between rounded-lg bg-black/20 px-2.5 py-1.5 text-sm"><span className="min-w-0 truncate text-slate-400">{seasonLabel(h.season)}, {h.club && CLUB_BY_ID[h.club] ? `${CLUB_BY_ID[h.club].nick}, ` : ''}{h.league}</span><b className="text-white">{h.pos}. místo, {h.pts} b.{h.move === 'up' ? ' ↑' : h.move === 'down' ? ' ↓' : ''}</b></div>
           ))}
           {(game.cupHist || []).slice().reverse().map((h) => (
-            <div key={`c${h.season}`} className="flex items-center justify-between rounded-lg bg-black/20 px-2.5 py-1.5 text-sm"><span className="text-slate-400">{seasonLabel(h.season)} · {EURO_COMPS[h.comp] ? EURO_COMPS[h.comp].short : 'Poháry'}</span><b className="text-white">{h.result}</b></div>
+            <div key={`c${h.season}`} className="flex items-center justify-between rounded-lg bg-black/20 px-2.5 py-1.5 text-sm"><span className="text-slate-400">{seasonLabel(h.season)}, {EURO_COMPS[h.comp] ? EURO_COMPS[h.comp].short : 'Poháry'}</span><b className="text-white">{h.result}</b></div>
           ))}
         </div>
         <button type="button" onClick={() => setTab('prestupy')} className={`${btnGhost} mt-3 w-full`}><ArrowLeftRight className="h-4 w-4" />Přestupový trh</button>
@@ -10264,7 +10279,7 @@ function TacSlider({ def, value, onChange, onCommit, disabled, compact }) {
   const pole = value <= 35 ? def.lo : value >= 65 ? def.hi : 'vyváženě';
   return (
     <div title={`${def.lo} ↔ ${def.hi}`}>
-      <div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-300">{def.label}</span><span className="truncate tabular-nums text-slate-400">{compact ? `${pole} · ` : ''}{value}</span></div>
+      <div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-300">{def.label}</span><span className="truncate tabular-nums text-slate-400">{compact ? `${pole}, ` : ''}{value}</span></div>
       <input type="range" min={0} max={100} step={5} value={value} disabled={disabled} onChange={(e) => onChange(+e.target.value)} onPointerUp={onCommit} onKeyUp={onCommit} onBlur={onCommit} className={`${compact ? 'mt-0.5' : 'mt-1'} w-full accent-emerald-500`} aria-label={def.label} />
       {!compact && <div className="flex justify-between text-xs text-slate-500"><span>{def.lo}</span><span>{def.hi}</span></div>}
     </div>
@@ -10392,7 +10407,7 @@ function SquadTactics({ game, act, locked, notify, view = 'tactics' }) {
           <FormationEditor game={game} act={act} locked={locked} selSlot={selSlot} onSlotClick={onSlotClick} byId={byId} />
           {selSlot !== null && game.lineup[selSlot] && byId[game.lineup[selSlot]] && (() => {
             const s = slots[selSlot]; const p = byId[game.lineup[selSlot]]; const ff = footFit(s.role, p.ft); const sk = slotKey(s); const skn = knowOf(p, sk); const skl = pkLvl(skn);
-            return <div className="mt-2 rounded-lg bg-slate-950/60 p-2 text-xs text-slate-300"><b className="text-white">{PK_LABEL[sk] || ROLE_LABEL[s.role]}</b> · <b style={{ color: skl.c }}>{skn >= 99.5 ? 'přirozená pozice' : `${skl.label.toLowerCase()} znalost (${Math.round(skn)} %)`}</b> · {p.name} ({POS_LABEL[p.pos].toLowerCase()}, {FOOT_LABEL[p.ft] ? FOOT_LABEL[p.ft].toLowerCase() : ''}){ff ? <div className={ff.kind === 'inv' ? 'text-sky-300' : 'text-emerald-300'}>{ff.text}</div> : null}</div>;
+            return <div className="mt-2 rounded-lg bg-slate-950/60 p-2 text-xs text-slate-300"><b className="text-white">{PK_LABEL[sk] || ROLE_LABEL[s.role]}</b>, <b style={{ color: skl.c }}>{skn >= 99.5 ? 'přirozená pozice' : `${skl.label.toLowerCase()} znalost (${Math.round(skn)} %)`}</b>, {p.name} ({POS_LABEL[p.pos].toLowerCase()}, {FOOT_LABEL[p.ft] ? FOOT_LABEL[p.ft].toLowerCase() : ''}){ff ? <div className={ff.kind === 'inv' ? 'text-sky-300' : 'text-emerald-300'}>{ff.text}</div> : null}</div>;
           })()}
           <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-400">
             <span className="flex items-center gap-1"><span className="h-3 w-3 rounded-full border-2" style={{ borderColor: '#fbbf24' }} />pozici zná jen základně nebo vůbec (výkon −2 až −65 %)</span>
@@ -10420,7 +10435,7 @@ function SquadTactics({ game, act, locked, notify, view = 'tactics' }) {
       </div>
 
       <section className={`${cardCls} p-4 ${view === 'squad' ? 'lg:col-span-12 lg:flex lg:min-h-0 lg:flex-col' : 'lg:col-span-7 xl:col-span-8'}`}>
-        <SectionTitle icon={Users} right={<span className="text-xs text-slate-400">{squad.length}/{MAX_SQUAD} hráčů · lavička {game.bench.length}/{BENCH_SIZE} · platy {fmtMoney(wages)}/týden</span>}>Kádr</SectionTitle>
+        <SectionTitle icon={Users} right={<span className="text-xs text-slate-400">{squad.length}/{MAX_SQUAD} hráčů, lavička {game.bench.length}/{BENCH_SIZE}, platy {fmtMoney(wages)}/týden</span>}>Kádr</SectionTitle>
         <div className="mb-3 flex flex-wrap gap-1">
           {['vse', ...POSITIONS].map((f) => (
             <button key={f} type="button" onClick={() => setFilter(f)} className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${filter === f ? 'bg-slate-200 text-slate-900' : 'bg-slate-800/70 text-slate-300 hover:bg-slate-700'}`}>{f === 'vse' ? 'Všichni' : POS_PLURAL[f]}</button>
@@ -10457,7 +10472,7 @@ function SquadTactics({ game, act, locked, notify, view = 'tactics' }) {
                       <div className="min-w-0">
                       <div className="font-semibold text-white"><NameEditor value={p.name} onSave={(n) => act((g) => renamePlayer(g, g.clubId, p.id, n))} /></div>
                       <div className="flex flex-wrap gap-x-2 text-xs text-slate-500">
-                        <span>{p.apps} záp. · {p.goals} gólů</span>
+                        <span>{p.apps} záp., {p.goals} gólů</span>
                         {p.nat !== 'CZE' && <span>{p.nat}</span>}
                         {p.wk && <WkBadge small />}
                         {p.listed && <span className="font-semibold text-amber-300">na prodej</span>}
@@ -10476,7 +10491,7 @@ function SquadTactics({ game, act, locked, notify, view = 'tactics' }) {
                     <td className={`${tdCls} text-xs font-semibold ${mi.cls}`} title={moodReasons(game, p).map((r) => `${r.v > 0 ? '+' : r.v < 0 ? '−' : '·'} ${r.t}`).join('\n') || 'Bez zvláštních důvodů'}><span className="flex items-center gap-1.5">{mi.label} <span className="tabular-nums text-slate-500">{p.morale}</span></span><span className="mt-1 block h-1 w-14 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full" style={{ width: `${p.morale}%`, background: p.morale >= 70 ? '#22c55e' : p.morale >= 50 ? '#f59e0b' : '#ef4444' }} /></span></td>
                     <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{fmtMoney(p.wage)}</td>
                     <td className={tdCls}>
-                      {si >= 0 ? <span className="whitespace-nowrap rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-xs font-bold text-emerald-300">Základ · {slots[si].pos}</span> : onBench ? <span className="whitespace-nowrap rounded-md bg-sky-500/15 px-1.5 py-0.5 text-xs font-bold text-sky-300">Lavička</span> : <span className="whitespace-nowrap text-xs text-slate-500">Mimo nominaci</span>}
+                      {si >= 0 ? <span className="whitespace-nowrap rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-xs font-bold text-emerald-300">Základ, {slots[si].pos}</span> : onBench ? <span className="whitespace-nowrap rounded-md bg-sky-500/15 px-1.5 py-0.5 text-xs font-bold text-sky-300">Lavička</span> : <span className="whitespace-nowrap text-xs text-slate-500">Mimo nominaci</span>}
                     </td>
                     <td className={`${tdCls} text-right`} onClick={(e) => e.stopPropagation()}>
                       <div className="flex justify-end gap-1">
@@ -10530,7 +10545,7 @@ function SquadListRow({ p, onBench, selected, dragging, locked, onDown, onClick,
       className={`group flex select-none items-center gap-2 rounded-lg px-1.5 py-1 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sky-400 ${locked ? '' : 'cursor-grab'} ${selected ? 'bg-sky-500/20 ring-1 ring-sky-400' : 'hover:bg-white/5'} ${dragging ? 'opacity-40' : ''}`}
     >
       <span data-handle className="flex touch-none items-center text-slate-600 group-hover:text-slate-400" title="Přetáhni na dres na hřišti"><GripVertical className="h-4 w-4" /></span>
-      <span className={`inline-flex w-10 shrink-0 justify-center rounded-md border px-0.5 py-0.5 text-xs font-bold ${POS_STYLE[p.pos]}`} title={`${POS_LABEL[p.pos]} · přirozená pozice: ${PK_LABEL[natKey(p)].toLowerCase()}`}>{natKey(p)}</span>
+      <span className={`inline-flex w-10 shrink-0 justify-center rounded-md border px-0.5 py-0.5 text-xs font-bold ${POS_STYLE[p.pos]}`} title={`${POS_LABEL[p.pos]}, přirozená pozice: ${PK_LABEL[natKey(p)].toLowerCase()}`}>{natKey(p)}</span>
       <div className={`min-w-0 flex-1 ${avail ? '' : 'opacity-70'}`}>
         <div className="flex items-center gap-1">
           <span className="truncate font-semibold text-white"><span className="xl:hidden">{p.name.split(' ')[0].slice(0, 1)}. {surname(p.name)}</span><span className="hidden xl:inline">{p.name}</span></span>
@@ -10581,7 +10596,7 @@ function PlayerInfoPanel({ game, p, cmp, slotKey: sk, onProfile }) {
         <div className="relative min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-sky-300"><MoraleIcon v={p.morale} />{POS_LABEL[p.pos]}</div>
           <h2 className="fm-display truncate text-2xl font-bold leading-tight text-white">{p.name}</h2>
-          <div className="text-xs text-slate-300">{p.age} let · {FOOT_LABEL[p.ft] || 'Pravák'} · {p.h} cm{(p.tr || []).length ? ` · ${(p.tr || []).map((t) => (TRAITS[t] ? TRAITS[t].label : t)).join(', ')}` : ''}</div>
+          <div className="text-xs text-slate-300">{p.age} let, {FOOT_LABEL[p.ft] || 'Pravák'}, {p.h} cm{(p.tr || []).length ? `, ${(p.tr || []).map((t) => (TRAITS[t] ? TRAITS[t].label : t)).join(', ')}` : ''}</div>
         </div>
         <div className="fm-big-num relative text-white">{p.ovr}</div>
       </div>
@@ -10723,7 +10738,7 @@ function TacticsScreen({ game, act, locked, notify }) {
     if (o && o.slot !== undefined) {
       const s = slots[o.slot]; const base = slotBase(o.slot); const cur = byId[game.lineup[o.slot]];
       const key = slotKey(s); const kn = knowOf(dragP, key); const kl = pkLvl(kn);
-      return { text: `${PK_LABEL[key] || ROLE_LABEL[s.role] || s.pos}${cur ? ` · místo ${surname(cur.name)}` : ''}`, sub: `Výkon na pozici ${Math.round(effRating(dragP, base, key))} · ${kn >= 99.5 ? 'přirozená pozice' : `${kl.label.toLowerCase()} znalost pozice (${Math.round(kn)} %)`}`, c: kl.c };
+      return { text: `${PK_LABEL[key] || ROLE_LABEL[s.role] || s.pos}${cur ? `, místo ${surname(cur.name)}` : ''}`, sub: `Výkon na pozici ${Math.round(effRating(dragP, base, key))}, ${kn >= 99.5 ? 'přirozená pozice' : `${kl.label.toLowerCase()} znalost pozice (${Math.round(kn)} %)`}`, c: kl.c };
     }
     if (o && o.zone === 'bench') return { text: game.bench.includes(dragP.id) ? 'Už sedí na lavičce' : 'Posadit na lavičku', sub: `${game.bench.length}/${BENCH_SIZE} míst obsazeno`, c: '#38bdf8' };
     if (o && o.zone === 'rest') return { text: game.bench.includes(dragP.id) ? 'Stáhnout z lavičky' : 'Mimo nominaci', sub: '', c: '#94a3b8' };
@@ -10758,7 +10773,7 @@ function TacticsScreen({ game, act, locked, notify }) {
             <span className="fm-display text-lg font-bold text-white">{shapeName(fslots(game.formation))}</span>
           <span className="flex items-center gap-1 whitespace-nowrap text-xs tabular-nums">
             {[['ÚT', ratings.att, 'text-rose-300'], ['ZÁ', ratings.mid, 'text-emerald-300'], ['OB', ratings.def, 'text-sky-300'], ['BR', ratings.gk, 'text-amber-300']].map(([l, v, c]) => <span key={l} className="hidden rounded-md bg-white/5 px-1.5 py-0.5 2xl:inline" title={{ ÚT: 'Útok', ZÁ: 'Záloha', OB: 'Obrana', BR: 'Brankář' }[l]}><span className="text-slate-500">{l} </span><b className={c}>{Math.round(v)}</b></span>)}
-            <span className="rounded-md bg-white/10 px-1.5 py-0.5 font-bold text-white" title={`Celková síla sestavy · útok ${Math.round(ratings.att)}, záloha ${Math.round(ratings.mid)}, obrana ${Math.round(ratings.def)}, brankář ${Math.round(ratings.gk)}`}>Síla {Math.round(ratings.overall)}</span>
+            <span className="rounded-md bg-white/10 px-1.5 py-0.5 font-bold text-white" title={`Celková síla sestavy, útok ${Math.round(ratings.att)}, záloha ${Math.round(ratings.mid)}, obrana ${Math.round(ratings.def)}, brankář ${Math.round(ratings.gk)}`}>Síla {Math.round(ratings.overall)}</span>
   </span>
           </span>
         </div>
@@ -10800,7 +10815,7 @@ function TacticsScreen({ game, act, locked, notify }) {
               const key = selSlot !== null ? slotKey(slots[selSlot]) : null;
               if (key === 'BR') return null;
               const kn = key ? knowOf(sp, key) : null; const kl = key ? pkLvl(kn) : null;
-              const lab = key ? (kn >= 99.5 ? `${key}: přirozená` : `${key}: ${kl.label.toLowerCase()} · přeučit`) : 'Pozice hráče';
+              const lab = key ? (kn >= 99.5 ? `${key}: přirozená` : `${key}: ${kl.label.toLowerCase()}, přeučit`) : 'Pozice hráče';
               return <button type="button" onClick={() => setRtDlg({ pid: sp.id, preset: key && kn < 99.5 ? key : null })} title={`Znalost pozic a přeučování – ${sp.name}`} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-violet-500/15 px-2 py-0.5 text-xs font-bold text-violet-100 ring-1 ring-violet-400/30 hover:bg-violet-500/25">{kl && <span className="h-2 w-2 rounded-full" style={{ background: kl.c }} />}<Repeat className="h-3.5 w-3.5" />{lab}</button>;
             })()}
           </div>
@@ -10906,7 +10921,7 @@ function PreMatch({ game, match, onKickoff, setTab }) {
         <div className="grid items-center gap-4 p-6 sm:grid-cols-3">
           <div className="flex flex-col items-center text-center"><ClubBadge club={home} size="xl" /><div className="fm-display mt-2 text-2xl font-bold text-white">{home.name}</div><div className="text-xs text-slate-400">Domácí</div></div>
           <div className="text-center">
-            <div className="flex items-center justify-center gap-1.5 text-sm text-slate-400"><BrandLogo b={matchBrand(game, match)} size={24} />{match.euro ? match.euroLabel : `${game.round + 1}. kolo`} · {home.stadium}</div>
+            <div className="flex items-center justify-center gap-1.5 text-sm text-slate-400"><BrandLogo b={matchBrand(game, match)} size={24} />{match.euro ? match.euroLabel : `${game.round + 1}. kolo`}, {home.stadium}</div>
             <div className="fm-display my-2 text-5xl font-bold text-slate-500">VS</div>
             <button type="button" onClick={onKickoff} className={`${btnPrimary} px-8 py-3 text-base`}><Play className="h-5 w-5" />Výkop!</button>
             <div className="mt-2"><button type="button" onClick={() => setTab('kadr')} className="text-sm font-semibold text-sky-300 hover:underline">Upravit sestavu a taktiku</button></div>
@@ -10918,7 +10933,7 @@ function PreMatch({ game, match, onKickoff, setTab }) {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {lists.map((l) => (
           <section key={l.cid} className={`${cardCls} p-4`}>
-            <SectionTitle icon={Shirt} right={<span className="text-xs text-slate-400">{formationLabel(l.formation)} · {STYLES[l.style].label}</span>}>{l.cid === game.clubId ? 'Naše sestava' : 'Předpokládaná sestava soupeře'}</SectionTitle>
+            <SectionTitle icon={Shirt} right={<span className="text-xs text-slate-400">{formationLabel(l.formation)}, {STYLES[l.style].label}</span>}>{l.cid === game.clubId ? 'Naše sestava' : 'Předpokládaná sestava soupeře'}</SectionTitle>
             <div className="space-y-1">
               {l.entries.map(({ p, slot }) => (
                 <div key={p.id} className="flex items-center gap-2 text-sm">
@@ -11011,8 +11026,8 @@ function AttrBar({ label, v }) {
 
 /* ---- Profil hráče (modální okno na jednu obrazovku) ---- */
 /* Škála atributů 0–50 (vnitřní hodnota 1–100 = 2× zobrazená, engine počítá s jemnější vnitřní hodnotou).
-   42–50 světová extratřída · 34–41 kvalitní hráči 1. lig a pohárů · 25–33 solidní hráči vyšších a 2./3. lig
-   15–24 nižší a amatérské soutěže · pod 15 velmi slabé až mládežnické/okresní hodnoty */
+   42–50 světová extratřída, 34–41 kvalitní hráči 1. lig a pohárů, 25–33 solidní hráči vyšších a 2./3. lig
+   15–24 nižší a amatérské soutěže, pod 15 velmi slabé až mládežnické/okresní hodnoty */
 const ATTR_BANDS = [
   { min: 42, label: 'světová extratřída', cls: 'bg-amber-400/25 text-amber-200 ring-1 ring-amber-400/50' },
   { min: 34, label: 'kvalita 1. lig a pohárů', cls: 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/40' },
@@ -11127,7 +11142,7 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
   const iso = game ? game.date : null;
   const clubId = loc ? (loc.where === 'B' ? game.reserveId : game.clubId) : (Object.values(CLUB_BY_ID).find((c) => c.name === clubName) || {}).id;
   const club = clubId ? CLUB_BY_ID[clubId] : null;
-  const where = !loc ? (clubName || 'Hráč jiného klubu') : loc.where === 'A' ? `${CLUB_BY_ID[game.clubId].name} · A-tým` : loc.where === 'B' ? `${CLUB_BY_ID[game.reserveId].name} · B-tým` : `Akademie ${CLUB_BY_ID[game.clubId].short} · kategorie ${loc.where}`;
+  const where = !loc ? (clubName || 'Hráč jiného klubu') : loc.where === 'A' ? `${CLUB_BY_ID[game.clubId].name}, A-tým` : loc.where === 'B' ? `${CLUB_BY_ID[game.reserveId].name}, B-tým` : `Akademie ${CLUB_BY_ID[game.clubId].short}, kategorie ${loc.where}`;
   const mi = moraleInfo(p.morale ?? 60);
   const fit = Math.round(p.fitness ?? 100);
   const hasB = !!(game && game.reserveId && game.players[game.reserveId]);
@@ -11212,7 +11227,7 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
               <div className={`${panel} space-y-1 text-sm`}>
                 <div className="flex justify-between"><span className="text-slate-400">Plat</span><b className="tabular-nums text-white">{youth ? 'akademie' : `${fmtMoney(p.wage)} / týden`}</b></div>
                 <div className="flex justify-between"><span className="text-slate-400">Hodnota</span><b className="tabular-nums text-white">{fmtMoney(p.value)}</b></div>
-                <div className="flex justify-between"><span className="text-slate-400">Smlouva</span><b className="text-white">{youth ? 'mládežnická' : p.ce ? `do 30. 6. ${p.ce}${p.rc ? ` · klauzule ${fmtMoney(p.rc)}` : ''}` : 'amatér (registrace)'}</b></div>
+                <div className="flex justify-between"><span className="text-slate-400">Smlouva</span><b className="text-white">{youth ? 'mládežnická' : p.ce ? `do 30. 6. ${p.ce}${p.rc ? `, klauzule ${fmtMoney(p.rc)}` : ''}` : 'amatér (registrace)'}</b></div>
               </div>
             </section>
 
@@ -11221,7 +11236,7 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
               <div className={panel}>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Atributy</h3>
-                  <span className="flex items-center gap-1.5 text-xs text-slate-500" title="42–50 světová extratřída · 34–41 kvalita 1. lig a pohárů · 25–33 solidní hráč vyšších soutěží · 15–24 nižší a amatérské soutěže · pod 15 velmi slabé">škála 0–50 <span className="rounded bg-sky-500/10 px-1 font-bold text-sky-100 ring-1 ring-sky-400/25">25+</span><span className="rounded bg-emerald-500/20 px-1 font-bold text-emerald-200">34+</span><span className="rounded bg-amber-400/25 px-1 font-bold text-amber-200">42+</span><span className="flex items-center text-emerald-400"><ArrowUp className="h-3 w-3" />roste</span></span>
+                  <span className="flex items-center gap-1.5 text-xs text-slate-500" title="42–50 světová extratřída, 34–41 kvalita 1. lig a pohárů, 25–33 solidní hráč vyšších soutěží, 15–24 nižší a amatérské soutěže, pod 15 velmi slabé">škála 0–50 <span className="rounded bg-sky-500/10 px-1 font-bold text-sky-100 ring-1 ring-sky-400/25">25+</span><span className="rounded bg-emerald-500/20 px-1 font-bold text-emerald-200">34+</span><span className="rounded bg-amber-400/25 px-1 font-bold text-amber-200">42+</span><span className="flex items-center text-emerald-400"><ArrowUp className="h-3 w-3" />roste</span></span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {ATTR_GROUPS.map((gr) => (
@@ -11264,7 +11279,7 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
                     <span className="text-[11px] text-slate-500" title="Všestrannost – jak dobře hráč zvládá cizí pozice a jak rychle se je učí (0–50)">Všestrannost <b className="tabular-nums text-slate-200">{attr50(vsOf(p))}</b></span>
                   </div>
                   <PosKnowMap p={p} target={own && p.rt ? p.rt.to : null} onPick={own && p.pos !== 'BR' ? (k) => setRtDlg(k) : null} height={cmp ? 128 : 150} />
-                  <p className="mt-1 text-[11px] text-slate-400">Přirozená: <b className="text-slate-200">{PK_LABEL[natKey(p)]}</b> · {p.ft === 'L' ? 'levák' : p.ft === 'O' ? 'obounohý' : 'pravák'}{own && p.pos !== 'BR' ? ' · klikni na pozici pro přeučení' : ''}</p>
+                  <p className="mt-1 text-[11px] text-slate-400">Přirozená: <b className="text-slate-200">{PK_LABEL[natKey(p)]}</b>, {p.ft === 'L' ? 'levák' : p.ft === 'O' ? 'obounohý' : 'pravák'}{own && p.pos !== 'BR' ? ', klikni na pozici pro přeučení' : ''}</p>
                   {own ? <div className="mt-1.5"><RetrainBox game={game} act={act} p={p} youth={youth} onMore={p.pos !== 'BR' ? () => setRtDlg(p.rt ? p.rt.to : '') : null} /></div> : <PosLegend className="mt-1.5" />}
                 </div>
               </div>
@@ -11291,13 +11306,13 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
               </div>
               {real && (
                 <div className={panel} data-facr="">
-                  <h3 className={h3} title="Výkony z podzimní části sezóny – ve hře se nepočítají">Skutečnost · podzim 2026/27</h3>
+                  <h3 className={h3} title="Výkony z podzimní části sezóny – ve hře se nepočítají">Skutečnost, podzim 2026/27</h3>
                   <div className="grid grid-cols-4 gap-1">
                     {[['Zápasy', real.apps, `${real.starts} v základu z ${real.teamMp} zápasů týmu`], ['Góly', real.goals, 'Góly bez vlastních'], ['ŽK / ČK', `${real.yellow}/${real.red}`, 'Žluté a červené karty'], ['Dres', real.num || '–', real.captain ? `Kapitán v ${real.captain} zápasech` : 'Číslo dresu']].map(([l, v, t]) => (
                       <div key={l} title={t} className="rounded-lg bg-black/30 px-1 py-1 text-center"><div className="truncate text-[11px] text-slate-500">{l}</div><div className="fm-display text-base font-bold leading-tight tabular-nums text-white">{v}</div></div>
                     ))}
                   </div>
-                  <p className="mt-1.5 truncate text-[11px] text-slate-500">{real.club}{real.captain ? ` · kapitán ${real.captain}×` : ''} · zdroj fotbal.cz</p>
+                  <p className="mt-1.5 truncate text-[11px] text-slate-500">{real.club}{real.captain ? `, kapitán ${real.captain}×` : ''}, zdroj fotbal.cz</p>
                 </div>
               )}
               {own && (
@@ -11316,7 +11331,7 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
                   <h3 className={h3}>Mentor z A-týmu</h3>
                   <select aria-label="Mentor" className={inp} value={p.mentor || ''} onChange={(e) => { const v = e.target.value; run((g) => setMentor(g, p.id, v)); }}>
                     <option value="">Bez mentora</option>
-                    {mentors.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.age} let · vůdcovství {attr50(playerAttrs(m).lea)})</option>)}
+                    {mentors.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.age} let, vůdcovství {attr50(playerAttrs(m).lea)})</option>)}
                   </select>
                   {!cmp && <InfoNote className="mt-1.5">Mentor zrychluje růst mentálních atributů a celkový rozvoj.</InfoNote>}
                 </div>
@@ -11406,7 +11421,7 @@ function RetrainPanel({ game, act, onProfile, onDialog, tabs }) {
       </div>
       <div className="mb-2 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-black/20 px-2.5 py-1.5 text-xs text-slate-400">
         <span className="flex items-center gap-1"><Repeat className="h-3.5 w-3.5 text-violet-300" />Přeučuje se <b className="text-white">{n}</b> {plural(n, 'hráč', 'hráči', 'hráčů')}</span>
-        <span>Tento týden: intenzita <b className={tone(intF)}>×{intF.toFixed(2)}</b> · zaměření <b className={tone(focF)}>×{focF.toFixed(2)}</b></span>
+        <span>Tento týden: intenzita <b className={tone(intF)}>×{intF.toFixed(2)}</b>, zaměření <b className={tone(focF)}>×{focF.toFixed(2)}</b></span>
         <span className="hidden xl:inline">Minuty na nové pozici v zápasech (liga, poháry, B-tým, U21, přípravné) učení zrychlí.</span>
         <PosLegend className="ml-auto" />
       </div>
@@ -11480,9 +11495,9 @@ function TrainingScreen({ game, act }) {
         <div className="mb-2.5 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="fm-display flex items-center gap-2 text-lg font-bold text-white"><Dumbbell className="fm-acc h-5 w-5" />Týmový trénink – tento týden</h2>
-            <InfoNote className="mt-2">Týden od {fmtDateCz(weekStart(iso))} · vyhodnocuje se každé pondělí · plán platí, dokud ho nezměníš</InfoNote>
+            <InfoNote className="mt-2">Týden od {fmtDateCz(weekStart(iso))}, vyhodnocuje se každé pondělí, plán platí, dokud ho nezměníš</InfoNote>
           </div>
-          <div className="text-xs text-slate-400">Zaměření: <b className="text-white">{F.label}</b> · intenzita <b className="text-white">{I.label.toLowerCase()}</b></div>
+          <div className="text-xs text-slate-400">Zaměření: <b className="text-white">{F.label}</b>, intenzita <b className="text-white">{I.label.toLowerCase()}</b></div>
         </div>
         <div className="grid gap-3 xl:grid-cols-12">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:col-span-8" role="radiogroup" aria-label="Hlavní zaměření tréninku">
@@ -11602,7 +11617,7 @@ function RecruitDialog({ game, act, onClose }) {
       <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'rgba(11,15,23,.98)' }}>
         <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-lime-500/15 text-lime-300"><Sprout className="h-5 w-5" /></span>
-          <div className="min-w-0 flex-1 leading-tight"><div className="fm-display text-lg font-bold text-white">Nábor dětí {seasonLabel(game.season)}</div><div className="text-xs text-slate-400">Jednou za sezónu · od začátku sezóny do {fmtDateCz(R.until, true)} · akademie {Math.round(academyQuality(game) * 100)} %</div></div>
+          <div className="min-w-0 flex-1 leading-tight"><div className="fm-display text-lg font-bold text-white">Nábor dětí {seasonLabel(game.season)}</div><div className="text-xs text-slate-400">Jednou za sezónu, od začátku sezóny do {fmtDateCz(R.until, true)}, akademie {Math.round(academyQuality(game) * 100)} %</div></div>
           <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Zavřít"><X className="h-5 w-5" /></button>
         </header>
         <div className="fm-scroll min-h-0 flex-1 overflow-y-auto p-4">
@@ -11624,7 +11639,7 @@ function RecruitDialog({ game, act, onClose }) {
                           <td className={tdCls}><PosBadge pos={p.pos} /></td>
                           <td className={`${tdCls} text-right font-bold tabular-nums text-white`}>{p.ovr}</td>
                           <td className={`${tdCls} text-right font-semibold tabular-nums ${p.wk ? 'text-amber-300' : 'text-fuchsia-300'}`}>{a1 === b1 ? a1 : `${a1}–${b1}`}</td>
-                          <td className={tdCls}><select aria-label={`Kategorie – ${p.name}`} disabled={!on} className={sel} value={picks[p.id] || ycatOfAge(p.age, game)} onChange={(e) => { const v = e.target.value; setPicks((x) => ({ ...x, [p.id]: v })); }}>{catsFor(p.age).map((c) => <option key={c} value={c}>{c}{KID_LABEL[c] ? ` · ${KID_LABEL[c]}` : ''} ({A.sq[c].length}/{ymaxOf(c)})</option>)}</select></td>
+                          <td className={tdCls}><select aria-label={`Kategorie – ${p.name}`} disabled={!on} className={sel} value={picks[p.id] || ycatOfAge(p.age, game)} onChange={(e) => { const v = e.target.value; setPicks((x) => ({ ...x, [p.id]: v })); }}>{catsFor(p.age).map((c) => <option key={c} value={c}>{c}{KID_LABEL[c] ? `, ${KID_LABEL[c]}` : ''} ({A.sq[c].length}/{ymaxOf(c)})</option>)}</select></td>
                         </tr>
                       );
                     })}
@@ -11725,7 +11740,7 @@ function YouthMatchViewer({ game, cat, x, len, title, onClose }) {
       <div className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'rgba(11,15,23,.98)' }}>
         <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-4 py-2">
           <MonitorPlay className="h-4 w-4 text-lime-300" />
-          <div className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-200">{title} · {cat}{KID_LABEL[cat] ? ` – ${KID_LABEL[cat]}` : ''} · {len} min</div>
+          <div className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-200">{title}, {cat}{KID_LABEL[cat] ? ` – ${KID_LABEL[cat]}` : ''}, {len} min</div>
           <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Zavřít"><X className="h-5 w-5" /></button>
         </header>
         <div className="flex items-center justify-center gap-3 px-4 py-2">
@@ -11781,7 +11796,7 @@ function YouthTours({ game, cat, onWatch }) {
                     <span className="w-16 shrink-0 text-slate-500">{stL[x.st]}</span>
                     <span className="min-w-0 flex-1 truncate text-slate-200">{nick(x.h)} – {nick(x.a)}</span>
                     <b className="shrink-0 tabular-nums text-white">{x.hg}:{x.ag}{x.pen ? ' pen.' : ''}</b>
-                    {mine && x.ev && <button type="button" onClick={() => onWatch({ x, len: YT_LEN[cat] || 30, title: `${T.name} · ${stL[x.st]}` })} className="shrink-0 rounded p-0.5 text-lime-300 hover:bg-white/10" aria-label={`Sledovat zápas ${nick(x.h)} – ${nick(x.a)}`}><MonitorPlay className="h-3.5 w-3.5" /></button>}
+                    {mine && x.ev && <button type="button" onClick={() => onWatch({ x, len: YT_LEN[cat] || 30, title: `${T.name}, ${stL[x.st]}` })} className="shrink-0 rounded p-0.5 text-lime-300 hover:bg-white/10" aria-label={`Sledovat zápas ${nick(x.h)} – ${nick(x.a)}`}><MonitorPlay className="h-3.5 w-3.5" /></button>}
                   </div>
                 );
               })}
@@ -12008,7 +12023,7 @@ function YouthScreen({ game, act }) {
                 <span className="ml-auto inline-flex items-center gap-1">
                   <select aria-label="Poslat hráče A/B-týmu do zápasu U21" value={gAdd} onChange={(e) => setGAdd(e.target.value)} className={`${sel} w-52`}>
                     <option value="">Hráč A/B-týmu (zápasová kondice)…</option>
-                    {gCands.map(({ p: x, w }) => <option key={x.id} value={x.id}>{x.name} · {Math.round(x.sh ?? 70)} %{w === 'B' ? ' · B-tým' : ''}</option>)}
+                    {gCands.map(({ p: x, w }) => <option key={x.id} value={x.id}>{x.name}, {Math.round(x.sh ?? 70)} %{w === 'B' ? ', B-tým' : ''}</option>)}
                   </select>
                   <button type="button" disabled={!gAdd} onClick={() => { const id = gAdd; setGAdd(''); act((g) => toggleU21Guest(g, id)); }} className={`${btn} bg-sky-500 text-slate-950 hover:bg-sky-400 disabled:opacity-40`}>Poslat za U21</button>
                 </span>
@@ -12030,7 +12045,7 @@ function YouthScreen({ game, act }) {
                       <td className={tdCls}><PosKeyCell p={p} /></td>
                       <td className={tdCls}>
                         <button type="button" onClick={() => setProfile(p.id)} className={`flex max-w-full items-center gap-1.5 text-left font-semibold hover:text-sky-300 ${p.wk ? 'text-amber-100' : 'text-white'}`}><span className="truncate">{p.name}</span>{p.wk && <WkBadge small />}{p.ydec && <span className="shrink-0 rounded bg-amber-400/15 px-1 text-[10px] font-bold text-amber-300" title="Končí mládežnická smlouva – rozhodni ve Schránce">končí smlouva</span>}</button>
-                        <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500"><span className="whitespace-nowrap tabular-nums">{p.yapps || 0} z. · {p.ygoals || 0} g.</span>{(recentUp(p, 'ca', iso) || ATTR_KEYS.some((k) => recentUp(p, k, iso))) && <GrowthChips p={p} iso={iso} max={1} />}</div>
+                        <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500"><span className="whitespace-nowrap tabular-nums">{p.yapps || 0} z., {p.ygoals || 0} g.</span>{(recentUp(p, 'ca', iso) || ATTR_KEYS.some((k) => recentUp(p, k, iso))) && <GrowthChips p={p} iso={iso} max={1} />}</div>
                       </td>
                       <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
                       <td className={`${tdCls} fm-display whitespace-nowrap text-right text-lg font-bold tabular-nums ${ovrTone(p.ovr)}`} title={p.j ? `CA ${p.j.ca} → ${p.ovr} od ${seasonLabel(p.j.s)}` : undefined}>{p.ovr}{p.j && p.ovr > p.j.ca && <sup className="ml-0.5 font-sans text-[10px] font-semibold text-emerald-300/90">+{p.ovr - p.j.ca}</sup>}</td>
@@ -12057,7 +12072,7 @@ function YouthScreen({ game, act }) {
         </section>
 
         <section className={`${cardCls} flex min-h-0 flex-col p-3 lg:col-span-4 xl:col-span-3`}>
-          <h2 className="fm-display mb-2 flex items-center gap-2 text-base font-bold text-white"><Trophy className="fm-acc h-4 w-4" />Liga {cat}<span className="text-xs font-semibold text-slate-400">· odehráno {L.r}/{L.fx.length} kol</span></h2>
+          <h2 className="fm-display mb-2 flex items-center gap-2 text-base font-bold text-white"><Trophy className="fm-acc h-4 w-4" />Liga {cat}<span className="text-xs font-semibold text-slate-400">, odehráno {L.r}/{L.fx.length} kol</span></h2>
           <div className="fm-scroll min-h-0 flex-1 overflow-y-auto pr-1">
             <table className="w-full text-sm tabular-nums">
               <thead><tr className="border-b border-white/10 text-xs text-slate-500"><th className="w-6 py-1 text-left font-semibold">#</th><th className="py-1 text-left font-semibold">Tým</th><th className="w-7 py-1 text-right font-semibold">Z</th><th className="w-12 py-1 text-right font-semibold">Skóre</th><th className="w-8 py-1 text-right font-semibold">B</th><th className="hidden w-16 py-1 pl-2 text-right font-semibold 2xl:table-cell">Forma</th></tr></thead>
@@ -12102,7 +12117,7 @@ function YouthScreen({ game, act }) {
               <>
               <div className="mb-1.5 flex items-center justify-between">
                 <button type="button" onClick={() => setView(vr - 1)} disabled={vr <= 0} className="rounded-md p-1 text-slate-300 hover:bg-white/10 disabled:opacity-30" aria-label="Předchozí kolo"><ChevronLeft className="h-4 w-4" /></button>
-                <span className="text-xs font-bold text-slate-200">{vr + 1}. kolo z {L.fx.length}{vr >= L.r ? ' · zatím nehráno' : ''}</span>
+                <span className="text-xs font-bold text-slate-200">{vr + 1}. kolo z {L.fx.length}{vr >= L.r ? ', zatím nehráno' : ''}</span>
                 <button type="button" onClick={() => setView(vr + 1)} disabled={vr >= L.fx.length - 1} className="rounded-md p-1 text-slate-300 hover:bg-white/10 disabled:opacity-30" aria-label="Další kolo"><ChevronRight className="h-4 w-4" /></button>
               </div>
               <div className="space-y-0.5">
@@ -12157,7 +12172,7 @@ function YouthDecView({ game, m, onDec }) {
               {p ? <PosBadge pos={p.pos} /> : <span className="w-11" />}
               <div className="min-w-0 flex-1 leading-tight">
                 <div className={`truncate font-semibold ${p ? 'text-white' : 'text-slate-400'}`}>{p ? p.name : (D.names && D.names[id]) || 'Hráč'}</div>
-                {p && <div className="text-xs text-slate-400">{p.age} let · CA <b className={ovrTone(p.ovr)}>{p.ovr}</b> · PA <b className="text-fuchsia-300">{lo === hi ? lo : `${lo}–${hi}`}</b> · {p.yapps || 0} z. / {p.ygoals || 0} g.</div>}
+                {p && <div className="text-xs text-slate-400">{p.age} let, CA <b className={ovrTone(p.ovr)}>{p.ovr}</b>, PA <b className="text-fuchsia-300">{lo === hi ? lo : `${lo}–${hi}`}</b>, {p.yapps || 0} z. / {p.ygoals || 0} g.</div>}
               </div>
               {how || D.status !== 'pending' || !p ? (
                 <span className={`text-xs font-semibold ${(res[how] || res.gone)[1]}`}>{(res[how] || res.gone)[0]}</span>
@@ -12376,7 +12391,7 @@ function PackEditor({ notify }) {
   return (
     <div className="fm-scroll grid min-h-0 gap-3 overflow-y-auto lg:grid-cols-2" data-pack="">
       <section className={`${cardCls} p-4 lg:col-span-2`}>
-        <SectionTitle icon={Palette} info={<>Balíček je jen pro tvoje osobní použití a ukládá se jen v tomto prohlížeči. Hra sama žádná oficiální loga, fotky ani grafiku soutěží neobsahuje – bez balíčku používá vlastní neutrální vzhled.</>} right={<span className="text-xs text-slate-400">{st.comps} soutěží · {st.leagues} lig · {st.clubs} log · {st.players} fotek</span>}>Neoficiální grafický balíček</SectionTitle>
+        <SectionTitle icon={Palette} info={<>Balíček je jen pro tvoje osobní použití a ukládá se jen v tomto prohlížeči. Hra sama žádná oficiální loga, fotky ani grafiku soutěží neobsahuje – bez balíčku používá vlastní neutrální vzhled.</>} right={<span className="text-xs text-slate-400">{st.comps} soutěží, {st.leagues} lig, {st.clubs} log, {st.players} fotek</span>}>Neoficiální grafický balíček</SectionTitle>
         <div className="flex flex-wrap gap-2">
           <FileButton label="Načíst balíček" accept=".json,application/json" onFile={importPack} className={btnGhost} />
           <button type="button" onClick={exportPack} className={btnGhost}><Download className="h-4 w-4" />Uložit balíček do souboru</button>
@@ -12440,7 +12455,7 @@ function PackEditor({ notify }) {
       </section>
       {PACK.meta && (PACK.meta.credits || []).length > 0 && (
         <section className={`${cardCls} p-4 lg:col-span-2`} data-pack-credits="">
-          <SectionTitle icon={Info} right={<span className="text-xs text-slate-400">{PACK.meta.credits.length} souborů · {PACK.meta.name}</span>}>Zdroje a licence</SectionTitle>
+          <SectionTitle icon={Info} right={<span className="text-xs text-slate-400">{PACK.meta.credits.length} souborů, {PACK.meta.name}</span>}>Zdroje a licence</SectionTitle>
           <div className="fm-scroll max-h-64 overflow-y-auto">
             <table className="w-full text-xs"><thead className="fm-sticky-head sticky top-0"><tr><th className={thCls}>Co</th><th className={thCls}>Autor</th><th className={thCls}>Licence</th></tr></thead>
               <tbody className="divide-y divide-white/5">{PACK.meta.credits.slice(0, 400).map((c) => <tr key={c.file}><td className={tdCls}>{c.page ? <a href={c.page} target="_blank" rel="noreferrer" className="text-sky-300 hover:underline">{c.what}</a> : c.what}</td><td className={`${tdCls} text-slate-300`}>{c.artist || '–'}</td><td className={`${tdCls} text-slate-400`}>{c.license || '–'}</td></tr>)}</tbody>
@@ -12517,7 +12532,7 @@ function PlayerEditor({ game, act, notify, S, set, byC, countries }) {
             results.length ? results.map(({ p: x, cid, where }) => (
               <button key={x.id} type="button" onClick={() => set({ pid: x.id, clubId: cid, section: where === 'X' ? undefined : where, country: clubNation(cid) })} className={`flex w-full items-center gap-2 border-b border-white/5 px-2 py-1.5 text-left text-sm hover:bg-white/5 ${pid === x.id ? 'bg-white/10' : ''}`}>
                 <ClubBadge club={CLUB_BY_ID[cid]} size="sm" />
-                <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-white">{x.name}</span><span className="block truncate text-xs text-slate-500">{CLUB_BY_ID[cid].nick || CLUB_BY_ID[cid].name}{where !== 'X' && where !== 'A' ? ` · ${where === 'B' ? 'B-tým' : where}` : ''} · {x.age} let</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-white">{x.name}</span><span className="block truncate text-xs text-slate-500">{CLUB_BY_ID[cid].nick || CLUB_BY_ID[cid].name}{where !== 'X' && where !== 'A' ? `, ${where === 'B' ? 'B-tým' : where}` : ''}, {x.age} let</span></span>
                 <b className={`tabular-nums ${ovrTone(x.ovr)}`}>{x.ovr}</b>
               </button>
             )) : <p className="p-3 text-sm text-slate-500">Nic nenalezeno.</p>
@@ -12631,7 +12646,7 @@ function PlayerEditForm({ game, act, notify, p, loc }) {
           <PlayerAvatar p={p} club={club} size={40} />
           <div className="min-w-0 flex-1 leading-tight">
             <h2 className="fm-display flex items-center gap-2 truncate text-lg font-bold leading-tight text-white">{p.name}{p.wk && <WkBadge small />}</h2>
-            <div className="truncate text-xs text-slate-400">{club.name}{where ? ` · ${where}` : ''} · {POS_LABEL[p.pos]} · {p.age} let</div>
+            <div className="truncate text-xs text-slate-400">{club.name}{where ? `, ${where}` : ''}, {POS_LABEL[p.pos]}, {p.age} let</div>
           </div>
           <button type="button" title="Nastaví tržní hodnotu a plat podle CA a věku" aria-label="Dopočítat hodnotu a plat podle CA a věku" onClick={() => act((g) => { editorPlayer(g, p.id, { recalc: true }); return { ok: 'Hodnota a plat dopočítány podle CA a věku.' }; })} className={`${btnSm} hidden shrink-0 bg-white/5 text-slate-200 ring-1 ring-white/10 hover:bg-white/10 sm:inline-flex`}><Coins className="h-3.5 w-3.5" />Dopočítat cenu</button>
           <div className="flex shrink-0 gap-1.5 text-center">
@@ -12657,7 +12672,7 @@ function PlayerEditForm({ game, act, notify, p, loc }) {
           </div>
         </div>
         <div className={panel}>
-          <h3 className={edH}>Atributy <span className="min-w-0 truncate font-normal normal-case tracking-normal text-slate-500" title="42–50 světová extratřída · 34–41 kvalita 1. lig a pohárů · 25–33 solidní hráč vyšších soutěží · 15–24 nižší a amatérské soutěže · pod 15 velmi slabé">0–50 · 25+ modře, 34+ zeleně, 42+ zlatě · odvozují se od CA a pozice</span>
+          <h3 className={edH}>Atributy <span className="min-w-0 truncate font-normal normal-case tracking-normal text-slate-500" title="42–50 světová extratřída, 34–41 kvalita 1. lig a pohárů, 25–33 solidní hráč vyšších soutěží, 15–24 nižší a amatérské soutěže, pod 15 velmi slabé">0–50, 25+ modře, 34+ zeleně, 42+ zlatě, odvozují se od CA a pozice</span>
             <span className="ml-auto flex shrink-0 items-center gap-1 normal-case tracking-normal" role="group" aria-label="Hromadná úprava všech atributů">
               <span className="hidden font-normal text-slate-500 xl:inline">Všem:</span>
               {[-5, -1, 1, 5].map((d) => (
@@ -12839,7 +12854,7 @@ function ClubEditor({ game, act, notify, S, set, byC, countries }) {
           <ClubBadge club={club} size="md" />
           <div className="min-w-0 flex-1 leading-tight">
             <h2 className="fm-display truncate text-xl font-bold text-white">{club.name}</h2>
-            <div className="truncate text-xs text-slate-400">{countryName(clubNation(cid))}{game.clubs[cid] && LEAGUE_BY_ID[game.clubs[cid].lg] ? ` · ${LEAGUE_BY_ID[game.clubs[cid].lg].name}` : ''}{cid === game.clubId ? ' · můj klub' : ''}</div>
+            <div className="truncate text-xs text-slate-400">{countryName(clubNation(cid))}{game.clubs[cid] && LEAGUE_BY_ID[game.clubs[cid].lg] ? `, ${LEAGUE_BY_ID[game.clubs[cid].lg].name}` : ''}{cid === game.clubId ? ', můj klub' : ''}</div>
           </div>
           {clubEdited(cid) && <button type="button" onClick={() => act(() => resetClubEdit(cid))} className={`${btnSm} shrink-0 bg-white/5 text-slate-200 ring-1 ring-white/10 hover:bg-white/10`}><Undo2 className="h-3.5 w-3.5" />Obnovit původní</button>}
         </div>
@@ -12858,11 +12873,11 @@ function ClubEditor({ game, act, notify, S, set, byC, countries }) {
           <p className="mt-1.5 text-[11px] leading-snug text-slate-500">{bud.own ? 'Rozpočty tvého klubu platí v této kariéře.' : `Rozpočet omezuje nabídky klubu na tvé hráče.${bud.est ? ' Zobrazen je odhad podle síly klubu.' : ''}`}</p>
         </div>
         <div className={panel}>
-          <h3 className={edH}>Náhled ve hře <span className="truncate font-normal normal-case tracking-normal text-slate-500">hlavička · tabulka · rozpis · skóre</span></h3>
+          <h3 className={edH}>Náhled ve hře <span className="truncate font-normal normal-case tracking-normal text-slate-500">hlavička, tabulka, rozpis, skóre</span></h3>
           <div className="space-y-1.5 text-sm">
             <div className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5" style={{ background: `linear-gradient(90deg, ${mixHex(club.color || '#334155', '#0b1220', 0.35)}, #0b1220)` }}>
               <ClubBadge club={club} size="md" />
-              <div className="min-w-0 leading-tight"><div className="fm-display truncate text-lg font-bold text-white">{club.name}</div><div className="truncate text-xs text-white/70">Hlavička hry · {club.stadium}</div></div>
+              <div className="min-w-0 leading-tight"><div className="fm-display truncate text-lg font-bold text-white">{club.name}</div><div className="truncate text-xs text-white/70">Hlavička hry, {club.stadium}</div></div>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               <div className="flex min-w-0 items-center gap-2 rounded-lg bg-white/5 px-2 py-1" title="Ligová tabulka"><span className="text-xs text-slate-500">1.</span><ClubBadge club={club} size="sm" /><span className="min-w-0 flex-1 truncate font-semibold text-white">{club.nick || club.name}</span><b className="tabular-nums text-white">24</b></div>
@@ -13514,7 +13529,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
       const [ko, io] = splitKey(drag.over); const t = find(drag.over);
       if (kk === 'bench' && ko === 'pitch' && t) { suit = suitFor(p, t); text = `Střídání – přichází ${surname(p.name)}, odchází ${surname(t.name)}`; }
       else if (kk === 'pitch' && ko === 'bench' && t) { suit = suitFor(t, p); text = `Střídání – přichází ${surname(t.name)}, odchází ${surname(p.name)}`; }
-      else if (kk === 'pitch' && ko === 'pitch' && t) { suit = suitFor(p, t); text = `Prohodit pozice: ${surname(t.name)} · ${ROLE_LABEL[t.role] || t.slot}`; }
+      else if (kk === 'pitch' && ko === 'pitch' && t) { suit = suitFor(p, t); text = `Prohodit pozice: ${surname(t.name)}, ${ROLE_LABEL[t.role] || t.slot}`; }
       else if (kk === 'pitch' && ko === 'slot') { const s = freeSlots[+io]; if (s) { suit = suitFor(p, { slot: s.pos, role: s.role, sy: s.y }); text = `Přesunout na pozici ${ROLE_LABEL[s.role] || s.role}`; } }
     }
     return { p, text, suit, kit: kk === 'bench' ? benchKit(p) : kitOf(p) };
@@ -13580,7 +13595,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
             <h2 className="fm-display text-lg font-bold leading-tight text-white sm:text-xl">Taktika a střídání</h2>
             <div className="flex items-center gap-1.5 text-xs text-slate-300">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-              {halftime ? 'Poločasová přestávka' : 'Zápas pozastaven'} · <b className="text-white">{H.short} {match.score.home}:{match.score.away} {A.short}</b> · {halftime ? 'poločas' : clockOf(match)}
+              {halftime ? 'Poločasová přestávka' : 'Zápas pozastaven'}, <b className="text-white">{H.short} {match.score.home}:{match.score.away} {A.short}</b>, {halftime ? 'poločas' : clockOf(match)}
             </div>
           </div>
         </div>
@@ -13612,7 +13627,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
           if (!pl) return null;
           const kn = knowOf(pl.p, key); const kl = pkLvl(kn);
           const on = pl.p.rt && pl.p.rt.to === key;
-          return <button type="button" onClick={() => setRtDlg({ pid: selP.id, preset: kn < 99.5 ? key : null })} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-violet-500/20 px-2 py-1 font-bold text-violet-100 ring-1 ring-violet-400/40 hover:bg-violet-500/30"><span className="h-2 w-2 rounded-full" style={{ background: kl.c }} /><Repeat className="h-3.5 w-3.5" />{kn >= 99.5 ? `${key}: přirozená` : on ? `Přeučuje se na ${key}` : `${key}: ${kl.label.toLowerCase()} · přeučit`}</button>;
+          return <button type="button" onClick={() => setRtDlg({ pid: selP.id, preset: kn < 99.5 ? key : null })} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-violet-500/20 px-2 py-1 font-bold text-violet-100 ring-1 ring-violet-400/40 hover:bg-violet-500/30"><span className="h-2 w-2 rounded-full" style={{ background: kl.c }} /><Repeat className="h-3.5 w-3.5" />{kn >= 99.5 ? `${key}: přirozená` : on ? `Přeučuje se na ${key}` : `${key}: ${kl.label.toLowerCase()}, přeučit`}</button>;
         })()}
       </div>
 
@@ -13654,7 +13669,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
                           {e.sentOff && <span className="h-3.5 w-2.5 shrink-0 rounded-[2px] bg-rose-500" title="Vyloučen" />}
                           {e.injured && <HeartPulse className="h-3.5 w-3.5 shrink-0 text-rose-400" />}
                         </span>
-                        <span className="block truncate text-[11px] font-semibold" style={{ color: e.sentOff ? '#94a3b8' : suit.c }}>{e.sentOff ? 'Vyloučen' : `${ROLE_LABEL[e.role] || e.slot} · ${suit.short} ${suit.pct} %`}</span>
+                        <span className="block truncate text-[11px] font-semibold" style={{ color: e.sentOff ? '#94a3b8' : suit.c }}>{e.sentOff ? 'Vyloučen' : `${ROLE_LABEL[e.role] || e.slot}, ${suit.short} ${suit.pct} %`}</span>
                       </span>
                       <span className={`justify-self-center rounded border px-1 text-[11px] font-bold ${POS_STYLE[e.pos]}`}>{e.pos}</span>
                       {fitCell(e)}
@@ -13675,7 +13690,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
                       <span data-handle className="flex cursor-grab touch-none items-center justify-center" title="Přetáhni na hráče na hřišti"><GripVertical className="-ml-1 h-4 w-4 text-slate-500" /><ShirtIcon kit={benchKit(e)} num={e.num || '–'} size={22} /></span>
                       <span className="min-w-0">
                         <span className="block truncate font-semibold text-slate-100">{e.name}</span>
-                        <span className="block truncate text-[11px] text-slate-400">CA {e.ovr} · {e.age} let</span>
+                        <span className="block truncate text-[11px] text-slate-400">CA {e.ovr}, {e.age} let</span>
                       </span>
                       <span className={`justify-self-center rounded border px-1 text-[11px] font-bold ${POS_STYLE[e.pos]}`}>{e.pos}</span>
                       {fitCell(e)}
@@ -13695,7 +13710,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
                     return (
                       <div key={e.id} className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm">
                         <ArrowDown className="h-4 w-4 shrink-0 text-rose-400" />
-                        <span className="min-w-0 flex-1 truncate text-slate-200">{e.name} <span className="text-xs text-slate-400">· naplánováno{I ? `, nahradí ho ${surname(I.name)}` : ''}</span></span>
+                        <span className="min-w-0 flex-1 truncate text-slate-200">{e.name} <span className="text-xs text-slate-400">, naplánováno{I ? `, nahradí ho ${surname(I.name)}` : ''}</span></span>
                         {I && <button type="button" onClick={() => setD(draftUndo(d, I.id))} className="flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold text-slate-200 ring-1 ring-white/15 hover:bg-white/10"><Undo2 className="h-3.5 w-3.5" />Vrátit</button>}
                       </div>
                     );
@@ -13727,7 +13742,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
           <ShirtIcon kit={ghost.kit} num={ghost.p.num || '–'} size={26} />
           <span className="max-w-[240px]">
             <span className="block truncate">{ghost.text}</span>
-            {ghost.suit && <span className="block text-[11px]" style={{ color: ghost.suit.c }}>{ghost.suit.label} · {ghost.suit.pct} %</span>}
+            {ghost.suit && <span className="block text-[11px]" style={{ color: ghost.suit.c }}>{ghost.suit.label}, {ghost.suit.pct} %</span>}
           </span>
         </div>
       )}
@@ -13902,7 +13917,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
               {autoOn && (
                 <div className="flex max-w-[min(80vw,348px)] items-center gap-1 rounded-lg border border-amber-300/50 bg-amber-400/15 p-0.5 pl-1.5 text-[11px] sm:max-w-none sm:text-xs" role="status" aria-live="polite" data-autoslow={autoSlow.ended ? 'ended' : 'active'} title={autoRevealed && autoSlow.text ? autoSlow.text : 'Rychlost byla automaticky snížena na 1× kvůli klíčovému momentu'}>
                   {autoSlow.ended ? <Check className="h-3.5 w-3.5 shrink-0 text-amber-300" /> : <Gauge className="h-3.5 w-3.5 shrink-0 text-amber-300" />}
-                  <span className="min-w-0 flex-1 truncate font-semibold text-amber-50"><span className="hidden sm:inline">{autoSlow.ended ? 'Akce skončila' : 'Zpomaleno na 1×'} · </span><span className="sm:hidden">{autoSlow.ended ? '' : '1× · '}</span><span className="text-amber-200">{autoLabel}</span></span>
+                  <span className="min-w-0 flex-1 truncate font-semibold text-amber-50"><span className="hidden sm:inline">{autoSlow.ended ? 'Akce skončila' : 'Zpomaleno na 1×'}, </span><span className="sm:hidden">{autoSlow.ended ? '' : '1×, '}</span><span className="text-amber-200">{autoLabel}</span></span>
                   <button type="button" onClick={resumeAuto} className="flex shrink-0 items-center gap-0.5 rounded-md bg-amber-400 px-1.5 py-0.5 font-bold text-slate-950 hover:bg-amber-300" aria-label={`Zpět na ${autoSlow.prev}×`} title={`Vrátit zrychlení ${autoSlow.prev}×`}><FastForward className="h-3 w-3" />{autoSlow.prev}×</button>
                   <button type="button" onClick={clearAuto} className="shrink-0 rounded-md p-1 text-amber-100 hover:bg-white/10" aria-label="Zůstat na 1×" title="Zůstat na 1×"><X className="h-3 w-3" /></button>
                 </div>
@@ -13943,7 +13958,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
                   <div className="fm-display text-5xl font-bold tabular-nums text-white">{match.score.home}:{match.score.away}</div>
                   <ClubBadge club={CLUB_BY_ID[A.clubId]} size="md" />
                 </div>
-                <div className="mt-1 text-xs text-slate-300">xG {(st.home.xg || 0).toFixed(2)} – {(st.away.xg || 0).toFixed(2)} · střely {st.home.shots}:{st.away.shots}</div>
+                <div className="mt-1 text-xs text-slate-300">xG {(st.home.xg || 0).toFixed(2)} – {(st.away.xg || 0).toFixed(2)}, střely {st.home.shots}:{st.away.shots}</div>
                 {finished && pom && <div className="mt-3 rounded-xl bg-black/30 px-3 py-2 text-sm"><Star className="mr-1 inline h-4 w-4 text-amber-300" />Hráč zápasu: <b className="text-white">{pom.name}</b> <span className={`ml-1 rounded px-1 text-xs font-bold ${ratingTone(ratingOf(pom))}`}>{ratingOf(pom).toFixed(1)}</span></div>}
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {halftime && <button type="button" onClick={() => openDrawer()} className={btnGhost}><Repeat className="h-4 w-4" />Taktika a střídání</button>}
@@ -13974,7 +13989,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
                 {players.map((e) => {
                   const r = ratingOf(e);
                   return (
-                    <button key={e.id} type="button" role="listitem" disabled={finished} onClick={() => openDrawer(e.sentOff ? null : e.id)} title={`${e.name} · kondice ${Math.round(e.fitness)} % · hodnocení ${r.toFixed(1)}`} className={`flex min-w-[60px] max-w-[96px] flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 transition-colors hover:bg-white/10 ${e.sentOff ? 'opacity-40' : ''}`}>
+                    <button key={e.id} type="button" role="listitem" disabled={finished} onClick={() => openDrawer(e.sentOff ? null : e.id)} title={`${e.name}, kondice ${Math.round(e.fitness)} %, hodnocení ${r.toFixed(1)}`} className={`flex min-w-[60px] max-w-[96px] flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 transition-colors hover:bg-white/10 ${e.sentOff ? 'opacity-40' : ''}`}>
                       <div className="relative">
                         <FitRing fit={e.fitness} num={e.num || '–'} bg={userKit(e)} />
                         {e.yellow > 0 && !e.sentOff && <span className="absolute -right-0.5 top-0 h-2.5 w-2 rounded-[2px] bg-yellow-400 ring-1 ring-slate-950" />}
@@ -14007,7 +14022,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-xs text-slate-400">
-        <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: kits.home[0] }} />{H.nick} útočí {use3d ? 'zleva doprava (z pohledu TV kamery)' : 'zleva doprava'} · <span className="mr-1 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: kits.away[0] }} />{A.nick}</span>
+        <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: kits.home[0] }} />{H.nick} útočí {use3d ? 'zleva doprava (z pohledu TV kamery)' : 'zleva doprava'}, <span className="mr-1 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: kits.away[0] }} />{A.nick}</span>
         <span>{(SIM_MODES.find((x) => x.id === vmode) || SIM_MODES[0]).hint}</span>
       </div>
 
@@ -14114,7 +14129,7 @@ function ClubModal({ game, clubId, onClose, act }) {
   const [profile, setProfile] = useState(null);
   const c = CLUB_BY_ID[clubId];
   const info = game.clubs[clubId] || { lg: null };
-  const L = info.lg ? LEAGUE_BY_ID[info.lg] : { full: `${countryName(c.country || '')} · evropský klub` };
+  const L = info.lg ? LEAGUE_BY_ID[info.lg] : { full: `${countryName(c.country || '')}, evropský klub` };
   const squad = game.players[clubId] ? [...game.players[clubId]].sort((a, b) => POS_ORDER[a.pos] - POS_ORDER[b.pos] || b.ovr - a.ovr) : null;
   const real = typeof FACR_TABLE !== 'undefined' && FACR_TABLE[clubId] ? FACR_TABLE[clubId].split('|') : null;
   return (
@@ -14125,12 +14140,12 @@ function ClubModal({ game, clubId, onClose, act }) {
           {real && (
             <div data-facr-table="" className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400" title="Skutečná tabulka po podzimu 2026/27 podle zápisů o utkání na fotbal.cz">
               <span className="font-semibold text-slate-200">Podzim 2026/27: {real[0]}. z {real[9]}</span>
-              <span className="tabular-nums">{real[7]} b. · {real[2]}–{real[3]}–{real[4]} · skóre {real[5]}:{real[6]}</span>
+              <span className="tabular-nums">{real[7]} b., {real[2]}–{real[3]}–{real[4]}, skóre {real[5]}:{real[6]}</span>
               {real[8] && <span className="inline-flex gap-0.5">{real[8].split('').map((r, i) => <span key={i} className={`grid h-4 w-4 place-items-center rounded text-[10px] font-bold ${r === 'V' ? 'bg-emerald-500/80 text-white' : r === 'R' ? 'bg-slate-500/80 text-white' : 'bg-rose-500/80 text-white'}`}>{r}</span>)}</span>}
             </div>
           )}
-          <div>{L.full}{c.region ? ` · ${REGION_NAMES[c.region]}` : c.world && info.lg ? ` · ${countryName(c.country)}` : ''}</div>
-          <div className="text-slate-400">{c.stadium.startsWith('hřiště') || c.genStadium ? 'Domácí hřiště klubu' : c.stadium} · síla týmu {Math.round(clubStrength(game, clubId))}{RESERVE_PARENT[clubId] && game.clubs[RESERVE_PARENT[clubId]] ? ` · rezerva klubu ${CLUB_BY_ID[RESERVE_PARENT[clubId]].name}` : ''}</div>
+          <div>{L.full}{c.region ? `, ${REGION_NAMES[c.region]}` : c.world && info.lg ? `, ${countryName(c.country)}` : ''}</div>
+          <div className="text-slate-400">{c.stadium.startsWith('hřiště') || c.genStadium ? 'Domácí hřiště klubu' : c.stadium}, síla týmu {Math.round(clubStrength(game, clubId))}{RESERVE_PARENT[clubId] && game.clubs[RESERVE_PARENT[clubId]] ? `, rezerva klubu ${CLUB_BY_ID[RESERVE_PARENT[clubId]].name}` : ''}</div>
         </div>
       </div>
       {!squad ? (
@@ -14168,7 +14183,7 @@ function ReserveRow({ p, toB, onMove, locked, onProfile }) {
       <td className={tdCls}><PosKeyCell p={p} /></td>
       <td className={`${tdCls} w-full max-w-0`} style={{ minWidth: 150 }}>
         <button type="button" onClick={onProfile} className="block max-w-full truncate text-left font-semibold text-white hover:text-sky-300">{talent && <Star className="mr-1 inline h-3.5 w-3.5 text-fuchsia-300" />}{p.name}</button>
-        <div className="truncate text-xs text-slate-500">{p.apps || 0} záp. A · {p.bapps || 0} záp. B{p.bgoals ? ` · ${p.bgoals} g. B` : ''}{p.injury > 0 ? ` · zraněn ${injShort(p)}` : ''}</div>
+        <div className="truncate text-xs text-slate-500">{p.apps || 0} záp. A, {p.bapps || 0} záp. B{p.bgoals ? `, ${p.bgoals} g. B` : ''}{p.injury > 0 ? `, zraněn ${injShort(p)}` : ''}</div>
       </td>
       <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
       <td className={`${tdCls} text-right font-bold tabular-nums ${ovrTone(p.ovr)}`}>{p.ovr}</td>
@@ -14217,7 +14232,7 @@ function ReserveScreen({ game, act, locked }) {
         <ClubBadge club={rc} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="fm-display text-2xl font-bold text-white">{rc.name}</div>
-          <div className="text-sm text-slate-400">{RL.full}{row ? ` · ${row.pos}. místo, ${row.pts} b. (${row.w}V ${row.d}R ${row.l}P)` : ''} · síla {Math.round(clubStrength(game, rid))}</div>
+          <div className="text-sm text-slate-400">{RL.full}{row ? `, ${row.pos}. místo, ${row.pts} b. (${row.w}V ${row.d}R ${row.l}P)` : ''}, síla {Math.round(clubStrength(game, rid))}</div>
           <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
             {results.map((f) => { const home = f.home === rid; const gf = home ? f.hg : f.ag; const ga = home ? f.ag : f.hg; return <span key={f.id} className={`rounded-md px-1.5 py-0.5 font-semibold ${gf > ga ? 'bg-emerald-500/15 text-emerald-300' : gf < ga ? 'bg-rose-500/15 text-rose-300' : 'bg-slate-700/60 text-slate-300'}`}>{CLUB_BY_ID[home ? f.away : f.home].short} {gf}:{ga}</span>; })}
             {!results.length && <span className="text-slate-500">B-tým zatím v této sezóně nehrál.</span>}
@@ -14247,14 +14262,14 @@ function ReserveScreen({ game, act, locked }) {
 
 const ROUND_MONTH = [null, 'červenec', 'červenec', 'srpen', 'srpen', 'srpen', 'srpen', 'srpen', 'září', 'září', 'září', 'říjen', 'říjen', 'říjen', 'listopad', 'listopad', 'únor', 'únor', 'březen', 'březen', 'březen', 'březen', 'duben', 'duben', 'duben', 'duben', 'květen', 'květen', 'květen', 'květen', 'květen'];
 const monthOf = (r, R) => ROUND_MONTH[clamp(Math.round((r * 30) / R), 1, 30)];
-const stepShort = (s) => `${EURO_COMPS[stepComp(s)].abbr} · ${stepRnd(s) === 'LP' ? 'ligová fáze' : QROUND[stepRnd(s)].label}`;
+const stepShort = (s) => `${EURO_COMPS[stepComp(s)].abbr}, ${stepRnd(s) === 'LP' ? 'ligová fáze' : QROUND[stepRnd(s)].label}`;
 
 function gapLabel(g, gap) {
   const R = roundsOf(g);
-  if (gap === 0) return 'Letní příprava · před 1. kolem';
-  if (gap === winterGap(g)) return `Zimní přestávka · po ${gap}. kole`;
+  if (gap === 0) return 'Letní příprava, před 1. kolem';
+  if (gap === winterGap(g)) return `Zimní přestávka, po ${gap}. kole`;
   if (gap >= R) return 'Po posledním kole';
-  return `Po ${gap}. kole · ${monthOf(gap, R)}`;
+  return `Po ${gap}. kole, ${monthOf(gap, R)}`;
 }
 
 function SharpTag({ v }) {
@@ -14273,7 +14288,7 @@ function PreseasonCard({ game, onPre }) {
   const P = game.pre;
   return (
     <section className={`${cardCls} overflow-hidden`}>
-      <div className="flex items-center gap-2 border-b border-white/10 bg-amber-500/[0.07] px-5 py-3 text-sm font-semibold text-amber-200"><Sun className="h-4 w-4" />Letní příprava · pozvánka na turnaj</div>
+      <div className="flex items-center gap-2 border-b border-white/10 bg-amber-500/[0.07] px-5 py-3 text-sm font-semibold text-amber-200"><Sun className="h-4 w-4" />Letní příprava, pozvánka na turnaj</div>
       <div className="p-5">
         <div className="fm-display text-2xl font-bold text-white">{P.name}</div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -14328,7 +14343,7 @@ function ExtraMatchCard({ game, onPlay, playLabel }) {
       <div className="flex flex-wrap items-center justify-center gap-6 p-5">
         <div className="flex items-center gap-3"><ClubBadge club={club} size="lg" /><div className="fm-display text-lg font-bold text-white">{club.name}</div></div>
         <div className="fm-display text-3xl font-bold text-slate-500">VS</div>
-        <div className="flex items-center gap-3"><ClubBadge club={opp} size="lg" /><div><div className="fm-display text-lg font-bold text-white">{opp.name}</div><div className="text-xs text-slate-400">{opp.country || (game.clubs[q.opp] ? LEAGUE_BY_ID[game.clubs[q.opp].lg].short : 'CZE')} · síla {Math.round(clubStrength(game, q.opp))}</div></div></div>
+        <div className="flex items-center gap-3"><ClubBadge club={opp} size="lg" /><div><div className="fm-display text-lg font-bold text-white">{opp.name}</div><div className="text-xs text-slate-400">{opp.country || (game.clubs[q.opp] ? LEAGUE_BY_ID[game.clubs[q.opp].lg].short : 'CZE')}, síla {Math.round(clubStrength(game, q.opp))}</div></div></div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-slate-950/40 px-5 py-4">
         <div className="max-w-md text-sm text-slate-400">{M.note} <span className="whitespace-nowrap">Zápasová kondice sestavy: <b className={sharpInfo(sh).cls}>{sh} %</b>.</span></div>
@@ -14372,13 +14387,13 @@ function UpcomingCard({ game, setTab }) {
     if (row.kind === 'round') {
       if (row.r <= game.round) return;
       const f = (game.fixtures[row.r - 1] || []).find((x) => x.home === game.clubId || x.away === game.clubId);
-      items.push({ key: `r${row.r}`, icon: Trophy, title: f ? CLUB_BY_ID[f.home === game.clubId ? f.away : f.home].name : 'volné kolo', sub: `${row.r}. kolo · ${f ? (f.home === game.clubId ? 'doma' : 'venku') : ''}` });
+      items.push({ key: `r${row.r}`, icon: Trophy, title: f ? CLUB_BY_ID[f.home === game.clubId ? f.away : f.home].name : 'volné kolo', sub: `${row.r}. kolo, ${f ? (f.home === game.clubId ? 'doma' : 'venku') : ''}` });
       return;
     }
     if (row.gap < game.round) return;
     row.ev.forEach((e) => {
       if (e.type === 'cup' && !e.c.played) items.push({ key: `c${e.c.key}`, icon: Star, title: CLUB_BY_ID[e.c.opp].name, sub: e.c.label });
-      if (e.type === 'fr' && !e.f.played) items.push({ key: e.f.key, icon: Handshake, title: CLUB_BY_ID[e.f.opp].name, sub: `Přátelák · ${e.f.home ? 'doma' : 'venku'}` });
+      if (e.type === 'fr' && !e.f.played) items.push({ key: e.f.key, icon: Handshake, title: CLUB_BY_ID[e.f.opp].name, sub: `Přátelák, ${e.f.home ? 'doma' : 'venku'}` });
       if (e.type === 'pre' && game.pre.status === 'accepted') game.pre.queue.forEach((q) => items.push({ key: `p${q.key}`, icon: Medal, title: CLUB_BY_ID[q.opp].name, sub: q.label }));
     });
   });
@@ -14416,7 +14431,7 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <section className={`${cardCls} min-w-0 p-4 lg:col-span-2`}>
         <SectionTitle icon={CalendarDays} right={<button type="button" disabled={!freeGaps.length || locked} onClick={() => setModal({ gap: freeGaps[0] })} className={btnPrimary}><CalendarPlus className="h-4 w-4" /><span className="hidden sm:inline">Domluvit přátelské utkání</span><span className="sm:hidden">Přátelák</span></button>}>Kalendář {seasonLabel(game.season)}</SectionTitle>
-        <InfoNote className="mb-3">{LEAGUE_BY_ID[lg].full} · {R} kol. Mezi ligovými koly jsou termíny pro poháry, přípravu a přátelská utkání. Ve volném termínu můžeš kdykoli vyzvat domácí nebo zahraniční klub.</InfoNote>
+        <InfoNote className="mb-3">{LEAGUE_BY_ID[lg].full}, {R} kol. Mezi ligovými koly jsou termíny pro poháry, přípravu a přátelská utkání. Ve volném termínu můžeš kdykoli vyzvat domácí nebo zahraniční klub.</InfoNote>
         <div className="space-y-1">
           {rows.map((row) => {
             if (row.kind === 'round') {
@@ -14462,8 +14477,8 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
                             <Medal className="h-4 w-4 text-amber-300" />
                             <span className="font-semibold text-slate-200">{P.name}</span>
                             {P.status === 'offer' && <span className="text-xs text-amber-300">pozvánka čeká na odpověď</span>}
-                            {P.status === 'accepted' && <span className="text-xs text-slate-400">přihlášeno · {P.queue.length ? P.queue[0].label.split('· ')[1] : ''}</span>}
-                            {P.status === 'done' && <span className="text-xs font-bold text-emerald-300">{P.place}. místo · {fmtMoney(P.prize[P.place - 1])}</span>}
+                            {P.status === 'accepted' && <span className="text-xs text-slate-400">přihlášeno, {P.queue.length ? P.queue[0].label.split(/, | \u00b7 /)[1] : ''}</span>}
+                            {P.status === 'done' && <span className="text-xs font-bold text-emerald-300">{P.place}. místo, {fmtMoney(P.prize[P.place - 1])}</span>}
                             {P.status === 'offer' && game.round === 0 && !locked && (
                               <span className="ml-auto flex gap-1">
                                 <button type="button" onClick={() => act((g) => respondPre(g, false))} className="rounded-md border border-slate-700 px-2 py-0.5 text-xs text-slate-300 hover:bg-slate-800">Odmítnout</button>
@@ -14490,7 +14505,7 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
                         return (
                           <div key={`yt${T.id}`} className="flex items-center gap-2 text-sm">
                             <Sprout className="h-4 w-4 shrink-0 text-lime-300" />
-                            <span className="min-w-0 flex-1 truncate text-slate-200">{T.name}<span className="ml-2 text-xs text-slate-500">{T.cat} · {fmtDateCz(T.date, true)}</span></span>
+                            <span className="min-w-0 flex-1 truncate text-slate-200">{T.name}<span className="ml-2 text-xs text-slate-500">{T.cat}, {fmtDateCz(T.date, true)}</span></span>
                             {T.done ? <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-xs font-bold ${T.place === 1 ? 'bg-amber-400 text-slate-950' : 'bg-lime-500/15 text-lime-300'}`}>{T.place}. místo</span> : <span className="shrink-0 text-xs text-slate-500">dětský turnaj</span>}
                           </div>
                         );
@@ -14500,7 +14515,7 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
                         <div key={f.key} className="flex items-center gap-2 text-sm">
                           <Handshake className="h-4 w-4 shrink-0 text-sky-300" />
                           <ClubBadge club={CLUB_BY_ID[f.opp]} size="sm" />
-                          <span className="min-w-0 flex-1 truncate text-slate-200">{CLUB_BY_ID[f.opp].name}<span className="ml-2 text-xs text-slate-500">přátelák · {f.home ? 'doma' : 'venku'}</span></span>
+                          <span className="min-w-0 flex-1 truncate text-slate-200">{CLUB_BY_ID[f.opp].name}<span className="ml-2 text-xs text-slate-500">přátelák, {f.home ? 'doma' : 'venku'}</span></span>
                           {f.played ? <ScoreChip hg={f.hg} ag={f.ag} userHome={f.home} /> : (
                             <button type="button" disabled={locked || (due && due.key === f.key && game.round === f.after && false)} onClick={() => act((g) => cancelFriendly(g, f.key))} className="shrink-0 rounded-md p-1 text-slate-500 hover:bg-slate-800 hover:text-rose-300 disabled:opacity-30" title="Zrušit přátelák" aria-label={`Zrušit přátelák s ${CLUB_BY_ID[f.opp].name}`}><X className="h-3.5 w-3.5" /></button>
                           )}
@@ -14519,7 +14534,7 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
           <section className={`${cardCls} p-4`}>
             <SectionTitle icon={Play}>Na řadě je</SectionTitle>
             <div className="text-sm text-slate-300">{due.label}</div>
-            <div className="mt-1 text-xs text-slate-500">soupeř {CLUB_BY_ID[due.opp].name} · {due.neutral ? 'neutrální hřiště' : due.home ? 'doma' : 'venku'}</div>
+            <div className="mt-1 text-xs text-slate-500">soupeř {CLUB_BY_ID[due.opp].name}, {due.neutral ? 'neutrální hřiště' : due.home ? 'doma' : 'venku'}</div>
             <button type="button" onClick={onPlay} className={`${btnPrimary} mt-3 w-full`}><Play className="h-4 w-4" />Přejít k zápasu</button>
           </section>
         )}
@@ -14557,7 +14572,7 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
               {frs.map((f) => (
                 <div key={f.key} className="flex items-center gap-2 rounded-lg bg-slate-950/50 px-2.5 py-1.5 text-sm">
                   <ClubBadge club={CLUB_BY_ID[f.opp]} size="sm" />
-                  <div className="min-w-0 flex-1"><div className="truncate text-slate-200">{CLUB_BY_ID[f.opp].name}</div><div className="text-xs text-slate-500">{gapLabel(game, f.after)} · {f.home ? 'doma' : 'venku'}</div></div>
+                  <div className="min-w-0 flex-1"><div className="truncate text-slate-200">{CLUB_BY_ID[f.opp].name}</div><div className="text-xs text-slate-500">{gapLabel(game, f.after)}, {f.home ? 'doma' : 'venku'}</div></div>
                   {f.played ? <ScoreChip hg={f.hg} ag={f.ag} userHome={f.home} /> : <span className={`text-xs tabular-nums ${f.money.net >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{f.money.net >= 0 ? '+' : ''}{fmtMoney(f.money.net)}</span>}
                 </div>
               ))}
@@ -14750,7 +14765,7 @@ function MolScreen({ game }) {
   const R = M.rounds.find((r) => r.id === rid);
   const entryIdx = M.entry.findIndex((e) => e.includes(game.clubId));
   const waiting = U.in && U.alive && live && entryIdx > M.cur;
-  const status = !U.in ? 'Letos se Národního poháru neúčastníme' : U.result === 'VÍTĚZ' ? 'VÍTĚZ POHÁRU!' : waiting ? `Vstupujeme až v kole: ${MOL_ROUNDS[entryIdx].label}` : U.alive ? `Stále ve hře · ${cur.label}` : `Vyřazeni · ${U.result}`;
+  const status = !U.in ? 'Letos se Národního poháru neúčastníme' : U.result === 'VÍTĚZ' ? 'VÍTĚZ POHÁRU!' : waiting ? `Vstupujeme až v kole: ${MOL_ROUNDS[entryIdx].label}` : U.alive ? `Stále ve hře, ${cur.label}` : `Vyřazeni, ${U.result}`;
   const lgShort = (id) => { const c = game.clubs[id]; const L = c && LEAGUE_BY_ID[c.lg]; return L ? L.short : ''; };
   const mine = (t) => t.h === game.clubId || t.a === game.clubId;
   const ties = R ? [...R.ties].sort((x, y) => (mine(y) ? 1 : 0) - (mine(x) ? 1 : 0)) : [];
@@ -14771,7 +14786,7 @@ function MolScreen({ game }) {
         <div className="min-w-0 flex-1">
           <div className="fm-display text-2xl font-bold text-white sm:text-3xl">Národní pohár {seasonLabel(M.season)}</div>
           <div className="text-sm text-emerald-200">{CLUB_BY_ID[game.clubId].nick}: {status}</div>
-          <div className="mt-1 text-xs text-slate-400">{M.count} klubů z 1.–5. ligy · jeden zápas, nižší soutěž doma, při remíze penalty · vítěz jde do play-off Evropské ligy</div>
+          <div className="mt-1 text-xs text-slate-400">{M.count} klubů z 1.–5. ligy, jeden zápas, nižší soutěž doma, při remíze penalty, vítěz jde do play-off Evropské ligy</div>
         </div>
         {U.earned > 0 && <div className="w-full text-sm sm:w-auto sm:text-right"><div className="text-slate-400">Vyděláno v poháru</div><div className="fm-display text-2xl font-bold text-emerald-300">{fmtMoney(U.earned)}</div></div>}
       </section>
@@ -14779,7 +14794,7 @@ function MolScreen({ game }) {
         <section className={`${cardCls} flex items-center gap-3 p-4`}>
           <Crown className="h-6 w-6 shrink-0 text-amber-300" />
           <ClubBadge club={CLUB_BY_ID[M.winner]} size="sm" />
-          <div className="min-w-0 text-sm text-slate-200"><b className="text-white">{CLUB_BY_ID[M.winner].name}</b> vyhrál Národní pohár {seasonLabel(M.season)} · ve finále porazil {CLUB_BY_ID[M.finalist].name}</div>
+          <div className="min-w-0 text-sm text-slate-200"><b className="text-white">{CLUB_BY_ID[M.winner].name}</b> vyhrál Národní pohár {seasonLabel(M.season)}, ve finále porazil {CLUB_BY_ID[M.finalist].name}</div>
         </section>
       )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -14789,7 +14804,7 @@ function MolScreen({ game }) {
             <>
               <div className="mb-2 flex flex-wrap items-baseline gap-x-3 text-xs text-slate-400">
                 <span className="font-semibold text-slate-200">{R.label}</span>
-                <span>hraje se po {R.after}. ligovém kole{R.id === 'F' ? ' · neutrální stadion' : ''}</span>
+                <span>hraje se po {R.after}. ligovém kole{R.id === 'F' ? ', neutrální stadion' : ''}</span>
                 <span>{R.ties.length} {R.ties.length === 1 ? 'zápas' : R.ties.length < 5 ? 'zápasy' : 'zápasů'}</span>
                 {R.byes.length > 0 && <span title={R.byes.map((id) => CLUB_BY_ID[id].name).join(', ')}>volný los: {R.byes.length} klubů</span>}
               </div>
@@ -14819,9 +14834,9 @@ function MolScreen({ game }) {
                 const opp = c.opp || (c.home === game.clubId ? c.away : c.home);
                 return (
                   <div key={i} className="flex items-center gap-2 text-sm">
-                    <span className="w-24 shrink-0 truncate text-xs text-slate-500">{c.label.replace('Národní pohár · ', '')}</span>
+                    <span className="w-24 shrink-0 truncate text-xs text-slate-500">{c.label.replace('Národní pohár, ', '')}</span>
                     <span className="min-w-0 flex-1 truncate text-slate-200">{CLUB_BY_ID[opp].name}</span>
-                    {c.played ? <span className="flex items-center gap-1"><ScoreChip hg={c.hg} ag={c.ag} userHome={uh} />{c.pen && <span className="text-[10px] text-amber-300">pen.</span>}</span> : <span className="shrink-0 text-xs text-slate-500">{c.neutral ? 'neutrálně' : c.home ? 'doma' : 'venku'} · po {c.after}. kole</span>}
+                    {c.played ? <span className="flex items-center gap-1"><ScoreChip hg={c.hg} ag={c.ag} userHome={uh} />{c.pen && <span className="text-[10px] text-amber-300">pen.</span>}</span> : <span className="shrink-0 text-xs text-slate-500">{c.neutral ? 'neutrálně' : c.home ? 'doma' : 'venku'}, po {c.after}. kole</span>}
                   </div>
                 );
               })}
@@ -14861,7 +14876,7 @@ function EuroScreen({ game, act }) {
   const E = sel !== 'Q' && C.drawn ? C.comps[sel] : null;
   const Cdef = sel !== 'Q' ? EURO_COMPS[sel] : null;
   const userHere = U && U.comp === sel;
-  const status = !U || (!U.comp && !U.step) ? 'Letos bez evropských pohárů' : U.result ? `${U.comp ? EURO_COMPS[U.comp].short : 'Předkola'} · ${U.result === 'VÍTĚZ' ? 'VÍTĚZ SOUTĚŽE' : `konec: ${U.result}`}` : U.comp ? `${EURO_COMPS[U.comp].short} · ${C.drawn ? (CUP_STATE_LABEL[C.comps[U.comp].stage] || 'vyřazovací fáze') : 'čeká se na los ligové fáze'}` : `Předkola · ${stepLabel(U.step)}`;
+  const status = !U || (!U.comp && !U.step) ? 'Letos bez evropských pohárů' : U.result ? `${U.comp ? EURO_COMPS[U.comp].short : 'Předkola'}, ${U.result === 'VÍTĚZ' ? 'VÍTĚZ SOUTĚŽE' : `konec: ${U.result}`}` : U.comp ? `${EURO_COMPS[U.comp].short}, ${C.drawn ? (CUP_STATE_LABEL[C.comps[U.comp].stage] || 'vyřazovací fáze') : 'čeká se na los ligové fáze'}` : `Předkola, ${stepLabel(U.step)}`;
   return (
     <div className="space-y-4">
       <section className={`${cardCls} flex flex-wrap items-center gap-4 overflow-hidden p-5`}>
@@ -14876,7 +14891,7 @@ function EuroScreen({ game, act }) {
       {sel === 'Q' ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <section className={`${cardCls} p-4 lg:col-span-2`}>
-            <SectionTitle icon={Flag}>Naši zástupci · {countryName(userNation(game))}</SectionTitle>
+            <SectionTitle icon={Flag}>Naši zástupci, {countryName(userNation(game))}</SectionTitle>
             {!C.czech.length && <p className="text-sm text-slate-400">{accessOf(userNation(game)) === 'X' ? 'Kluby z této země nehrají evropské evropské poháry.' : 'Letos v pohárech nemáme žádného zástupce.'}</p>}
             <div className="space-y-3">
               {C.czech.map((id) => {
@@ -14908,7 +14923,7 @@ function EuroScreen({ game, act }) {
             </div>
           </section>
           <section className={`${cardCls} p-4`}>
-            <SectionTitle icon={Info}>Přístupový klíč · {countryName(userNation(game))}</SectionTitle>
+            <SectionTitle icon={Info}>Přístupový klíč, {countryName(userNation(game))}</SectionTitle>
             {userNation(game) !== 'CZE' ? (
               <>
                 <div className="space-y-1.5 text-sm text-slate-300">
@@ -14927,7 +14942,7 @@ function EuroScreen({ game, act }) {
         </div>
       ) : !C.drawn ? (
         <section className={`${cardCls} p-4`}>
-          <SectionTitle icon={Layers} right={<span className="text-xs text-slate-400">los po {CUP_DRAW_AFTER}. ligovém kole</span>}>{Cdef.name} · koše podle koeficientů</SectionTitle>
+          <SectionTitle icon={Layers} right={<span className="text-xs text-slate-400">los po {CUP_DRAW_AFTER}. ligovém kole</span>}>{Cdef.name}, koše podle koeficientů</SectionTitle>
           <p className="mb-3 text-sm text-slate-400">{C.real ? 'Skutečné koše ročníku 2026/27. Pokud náš klub v předkolech dopadne jinak než ve skutečnosti, jeho místo převezme soupeř, se kterým hrál.' : 'Předběžné složení podle evropských koeficientů. Zástupci naší země se doplní podle výsledků předkol.'} Každý tým odehraje {Cdef.lp} zápasů – {Cdef.pots === 4 ? 'dva soupeře z každého koše (jednoho doma, jednoho venku)' : 'jednoho soupeře z každého ze šesti košů'}; kluby ze stejné země se v ligové fázi nepotkají.</p>
           <PotsView game={game} ids={C.real ? C.fields[sel] : sortByCoef(game, C.fields[sel], sel === 'LM' ? (game.cupWinners || {}).LM : null)} k={sel} />
         </section>
@@ -14935,7 +14950,7 @@ function EuroScreen({ game, act }) {
         <>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <section className={`${cardCls} min-w-0 p-4 lg:col-span-2`}>
-              <SectionTitle icon={Trophy} right={<span className="text-xs text-slate-400">{E.md >= Cdef.lp ? 'konečné pořadí' : `${E.md}/${Cdef.lp} kol`}</span>}>{Cdef.short} · ligová fáze</SectionTitle>
+              <SectionTitle icon={Trophy} right={<span className="text-xs text-slate-400">{E.md >= Cdef.lp ? 'konečné pořadí' : `${E.md}/${Cdef.lp} kol`}</span>}>{Cdef.short}, ligová fáze</SectionTitle>
               <CupTable game={game} k={sel} onClub={setClubOpen} />
               <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-400">
                 <span className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-full bg-emerald-400" />1.–8. přímo do osmifinále</span>
@@ -14959,7 +14974,7 @@ function EuroScreen({ game, act }) {
                     })}
                     {U.queue.map((q) => (
                       <div key={q.key} className="rounded-lg border border-dashed border-slate-700 px-2.5 py-1.5 text-sm">
-                        <div className="text-xs text-slate-500">{q.label} · po {q.after}. ligovém kole</div>
+                        <div className="text-xs text-slate-500">{q.label}, po {q.after}. ligovém kole</div>
                         <div className="truncate text-slate-300">{CLUB_BY_ID[q.opp].name} ({q.neutral ? 'neutrálně' : q.home ? 'doma' : 'venku'})</div>
                       </div>
                     ))}
@@ -14979,7 +14994,7 @@ function EuroScreen({ game, act }) {
             </div>
           </div>
           <section className={`${cardCls} p-4`}>
-            <SectionTitle icon={Swords} right={E.champion ? <span className="flex items-center gap-1 rounded-lg bg-amber-400/15 px-2 py-1 text-sm font-bold text-amber-200"><Crown className="h-4 w-4" />{CLUB_BY_ID[E.champion].name}</span> : null}>Vyřazovací fáze · pavouk</SectionTitle>
+            <SectionTitle icon={Swords} right={E.champion ? <span className="flex items-center gap-1 rounded-lg bg-amber-400/15 px-2 py-1 text-sm font-bold text-amber-200"><Crown className="h-4 w-4" />{CLUB_BY_ID[E.champion].name}</span> : null}>Vyřazovací fáze, pavouk</SectionTitle>
             {E.ko ? <CupBracket game={game} k={sel} onClub={setClubOpen} /> : <InfoNote className="mt-2">Pavouk se sestaví po skončení ligové fáze: týmy na 1.–8. místě jdou přímo do osmifinále, 9.–24. místo hraje play-off (9.–10. proti 23.–24., 11.–12. proti 21.–22. atd.). Výše postavený tým hraje odvetu doma a nejlepší dva týmy se mohou potkat až ve finále.</InfoNote>}
           </section>
         </>
@@ -14993,7 +15008,7 @@ function EuroScreen({ game, act }) {
               <tbody className="divide-y divide-slate-800/70">
                 {(game.cupChamps || []).slice().reverse().map((h) => {
                   const mine = (game.cupHist || []).find((x) => x.season === h.season);
-                  return <tr key={h.season}><td className={`${tdCls} text-slate-400`}>{seasonLabel(h.season)}</td>{CUP_KEYS.map((k) => <td key={k} className={`${tdCls} text-slate-200`}>{h[k] ? CLUB_BY_ID[h[k]].nick : '–'}</td>)}<td className={`${tdCls} text-slate-300`}>{mine ? `${EURO_COMPS[mine.comp] ? EURO_COMPS[mine.comp].abbr : ''} · ${mine.result}` : '–'}</td></tr>;
+                  return <tr key={h.season}><td className={`${tdCls} text-slate-400`}>{seasonLabel(h.season)}</td>{CUP_KEYS.map((k) => <td key={k} className={`${tdCls} text-slate-200`}>{h[k] ? CLUB_BY_ID[h[k]].nick : '–'}</td>)}<td className={`${tdCls} text-slate-300`}>{mine ? `${EURO_COMPS[mine.comp] ? EURO_COMPS[mine.comp].abbr : ''}, ${mine.result}` : '–'}</td></tr>;
                 })}
               </tbody>
             </table>
@@ -15118,7 +15133,7 @@ function LeagueScreen({ game, table: userTable, act }) {
               <li key={p.id} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${p.clubId === game.clubId ? 'bg-emerald-500/10' : ''}`}>
                 <span className="w-5 text-right tabular-nums text-slate-500">{i + 1}.</span>
                 <ClubBadge club={CLUB_BY_ID[p.clubId]} size="sm" />
-                <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-slate-100">{p.name}</span><span className="text-xs text-slate-500">{p.assists} asist. · {p.apps} záp.</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-slate-100">{p.name}</span><span className="text-xs text-slate-500">{p.assists} asist., {p.apps} záp.</span></span>
                 <span className="fm-display text-xl font-bold tabular-nums text-emerald-300">{p.goals}</span>
               </li>
             ))}
@@ -15179,7 +15194,7 @@ function LeagueScreen({ game, table: userTable, act }) {
           <section className={`${cardCls} p-4`}>
             <SectionTitle icon={Info}>O soutěži</SectionTitle>
             <div className="space-y-2 text-sm text-slate-300">
-              <p>{L.full} · {game.leagues[lg].clubs.length} týmů · {rounds.length} kol.</p>
+              <p>{L.full}, {game.leagues[lg].clubs.length} týmů, {rounds.length} kol.</p>
               <p className="text-slate-400">{L.tier === 1 ? (rel ? `Nejvyšší soutěž země ${countryName(L.country)}. ${rel === 1 ? 'Poslední tým sestupuje' : `Poslední ${rel} ${rel <= 4 ? 'týmy sestupují' : 'týmů sestupuje'}`} o soutěž níž.` : `Nejvyšší soutěž země ${countryName(L.country)} – uzavřená liga bez sestupu.`) : up ? `Nejlepší ${up === 1 ? 'tým postupuje' : `${up} ${up <= 4 ? 'týmy postupují' : 'týmů postupuje'}`} do vyšší soutěže.` : 'Uzavřená soutěž bez postupu.'}</p>
               {!detailed && <p className="text-slate-500">Zápasy této soutěže se simulují podle síly týmů, bez podrobných statistik hráčů.</p>}
             </div>
@@ -15280,7 +15295,7 @@ function ScoutingPanel({ game, act, locked }) {
                   <span className="rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[11px] font-bold text-cyan-200">{SC_GOALS[t.goal] ? SC_GOALS[t.goal].short : ''}</span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold text-white">{scoutTaskLabel(t)}</div>
-                    <div className="truncate text-xs text-slate-500">{sc ? sc.name : 'Skaut'} · {[t.minCa ? `CA ≥ ${t.minCa}` : '', t.minPa ? `potenciál ≥ ${t.minPa}` : '', t.maxPrice ? `cena do ${fmtMoney(t.maxPrice)}` : '', t.maxWage ? `plat do ${fmtMoney(t.maxWage)}` : '', t.country ? countryName(t.country) : '', t.nat ? natLabel(t.nat) : ''].filter(Boolean).join(' · ') || 'bez dalších filtrů'}{t.until ? ` · do ${fmtDateCz(t.until, true)}` : ' · průběžně'}</div>
+                    <div className="truncate text-xs text-slate-500">{sc ? sc.name : 'Skaut'}, {[t.minCa ? `CA ≥ ${t.minCa}` : '', t.minPa ? `potenciál ≥ ${t.minPa}` : '', t.maxPrice ? `cena do ${fmtMoney(t.maxPrice)}` : '', t.maxWage ? `plat do ${fmtMoney(t.maxWage)}` : '', t.country ? countryName(t.country) : '', t.nat ? natLabel(t.nat) : ''].filter(Boolean).join(', ') || 'bez dalších filtrů'}{t.until ? `, do ${fmtDateCz(t.until, true)}` : ', průběžně'}</div>
                   </div>
                   {t.active && <div className="w-24"><Bar value={(t.prog / every) * 100} cls="bg-cyan-400" /><div className="mt-0.5 text-[10px] text-slate-500">další report</div></div>}
                   <span className="shrink-0 text-xs text-slate-300"><b className="text-white">{t.found}</b> {plural(t.found, 'report', 'reporty', 'reportů')}</span>
@@ -15294,7 +15309,7 @@ function ScoutingPanel({ game, act, locked }) {
           <SectionTitle icon={Newspaper} right={<div className="flex gap-1">{[['new', `Aktuální (${nNew})`], ['buy', 'Doporučené'], ['all', 'Všechny']].map(([k, l]) => <button key={k} type="button" onClick={() => setRf(k)} className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${rf === k ? 'bg-slate-200 text-slate-900' : 'bg-slate-800/70 text-slate-300 hover:bg-slate-700'}`}>{l}</button>)}</div>}>Skautské reporty</SectionTitle>
           <div className="fm-scroll overflow-x-auto">
             <table className="w-full text-sm" style={{ minWidth: 640 }}>
-              <thead className="border-b border-slate-800"><tr><th className={thCls}>Poz.</th><th className={thCls}>Hráč</th><th className={`${thCls} text-right`}>Věk</th><th className={`${thCls} text-right`}>CA</th><th className={`${thCls} text-right`}>Pot.</th><th className={`${thCls} text-right`}>Cena · plat</th><th className={thCls}>Skaut radí</th></tr></thead>
+              <thead className="border-b border-slate-800"><tr><th className={thCls}>Poz.</th><th className={thCls}>Hráč</th><th className={`${thCls} text-right`}>Věk</th><th className={`${thCls} text-right`}>CA</th><th className={`${thCls} text-right`}>Pot.</th><th className={`${thCls} text-right`}>Cena, plat</th><th className={thCls}>Skaut radí</th></tr></thead>
               <tbody className="divide-y divide-slate-800/70">
                 {!reps.length && <tr><td colSpan={7} className="py-6 text-center text-slate-500">{S.tasks.some((t) => t.active) ? 'Skauti zatím pracují – první reporty dorazí během pár dní.' : 'Žádné reporty. Zadej skautům práci.'}</td></tr>}
                 {reps.map((r) => {
@@ -15302,7 +15317,7 @@ function ScoutingPanel({ game, act, locked }) {
                   return (
                     <tr key={r.id} className={`hover:bg-slate-800/40 ${dim ? 'opacity-50' : ''}`}>
                       <td className={tdCls}><PosBadge pos={p.pos} /></td>
-                      <td className={tdCls}><button type="button" onClick={() => setSel(r.id)} className="text-left font-semibold text-white hover:text-sky-300 hover:underline">{p.name}</button><div className="max-w-[240px] truncate text-xs text-slate-500">{natLabel(p.nat)} · {r.entry.sourceName}{r.entry.loan ? ' · hostování' : ''}</div></td>
+                      <td className={tdCls}><button type="button" onClick={() => setSel(r.id)} className="text-left font-semibold text-white hover:text-sky-300 hover:underline">{p.name}</button><div className="max-w-[240px] truncate text-xs text-slate-500">{natLabel(p.nat)}, {r.entry.sourceName}{r.entry.loan ? ', hostování' : ''}</div></td>
                       <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
                       <td className={`${tdCls} whitespace-nowrap text-right font-bold tabular-nums text-white`}>{fmtRange(r.est.ca)}</td>
                       <td className={`${tdCls} whitespace-nowrap text-right font-semibold tabular-nums text-fuchsia-300`}>{fmtRange(r.est.pa)}</td>
@@ -15413,11 +15428,11 @@ function ContractsPanel({ game, act, locked, askConfirm }) {
                 const can = !p.pre && yearsLeft(game, p) < 3 && !(p.cneg && p.cneg.block && game.date < p.cneg.block);
                 return (
                   <tr key={p.id}>
-                    <td className={tdCls}><div className="font-semibold text-white">{p.name}</div><div className="text-xs text-slate-500">{POS_LABEL[p.pos]} · {p.age} let</div></td>
+                    <td className={tdCls}><div className="font-semibold text-white">{p.name}</div><div className="text-xs text-slate-500">{POS_LABEL[p.pos]}, {p.age} let</div></td>
                     <td className={`${tdCls} text-right font-bold tabular-nums ${ovrTone(p.ovr)}`}>{p.ovr}</td>
                     <td className={`${tdCls} text-xs text-slate-300`}>{squadRole(game, p).label}</td>
                     <td className={`${tdCls} text-right tabular-nums text-slate-200`}>{fmtFull(p.wage)}</td>
-                    <td className={`${tdCls} tabular-nums text-slate-200`}>{ceOf(game, p)}{p.rc ? <span className="ml-1 text-xs text-slate-500">· klauz. {fmtMoney(p.rc)}</span> : null}</td>
+                    <td className={`${tdCls} tabular-nums text-slate-200`}>{ceOf(game, p)}{p.rc ? <span className="ml-1 text-xs text-slate-500">, klauz. {fmtMoney(p.rc)}</span> : null}</td>
                     <td className={`${tdCls} text-xs ${st ? toneCls[st.tone] : 'text-slate-500'}`}>{st ? st.text : '—'}</td>
                     <td className={`${tdCls} text-right`}>
                       <span className="inline-flex gap-1">
@@ -15605,8 +15620,8 @@ function NegotiationsSection({ game, act, locked, onBid, onTerms }) {
           return (
             <div key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-white/10 bg-black/20 p-3 text-sm">
               <div className="min-w-0 flex-1">
-                <div className="font-semibold text-white">{b.name} <span className="text-xs font-normal text-slate-400">· {b.from}</span></div>
-                <div className="text-xs"><span className={cls}>{label}</span>{b.status === 'pending' && <span className="text-slate-500"> · odpověď do {fmtDateCz(b.due, true)}</span>}{b.amount ? <span className="text-slate-400"> · nabídka {fmtMoney(b.amount)}</span> : <span className="text-slate-400"> · volný hráč</span>}{b.status === 'countered' && <span className="text-amber-300"> · klub chce {fmtMoney(b.counter)}</span>}{b.status === 'terms' && b.termsDue && <span className="text-amber-300"> · dohoda do {fmtDateCz(b.termsDue, true)}</span>}{b.status === 'terms' && b.rival && CLUB_BY_ID[b.rival.clubId] && <span className="text-rose-300"> · konkurence {CLUB_BY_ID[b.rival.clubId].name}</span>}{b.note && <span className="text-slate-500"> · {b.note}</span>}</div>
+                <div className="font-semibold text-white">{b.name} <span className="text-xs font-normal text-slate-400">, {b.from}</span></div>
+                <div className="text-xs"><span className={cls}>{label}</span>{b.status === 'pending' && <span className="text-slate-500">, odpověď do {fmtDateCz(b.due, true)}</span>}{b.amount ? <span className="text-slate-400">, nabídka {fmtMoney(b.amount)}</span> : <span className="text-slate-400">, volný hráč</span>}{b.status === 'countered' && <span className="text-amber-300">, klub chce {fmtMoney(b.counter)}</span>}{b.status === 'terms' && b.termsDue && <span className="text-amber-300">, dohoda do {fmtDateCz(b.termsDue, true)}</span>}{b.status === 'terms' && b.rival && CLUB_BY_ID[b.rival.clubId] && <span className="text-rose-300">, konkurence {CLUB_BY_ID[b.rival.clubId].name}</span>}{b.note && <span className="text-slate-500">, {b.note}</span>}</div>
               </div>
               {b.status === 'countered' && <button type="button" disabled={locked} onClick={() => act((g) => answerBid(g, b.id, 'accept'))} className={`${btnPrimary} min-h-0 py-1.5`}>Přijmout {fmtMoney(b.counter)}</button>}
               {['countered', 'rejected'].includes(b.status) && b.tries < 3 && e && <button type="button" disabled={locked} onClick={() => onBid(e, b)} className={`${btnGhost} min-h-0 py-1.5`}>Nová nabídka</button>}
@@ -15677,7 +15692,7 @@ function PlayerSearchPanel({ game, act, locked, onOffer, onProfile, onLoad }) {
         </select>
         <select className={`${inp} col-span-1 md:col-span-4`} aria-label="Soutěž" value={lid} disabled={!cc} onChange={(e) => setLid(e.target.value)}>
           <option value="">{cc ? 'Všechny soutěže země' : 'Nejdřív vyber zemi'}</option>
-          {lgs.map((l) => <option key={l.id} value={l.id}>{l.tier}. úroveň · {l.full}</option>)}
+          {lgs.map((l) => <option key={l.id} value={l.id}>{l.tier}. úroveň, {l.full}</option>)}
         </select>
       </div>
       {SHADOW.total > 0 && built < SHADOW.total && (
@@ -15702,7 +15717,7 @@ function PlayerSearchPanel({ game, act, locked, onOffer, onProfile, onLoad }) {
                   <td className={tdCls}><button type="button" onClick={() => onProfile(p, cid)} className="text-left font-semibold text-white hover:text-sky-300 hover:underline">{p.name}</button><div className="text-xs text-slate-500">{countryName(p.nat)}</div></td>
                   <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
                   <td className={`${tdCls} fm-display text-right text-lg font-bold ${ovrTone(p.ovr)}`}>{p.ovr}</td>
-                  <td className={`${tdCls} max-w-[200px]`}>{cid ? <span className="flex min-w-0 items-center gap-1.5"><ClubBadge club={CLUB_BY_ID[cid]} size="sm" /><span className="min-w-0"><span className="block truncate text-xs text-slate-200">{CLUB_BY_ID[cid].name}</span><span className="block truncate text-[11px] text-slate-500">{L ? (clubNation(cid) === uc ? L.short : `${countryName(clubNation(cid))} · ${L.short}`) : ''}</span></span></span> : <span className="text-xs text-emerald-300">Volný hráč</span>}</td>
+                  <td className={`${tdCls} max-w-[200px]`}>{cid ? <span className="flex min-w-0 items-center gap-1.5"><ClubBadge club={CLUB_BY_ID[cid]} size="sm" /><span className="min-w-0"><span className="block truncate text-xs text-slate-200">{CLUB_BY_ID[cid].name}</span><span className="block truncate text-[11px] text-slate-500">{L ? (clubNation(cid) === uc ? L.short : `${countryName(clubNation(cid))}, ${L.short}`) : ''}</span></span></span> : <span className="text-xs text-emerald-300">Volný hráč</span>}</td>
                   <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.apps || 0}</td>
                   <td className={`${tdCls} text-right tabular-nums text-slate-200`}>{p.goals || 0}</td>
                   <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.rn ? (p.rs / p.rn).toFixed(2).replace('.', ',') : '–'}</td>
@@ -15775,7 +15790,7 @@ function TransfersScreen({ game, act, locked, askConfirm }) {
       {tabs}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Přestupový rozpočet" value={fmtMoney(bud.transfer)} icon={Wallet} tone="text-sky-300" sub={`pokladna ${fmtMoney(game.balance)}`} />
-        <StatTile label="Mzdy týdně" value={fmtMoney(bill)} icon={Coins} tone={room < 0 ? 'text-rose-300' : 'text-amber-300'} sub={`rozpočet ${fmtMoney(bud.wage)} · volno ${fmtMoney(room)}`} />
+        <StatTile label="Mzdy týdně" value={fmtMoney(bill)} icon={Coins} tone={room < 0 ? 'text-rose-300' : 'text-amber-300'} sub={`rozpočet ${fmtMoney(bud.wage)}, volno ${fmtMoney(room)}`} />
         <StatTile label="Velikost kádru" value={`${squad.length}/${MAX_SQUAD}`} icon={Users} sub={`minimum ${MIN_SQUAD} hráčů`} />
         <StatTile label="Hodnota kádru" value={fmtMoney(squad.reduce((s, p) => s + p.value, 0))} icon={TrendingUp} tone="text-sky-300" />
       </div>
@@ -15791,7 +15806,7 @@ function TransfersScreen({ game, act, locked, askConfirm }) {
               return (
                 <div key={m.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
                   <ClubBadge club={CLUB_BY_ID[m.offer.clubId]} size="sm" />
-                  <div className="min-w-0 flex-1"><div className="font-semibold text-white">{CLUB_BY_ID[m.offer.clubId].name} chce hráče {p.name}</div><div className="text-xs text-slate-400">Tržní hodnota {fmtMoney(p.value)} · {m.offer.expDate ? `platí do ${fmtDateCz(m.offer.expDate, true)}` : 'platí omezeně'} · vyjednávat můžeš ve Schránce</div></div>
+                  <div className="min-w-0 flex-1"><div className="font-semibold text-white">{CLUB_BY_ID[m.offer.clubId].name} chce hráče {p.name}</div><div className="text-xs text-slate-400">Tržní hodnota {fmtMoney(p.value)}, {m.offer.expDate ? `platí do ${fmtDateCz(m.offer.expDate, true)}` : 'platí omezeně'}, vyjednávat můžeš ve Schránce</div></div>
                   <span className="fm-display text-xl font-bold text-emerald-300">{fmtMoney(m.offer.amount)}</span>
                   <button type="button" disabled={locked} onClick={() => act((g) => respondOffer(g, m.id, true))} className={`${btnPrimary} py-1.5 text-sm`}><Check className="h-4 w-4" />Přijmout</button>
                   <button type="button" disabled={locked} onClick={() => act((g) => respondOffer(g, m.id, false))} className={btnGhost}><X className="h-4 w-4" />Odmítnout</button>
@@ -15848,13 +15863,13 @@ function TransfersScreen({ game, act, locked, askConfirm }) {
               {sellList.map((p) => (
                 <tr key={p.id} className="hover:bg-slate-800/40">
                   <td className={tdCls}><PosKeyCell p={p} /></td>
-                  <td className={tdCls}><button type="button" onClick={() => setProf({ p })} className="text-left font-semibold text-white hover:text-sky-300 hover:underline">{p.name}</button><div className="text-xs text-slate-500">{p.apps} záp. · {p.goals} gólů{p.injury > 0 ? ` · zraněn ${injShort(p)}` : ''}</div></td>
+                  <td className={tdCls}><button type="button" onClick={() => setProf({ p })} className="text-left font-semibold text-white hover:text-sky-300 hover:underline">{p.name}</button><div className="text-xs text-slate-500">{p.apps} záp., {p.goals} gólů{p.injury > 0 ? `, zraněn ${injShort(p)}` : ''}</div></td>
                   <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
                   <td className={`${tdCls} fm-display text-right text-lg font-bold ${ovrTone(p.ovr)}`}>{p.ovr}</td>
                   <td className={`${tdCls} text-xs`}>{game.lineup.includes(p.id) ? <span className="font-semibold text-emerald-300">Základ</span> : game.bench.includes(p.id) ? <span className="font-semibold text-sky-300">Lavička</span> : <span className="text-slate-500">Mimo nominaci</span>}</td>
                   <td className={`${tdCls} text-right font-semibold tabular-nums text-emerald-300`}>{fmtMoney(p.value)}</td>
                   <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{fmtMoney(p.wage)}</td>
-                  <td className={`${tdCls} text-right`}><button type="button" disabled={locked || p.loan} onClick={() => sell(p)} title={p.listed ? 'Stáhnout z přestupové listiny' : 'Dát na přestupovou listinu s požadovanou cenou'} className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-30 ${p.listed ? 'border-amber-500/50 text-amber-300 hover:bg-amber-500/15' : 'border-white/15 text-slate-200 hover:bg-white/10'}`}>{p.listed ? `Na listině · ${fmtMoney(p.ask || p.value)}` : 'Na listinu'}</button></td>
+                  <td className={`${tdCls} text-right`}><button type="button" disabled={locked || p.loan} onClick={() => sell(p)} title={p.listed ? 'Stáhnout z přestupové listiny' : 'Dát na přestupovou listinu s požadovanou cenou'} className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-30 ${p.listed ? 'border-amber-500/50 text-amber-300 hover:bg-amber-500/15' : 'border-white/15 text-slate-200 hover:bg-white/10'}`}>{p.listed ? `Na listině, ${fmtMoney(p.ask || p.value)}` : 'Na listinu'}</button></td>
                 </tr>
               ))}
             </tbody>
@@ -16227,7 +16242,7 @@ export default function FotbalovyManazer() {
             <p>{game.managerName} vedl klub {CLUB_BY_ID[game.clubId].name} do {game.gameOver.round}. kola sezóny {seasonLabel(game.gameOver.season)}.</p>
             {game.history.length > 0 && (
               <div className="rounded-xl bg-slate-950/60 p-3">
-                {game.history.map((h) => <div key={h.season} className="flex justify-between"><span>{seasonLabel(h.season)} · {h.league}</span><b className="text-white">{h.pos}. místo · {h.pts} b.{h.move === 'up' ? ' · postup' : h.move === 'down' ? ' · sestup' : ''}</b></div>)}
+                {game.history.map((h) => <div key={h.season} className="flex justify-between"><span>{seasonLabel(h.season)}, {h.league}</span><b className="text-white">{h.pos}. místo, {h.pts} b.{h.move === 'up' ? ', postup' : h.move === 'down' ? ', sestup' : ''}</b></div>)}
               </div>
             )}
           </div>
