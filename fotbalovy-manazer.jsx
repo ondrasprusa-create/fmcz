@@ -8542,7 +8542,7 @@ function StartScreen({ onStart, onImport, cloud }) {
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 sm:px-6">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1><img src="/brand/svg/logo-barevne-pruhledne.svg" alt="PRO POSTUP! – fotbalový manažer od okresu po ligu" className="h-14 w-auto sm:h-16" /></h1>
+          <h1><img src="/brand/svg/logo-barevne-pruhledne.svg" alt="PRO POSTUP! – fotbalový manažer od okresu po ligu" className="h-16 w-auto sm:h-20" /></h1>
           <div className="mt-2 text-sm font-medium tabular-nums text-slate-400">Kariéra 2026/27 · {COUNTRY_LIST.length} zemí · {LEAGUE_DEFS.length} soutěží · {CLUB_LIST.length.toLocaleString('cs-CZ')} klubů</div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-400">
             {u && <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-emerald-400" />Přihlášen: <span className="font-semibold text-slate-200">{uName}</span><button type="button" onClick={cloud.signOut} className="ml-1 underline hover:text-white">Odhlásit</button></span>}
