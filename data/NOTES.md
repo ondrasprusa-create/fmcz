@@ -310,3 +310,9 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Zprávy (záložka 'zpravy'): Liga (lídr, střelec, G+A, my, ligové zprávy), Klub (schránka), Přestupy (g.tnews z aiMovePlayer), Svět (L1, ENG1, ESP1, GER1, ITA1, FRA1).
 - Hráči doplnění později: ADDED_PLAYERS + ensureAddedPlayers (jednou do rozehrané hry). KNOWN_PLAYERS může mít 4. prvek {np, pk}. Nová vlastnost 'rychly' (Rychlík: pac +10, sta +2). Václav Šámal → Hodkovice nad Mohelkou (PK, LK 100 %, pravák, 183 cm).
 - Testy: tests/social.mjs. bids.mjs je občas náhodně neúspěšný (nabídka na listinu nepřijde do 25 dní).
+
+## Kolo 37 – sjednocený vzhled, horní menu, spodní ovládací panel (2026-12-01)
+- Audit tlačítek (Babel parser, 268 tlačítek): 77 přes btnPrimary/btnGhost/btnDanger, 42 plných ad-hoc barev, 24 tónovaných, 14 obrysových, 10 jemných, 39 záložek/přepínačů, 29 ikon, 28 ostatních. Sjednoceno globálním CSS (bez přepisu 200 míst): tlačítka s px-* mají šikmý tvar a kondenzované písmo velkými písmeny; emerald/sky/violet výplně → barva klubu (amber = upozornění, rose = nebezpečí zůstávají); tónované s ring-1 → tón barvy klubu; neutrální → jednotné sekundární. Výjimky: .text-left (řádky seznamů), role=tab, .fm-sec, .fm-tile, .fm-iconb.
+- Ostré hrany všude: --r-* = 0 a rounded-* (kromě rounded-full) → 0.
+- Navigace: boční menu zrušeno. Nahoře SectionNav (klub + sekce Přehled, Zprávy, Tým, Soutěže, Trh, Klub; pod tím podstránky .fm-subtabs). Zprávy = Pošta (schránka, filtry Vedení / Hráči a kabina / Přestupy / Skauting …), Novinky (bez duplicit se schránkou), Fanoušci (sociální síť). Tým = Soupiska, Sestava a taktika, Trénink, A-tým a rezerva, Mládež. Soutěže = Tabulky a rozpis, MOL Cup, Evropa, Program. CompSwitch odstraněn.
+- Spodní panel (.fm-dock, komponenta TopBar): datum a fáze sezóny vlevo, další událost se znakem soupeře, pokladna a vedení, vpravo šikmé .fm-go POKRAČOVAT.

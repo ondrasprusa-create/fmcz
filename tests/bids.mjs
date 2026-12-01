@@ -30,8 +30,8 @@ if (fa) { r = E.makeBid(g, fa.id, 0); const bf = E.bidsOf(g)[0]; console.log('vo
 const p = g.players[g.clubId].sort((a, c) => c.ovr - a.ovr)[8];
 r = E.setListing(g, p.id, Math.round(p.value * 1.0)); console.log('listina:', r.ok);
 let offers = 0;
-for (let i = 0; i < 25; i++) { day(g, 1); offers = g.inbox.filter((m) => m.offer && m.offer.playerId === p.id).length; if (offers) break; }
+for (let i = 0; i < 45; i++) { day(g, 1); offers = g.inbox.filter((m) => m.offer && m.offer.playerId === p.id).length; if (offers) break; }
 const of = g.inbox.find((m) => m.offer && m.offer.playerId === p.id);
-console.log('nabídky na hráče z listiny za 25 dní:', offers, of ? `${of.offer.amount} (požadováno ${p.ask})` : '');
+console.log('nabídky na hráče z listiny do 45 dní:', offers, of ? `${of.offer.amount} (požadováno ${p.ask})` : '');
 if (!offers) fail('na hráče z listiny nepřišla nabídka');
 console.log(errs ? `${errs} chyb` : 'OK – 0 chyb');

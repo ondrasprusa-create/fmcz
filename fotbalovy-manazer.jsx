@@ -7453,7 +7453,7 @@ const GLOBAL_CSS = `
 @media (min-width:1024px){.lg\\:grid-rows-\\[minmax\\(0\\,1fr\\)\\]{grid-template-rows:minmax(0,1fr)}}
 @media (min-width:1280px){.xl\\:grid-cols-\\[minmax\\(0\\,0\\.78fr\\)_minmax\\(0\\,1\\.22fr\\)\\]{grid-template-columns:minmax(0,0.78fr) minmax(0,1.22fr)}}
 @media (min-width:1280px){.xl\\:w-\\[236px\\]{width:236px}}
-.fm-root{font-family:'Barlow',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;--c1:#10b981;--c2:#0f172a;--acc:#10b981;--acc-ink:#04140d;--acc-rgb:16,185,129;--c1-rgb:16,185,129;--c2-rgb:15,23,42;--page:#0b1020;--surf:#151a35;--surf-2:#1b2146;--surf-3:#232b57;--line:rgba(255,255,255,.075);--line-2:rgba(255,255,255,.13);--r-xs:3px;--r-sm:4px;--r-md:6px;--r-lg:8px;--lift:0 1px 0 rgba(255,255,255,.03) inset,0 1px 2px rgba(0,0,0,.5);--pop:0 18px 40px -16px rgba(0,0,0,.85),0 2px 6px -2px rgba(0,0,0,.6);caret-color:var(--acc);accent-color:var(--acc)}
+.fm-root{font-family:'Barlow',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;--c1:#10b981;--c2:#0f172a;--acc:#10b981;--acc-ink:#04140d;--acc-rgb:16,185,129;--c1-rgb:16,185,129;--c2-rgb:15,23,42;--page:#0b1020;--surf:#151a35;--surf-2:#1b2146;--surf-3:#232b57;--line:rgba(255,255,255,.075);--line-2:rgba(255,255,255,.13);--r-xs:0;--r-sm:0;--r-md:0;--r-lg:0;--lift:0 1px 0 rgba(255,255,255,.03) inset,0 1px 2px rgba(0,0,0,.5);--pop:0 18px 40px -16px rgba(0,0,0,.85),0 2px 6px -2px rgba(0,0,0,.6);caret-color:var(--acc);accent-color:var(--acc)}
 .fm-display{font-family:'Barlow Condensed','Barlow',ui-sans-serif,system-ui,sans-serif;letter-spacing:0}
 .fm-bg{background:radial-gradient(900px 520px at -8% -14%,rgba(var(--c1-rgb),.17),transparent 60%),radial-gradient(760px 460px at 108% -10%,rgba(var(--acc-rgb),.06),transparent 60%),var(--page)}
 .fm-card{background:var(--surf);border:1px solid var(--line);box-shadow:var(--lift)}
@@ -7520,6 +7520,44 @@ const GLOBAL_CSS = `
 .fm-tile-on{background:#eef1fb;color:#12163a}.fm-tile-on h3{color:#12163a}.fm-tile-on .fm-tile-big{color:rgba(18,22,58,.08)}
 .fm-big-num{font:800 64px/.85 'Barlow Condensed','Barlow',sans-serif}
 @media (prefers-reduced-motion:reduce){.fm-tile{transition:none}.fm-tile:hover{transform:none}}
+/* ===== Ostré hrany v celé hře (kulaté zůstávají jen tečky a avatary) ===== */
+.fm-root .rounded,.fm-root .rounded-sm,.fm-root .rounded-md,.fm-root .rounded-lg,.fm-root .rounded-xl,.fm-root .rounded-2xl,.fm-root .rounded-3xl,.fm-root [class*="rounded-t-"],.fm-root [class*="rounded-b-"],.fm-root [class*="rounded-l-"],.fm-root [class*="rounded-r-"]{border-radius:0 !important}
+.fm-root input,.fm-root select,.fm-root textarea,.fm-root input[type=checkbox]{border-radius:0 !important}
+/* ===== Spodní ovládací panel: datum, další událost, pokladna, POKRAČOVAT ===== */
+.fm-dock{min-height:64px;background:linear-gradient(90deg,rgba(var(--c1-rgb),.28),rgba(13,18,40,.96) 38%),#0d1228;border-top:1px solid var(--line-2);box-shadow:0 -10px 30px -12px rgba(0,0,0,.7)}
+.fm-dock-date{background:rgba(0,0,0,.25);clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);padding-right:1.8rem}
+.fm-go{display:flex;align-items:center;gap:.8rem;padding:0 1.4rem 0 2.2rem;min-width:180px;background:var(--acc);color:var(--acc-ink);font:italic 800 18px/1 'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;letter-spacing:.03em;clip-path:polygon(18px 0,100% 0,100% 100%,0 100%);transition:filter .15s}
+.fm-go:hover:not(:disabled){filter:brightness(1.1)}
+.fm-go:disabled{opacity:.6;cursor:not-allowed}
+.fm-go:focus-visible{outline:none;box-shadow:inset 0 0 0 3px #fff}
+.fm-brand{border-right:1px solid var(--line)}
+/* ===== Horní menu: sekce + podstránky ===== */
+.fm-secnav{background:#0d1228;border-bottom:1px solid var(--line)}
+.fm-sec{display:flex;flex:none;align-items:center;gap:.45rem;padding:.7rem .95rem .6rem;font:600 16px/1 'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#98a0c3;border-bottom:3px solid transparent;transition:color .15s,background-color .15s}
+.fm-sec:hover{color:#fff;background:rgba(255,255,255,.04)}
+.fm-sec svg{color:#6b7398}
+.fm-sec[aria-current=page]{color:#fff;border-color:var(--acc);background:linear-gradient(180deg,rgba(var(--c1-rgb),0),rgba(var(--c1-rgb),.22))}
+.fm-sec[aria-current=page] svg{color:var(--acc)}
+.fm-subtabs{background:rgba(255,255,255,.025);border-top:1px solid var(--line);border-bottom:0}
+.fm-subtabs>button{padding:8px 14px 6px;font-size:15px}
+.fm-iconb{display:grid;place-items:center;width:30px;height:30px;color:#cbd5e1}
+.fm-iconb:hover{background:rgba(255,255,255,.08);color:#fff}
+/* ===== Jednotná tlačítka: šikmý tvar, kondenzované písmo velkými písmeny, barva klubu ===== */
+.fm-root button[class*="px-"]:not(.text-left):not([role=tab]):not(.fm-sec):not(.fm-tile):not(.fm-iconb):not([class*="w-full"][class*="items-start"]){font-family:'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;letter-spacing:.045em;font-weight:600;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);padding-left:max(.9rem,1em);padding-right:max(.9rem,1em)}
+.fm-root button[class*="px-"].text-xs:not(.text-left):not([role=tab]){font-size:13px}
+.fm-root button[class*="px-"].text-sm:not(.text-left):not([role=tab]){font-size:15px}
+/* plné barevné → barva klubu (žlutá a červená zůstávají jako upozornění a nebezpečí) */
+.fm-root button.bg-emerald-500,.fm-root button.bg-emerald-400,.fm-root button.bg-emerald-600,.fm-root button.bg-sky-500,.fm-root button.bg-violet-500,.fm-root button.bg-violet-400{background:var(--acc) !important;color:var(--acc-ink) !important;box-shadow:none !important}
+.fm-root button.bg-emerald-500:hover:not(:disabled),.fm-root button.bg-sky-500:hover:not(:disabled),.fm-root button.bg-violet-500:hover:not(:disabled){filter:brightness(1.1)}
+/* jemně tónované (…/15, …/20 s rámečkem) → jednotný tón barvy klubu */
+.fm-root button[class*="-500/15"][class*="ring-1"]:not([class*="amber"]):not([class*="rose"]),.fm-root button[class*="-500/20"][class*="ring-1"]:not([class*="amber"]):not([class*="rose"]),.fm-root button[class*="-400/15"][class*="ring-1"]:not([class*="amber"]):not([class*="rose"]){background:rgba(var(--acc-rgb),.16) !important;color:#fff !important;--tw-ring-color:rgba(var(--acc-rgb),.45) !important}
+.fm-root button[class*="-500/15"][class*="ring-1"]:hover:not([class*="amber"]):not([class*="rose"]){background:rgba(var(--acc-rgb),.26) !important}
+/* neutrální (průhledné bílé, tmavé šedé, obrysové) → jednotné sekundární */
+.fm-root button[class*="px-"].bg-white\\/5:not(.text-left),.fm-root button[class*="px-"].bg-white\\/10:not(.text-left),.fm-root button[class*="px-"].bg-slate-800:not(.text-left),.fm-root button[class*="px-"].bg-slate-900:not(.text-left),.fm-root button[class*="px-"].bg-slate-800\\/70:not(.text-left){background:rgba(255,255,255,.07) !important;color:#e2e8f0}
+.fm-root button[class*="px-"].bg-white\\/5:hover:not(:disabled),.fm-root button[class*="px-"].bg-white\\/10:hover:not(:disabled),.fm-root button[class*="px-"].bg-slate-800:hover:not(:disabled){background:rgba(255,255,255,.13) !important}
+/* záložky a přepínače ve stránkách */
+.fm-root [role=tablist]:not(.fm-tabs)>button[role=tab],.fm-root [role=tablist]:not(.fm-tabs) button[role=tab]{font-family:'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.fm-root .fm-card [role=tablist]:not(.fm-tabs),.fm-root [role=tablist].rounded-xl{border-radius:0 !important}
 @keyframes fmPulse{0%,100%{opacity:1}50%{opacity:.3}}.fm-live{animation:fmPulse 1.2s ease-in-out infinite}
 @keyframes fmGoal{0%{background-color:rgba(52,211,153,.35)}100%{background-color:rgba(52,211,153,.07)}}.fm-goal{animation:fmGoal 1.8s ease-out}
 @keyframes fmTick{0%{transform:translateY(-3px);opacity:.4}100%{transform:none;opacity:1}}.fm-tick{animation:fmTick .14s ease-out}
@@ -8418,8 +8456,49 @@ const NAV = [
   { id: 'klub', label: 'Klub a finance', icon: Landmark },
   { id: 'editor', label: 'Editor', icon: Wrench },
 ];
-const PAGE_TITLE = { zpravy: 'Zprávy', site: 'Sociální sítě', editor: 'Editor hráčů a klubů', trenink: 'Trénink', mladez: 'Mládež – akademie', prehled: 'Domů', schranka: 'Schránka', kadr: 'Kádr', taktika: 'Taktika', rezerva: 'A-tým a B-tým', kalendar: 'Kalendář', liga: 'Soutěže', pohary: 'Soutěže', molcup: 'Soutěže', prestupy: 'Přestupy', klub: 'Klub a finance', zapas: 'Zápas' };
+const PAGE_TITLE = { prehled: 'Přehled', schranka: 'Pošta', zpravy: 'Novinky', site: 'Fanoušci', kadr: 'Soupiska', taktika: 'Sestava a taktika', trenink: 'Trénink', rezerva: 'A-tým a rezerva', mladez: 'Mládež', liga: 'Tabulky a rozpis', molcup: 'MOL Cup', pohary: 'Evropa', kalendar: 'Program', prestupy: 'Přestupy a skauting', klub: 'Klub a finance', editor: 'Editor hráčů a klubů', zapas: 'Zápas' };
 const TABS = NAV;
+/* Hlavní menu nahoře: sekce a jejich podstránky */
+const NAV_SECTIONS = [
+  { id: 'prehled', label: 'Přehled', icon: Home, tabs: [['prehled', 'Přehled']] },
+  { id: 'zpravy', label: 'Zprávy', icon: Inbox, tabs: [['schranka', 'Pošta'], ['zpravy', 'Novinky'], ['site', 'Fanoušci']] },
+  { id: 'tym', label: 'Tým', icon: Users, tabs: [['kadr', 'Soupiska'], ['taktika', 'Sestava a taktika'], ['trenink', 'Trénink'], ['rezerva', 'A-tým a rezerva'], ['mladez', 'Mládež']] },
+  { id: 'souteze', label: 'Soutěže', icon: Trophy, tabs: [['liga', 'Tabulky a rozpis'], ['molcup', 'MOL Cup'], ['pohary', 'Evropa'], ['kalendar', 'Program']] },
+  { id: 'trh', label: 'Trh', icon: ArrowLeftRight, tabs: [['prestupy', 'Přestupy a skauting']] },
+  { id: 'klub', label: 'Klub', icon: Landmark, tabs: [['klub', 'Klub a finance'], ['editor', 'Editor']] },
+];
+const sectionOf = (tab) => NAV_SECTIONS.find((x) => x.tabs.some(([k]) => k === tab)) || null;
+function SectionNav({ game, tab, setTab, match, unread, onRestart, onSettings, storageOk }) {
+  const live = match && match.teams && match.status !== 'finished';
+  const sec = tab === 'zapas' ? null : sectionOf(tab);
+  const last = useRef({});
+  if (sec) last.current[sec.id] = tab;
+  const go = (S) => setTab(last.current[S.id] || S.tabs[0][0]);
+  return (
+    <div className="fm-secnav shrink-0">
+      <div className="flex items-stretch gap-1 overflow-x-auto px-2 sm:px-3" role="navigation" aria-label="Hlavní navigace">
+        <button type="button" onClick={() => setTab('prehled')} className="fm-brand mr-2 flex shrink-0 items-center gap-2.5 py-1.5 pr-4 text-left" title="Přehled klubu">
+          <ClubBadge club={CLUB_BY_ID[game.clubId]} size="sm" />
+          <span className="hidden min-w-0 leading-tight md:block"><span className="fm-display block max-w-[14rem] truncate text-base font-bold uppercase italic text-white">{CLUB_BY_ID[game.clubId].nick || CLUB_BY_ID[game.clubId].name}</span><span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-slate-400">{LEAGUE_BY_ID[userLeague(game)].short} · {seasonLabel(game.season)}</span></span>
+        </button>
+        {match && <button type="button" onClick={() => setTab('zapas')} aria-current={tab === 'zapas' ? 'page' : undefined} className="fm-sec"><Swords className="h-4 w-4" />Zápas{live && <span className="fm-live h-2 w-2 rounded-full bg-rose-500" />}</button>}
+        {NAV_SECTIONS.map((S) => { const Icon = S.icon; const on = sec && sec.id === S.id; return (
+          <button key={S.id} type="button" onClick={() => go(S)} aria-current={on ? 'page' : undefined} className="fm-sec"><Icon className="h-4 w-4" />{S.label}{S.id === 'zpravy' && unread > 0 && <span className="fm-acc-bg px-1.5 text-xs font-bold tabular-nums">{unread}</span>}</button>
+        ); })}
+        <span className="ml-auto flex shrink-0 items-center gap-1 pl-2 text-xs text-slate-400">
+          <span className={`hidden items-center gap-1 sm:flex ${storageOk ? '' : 'text-amber-400'}`} title={storageOk ? 'Hra se automaticky ukládá do prohlížeče' : 'Prohlížeč nepovoluje ukládání'}><Save className="h-3.5 w-3.5" />{storageOk ? 'Uloženo' : 'Neukládá se'}</span>
+          <button type="button" onClick={onSettings} className="fm-iconb" title="Nastavení: měna, záloha a načtení hry" aria-label="Nastavení"><Settings2 className="h-4 w-4" /></button>
+          <button type="button" onClick={onRestart} className="fm-iconb" title="Začít novou kariéru" aria-label="Nová kariéra"><RotateCcw className="h-4 w-4" /></button>
+        </span>
+      </div>
+      {sec && sec.tabs.length > 1 && (
+        <div className="fm-tabs fm-subtabs px-2 sm:px-3" role="tablist" aria-label={sec.label}>
+          {sec.tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}{k === 'schranka' && unread > 0 ? ` (${unread})` : ''}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
 const navOn = (t, tab) => t.id === tab || (t.also && t.also.includes(tab));
 
 /* ---- Uložená hra jako soubor (záloha, přenos mezi prohlížeči) ---- */
@@ -8474,69 +8553,7 @@ function SettingsModal({ game, currency, onCurrency, onExport, onImport, storage
   );
 }
 
-function Sidebar({ game, tab, setTab, match, onRestart, onSettings, storageOk, unread }) {
-  const live = match && match.teams && match.status !== 'finished';
-  const items = match ? [{ id: 'zapas', label: 'Zápas', icon: Swords }, ...NAV] : NAV;
-  const L = LEAGUE_BY_ID[userLeague(game)];
-  return (
-    <aside className="fm-side fm-sidebar hidden h-full shrink-0 flex-col md:flex">
-      <div className="fm-topbar-h flex items-center gap-2 border-b border-white/5 px-3">
-        <span className="fm-acc-bg grid h-7 w-7 shrink-0 place-items-center rounded-lg shadow-lg"><Trophy className="h-4 w-4" /></span>
-        <div className="min-w-0 leading-tight">
-          <div className="fm-display truncate text-sm font-bold text-white">Fotbalový manažer</div>
-          <div className="truncate text-xs text-slate-400">{L.short} · {seasonLabel(game.season)}</div>
-        </div>
-      </div>
-      <nav className="fm-scroll flex-1 space-y-0.5 overflow-y-auto px-2 py-2.5" aria-label="Hlavní navigace">
-        {items.map((t) => {
-          const Icon = t.icon;
-          const on = navOn(t, tab);
-          return (
-            <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-current={on ? 'page' : undefined} className={`fm-nav flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-semibold transition-colors ${on ? 'fm-nav-on' : ''}`}>
-              <Icon className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{t.label}</span>
-              {t.id === 'schranka' && unread > 0 && <span className="fm-acc-bg rounded-full px-1.5 text-xs font-bold tabular-nums">{unread}</span>}
-              {t.id === 'zapas' && live && <span className="fm-live h-2 w-2 rounded-full bg-rose-500" />}
-            </button>
-          );
-        })}
-      </nav>
-      <div className="border-t border-white/10 p-2 text-xs text-slate-400">
-        <button type="button" onClick={() => setTab('klub')} className="flex w-full items-center gap-2 rounded-lg p-1.5 text-left hover:bg-white/5" title="Profil trenéra">
-          <span className="fm-acc-bg grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold">{initials(game.managerName)}</span>
-          <span className="min-w-0"><span className="block truncate font-semibold text-slate-200">{game.managerName}</span><span className="block truncate">{specOf(game).label}</span></span>
-        </button>
-        <div className="mt-1 flex items-center justify-between gap-1 px-1">
-          <span className={`flex items-center gap-1 ${storageOk ? '' : 'text-amber-400'}`} title={storageOk ? 'Hra se automaticky ukládá do prohlížeče' : 'Prohlížeč nepovoluje ukládání'}><Save className="h-3.5 w-3.5" />{storageOk ? 'Uloženo' : 'Neukládá se'}</span>
-          <span className="flex items-center gap-0.5">
-            <button type="button" onClick={onSettings} className="flex items-center rounded-md p-1 text-slate-300 hover:bg-white/10" title="Nastavení: měna, záloha a načtení hry" aria-label="Nastavení"><Settings2 className="h-3.5 w-3.5" /></button>
-            <button type="button" onClick={onRestart} className="flex items-center gap-1 rounded-md px-1.5 py-1 text-slate-300 hover:bg-white/10" title="Začít novou kariéru"><RotateCcw className="h-3.5 w-3.5" />Nová</button>
-          </span>
-        </div>
-      </div>
-    </aside>
-  );
-}
 
-function MobileNav({ tab, setTab, match, unread }) {
-  const live = match && match.teams && match.status !== 'finished';
-  const items = match ? [{ id: 'zapas', label: 'Zápas', icon: Swords }, ...NAV] : NAV;
-  return (
-    <nav className="fm-scroll flex shrink-0 gap-1 overflow-x-auto border-b border-white/10 bg-slate-950/90 px-2 py-1.5 md:hidden" aria-label="Hlavní navigace">
-      {items.map((t) => {
-        const Icon = t.icon;
-        const on = navOn(t, tab);
-        return (
-          <button key={t.id} type="button" onClick={() => setTab(t.id)} className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${on ? 'fm-acc-bg' : 'text-slate-300 hover:bg-white/5'}`}>
-            <Icon className="h-4 w-4" />{t.label}
-            {t.id === 'schranka' && unread > 0 && <span className={`rounded-full px-1 text-xs font-bold ${on ? 'bg-black/20' : 'fm-acc-bg'}`}>{unread}</span>}
-            {t.id === 'zapas' && live && <span className="fm-live h-2 w-2 rounded-full bg-rose-500" />}
-          </button>
-        );
-      })}
-    </nav>
-  );
-}
 
 function TopBar({ game, tab, setTab, match, shownDate, onContinue, advancing }) {
   const club = CLUB_BY_ID[game.clubId];
@@ -8547,43 +8564,40 @@ function TopBar({ game, tab, setTab, match, shownDate, onContinue, advancing }) 
   let label = 'POKRAČOVAT';
   let sub = '';
   if (advancing) { label = 'POKRAČUJI…'; sub = 'Den po dni ke zápasu'; } else if (game.gameOver) { label = 'KONEC KARIÉRY'; } else if (match && match.status !== 'finished') { label = match.status === 'pre' ? 'NA ZÁPAS' : 'ZPĚT K ZÁPASU'; sub = 'Zápas čeká'; } else if (match) { label = 'POKRAČOVAT'; sub = 'Dokončit zápas'; } else if (game.seasonOver) { label = 'NOVÁ SEZÓNA'; sub = `Start ${seasonLabel(game.season + 1)}`; } else if (ev && dayCount !== null && dayCount <= 0) { label = ev.kind === 'league' ? 'ZÁPASOVÝ DEN' : ev.kind === 'fr' ? 'PŘÁTELÁK DNES' : ev.kind === 'pre' ? 'TURNAJ DNES' : 'POHÁROVÝ VEČER'; sub = ev.opp ? `vs ${CLUB_BY_ID[ev.opp].nick}` : 'volné kolo'; } else if (ev && dayCount !== null) { sub = ev.opp ? `${CLUB_BY_ID[ev.opp].nick} za ${dayCount} ${plural(dayCount, 'den', 'dny', 'dní')}` : `kolo za ${dayCount} ${plural(dayCount, 'den', 'dny', 'dní')}`; }
+  const opp = ev && ev.opp ? CLUB_BY_ID[ev.opp] : null;
+  const showGo = !(tab === 'zapas' && match && match.status !== 'finished');
   return (
-    <header className="fm-topbar fm-topbar-h z-30 flex shrink-0 items-center gap-2.5 px-3 sm:gap-4 sm:px-4">
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        <ClubBadge club={club} size="md" />
-        <div className="hidden min-w-0 leading-tight sm:block">
-          <div className="flex min-w-0 items-baseline gap-2">
-            <span className="fm-display truncate text-lg font-bold text-white">{club.name}</span>
-            <span className="hidden shrink-0 text-sm font-semibold text-slate-400 sm:inline">/ {PAGE_TITLE[tab] || 'Domů'}</span>
+    <footer className="fm-dock z-30 flex shrink-0 items-stretch" aria-label="Ovládání hry">
+      <div className="fm-dock-date flex shrink-0 flex-col justify-center px-3 sm:px-5">
+        <div key={shownDate} className="fm-tick fm-display whitespace-nowrap text-xl font-bold uppercase italic leading-none text-white sm:text-2xl"><span className="hidden sm:inline">{fmtDateCz(shownDate)}</span><span className="sm:hidden">{fmtDateCz(shownDate, true)}</span></div>
+        <div className="mt-1 hidden truncate text-xs font-semibold uppercase tracking-wider text-slate-400 sm:block">{seasonPhase(game).label}</div>
+      </div>
+      <div className="flex min-w-0 flex-1 items-center gap-4 overflow-hidden px-3">
+        {live && tab !== 'zapas' ? (
+          <button type="button" onClick={() => setTab('zapas')} className="flex min-w-0 items-center gap-2 bg-rose-500/15 px-3 py-1.5 text-sm font-semibold tabular-nums text-rose-100 ring-1 ring-rose-400/40">
+            <span className="fm-live h-2 w-2 rounded-full bg-rose-500" />{match.teams.home.short} {match.score.home}:{match.score.away} {match.teams.away.short} · {match.status === 'halftime' ? 'poločas' : clockOf(match)}
+          </button>
+        ) : ev && ev.kind !== 'season' && ev.kind !== 'wait' ? (
+          <div className="flex min-w-0 items-center gap-2.5">
+            {opp && <ClubBadge club={opp} size="sm" />}
+            <div className="min-w-0 leading-tight">
+              <div className="truncate text-xs font-semibold uppercase tracking-wider text-slate-400">Další: {ev.label}</div>
+              <div className="fm-display truncate text-base font-bold uppercase text-white">{opp ? `${opp.nick || opp.name} · ${ev.neutral ? 'neutrální hřiště' : ev.home ? 'doma' : 'venku'}` : 'Volné kolo'}{dayCount !== null ? <span className="ml-2 text-slate-400">{dayCount <= 0 ? 'dnes' : `za ${dayCount} ${plural(dayCount, 'den', 'dny', 'dní')}`}</span> : null}</div>
+            </div>
           </div>
-          <div className="truncate text-xs text-slate-400">{LEAGUE_BY_ID[userLeague(game)].short} · {seasonLabel(game.season)} · {seasonPhase(game).label}</div>
+        ) : <div className="fm-display truncate text-base font-bold uppercase text-slate-300">{ev ? ev.label : ''}</div>}
+        <div className="ml-auto hidden shrink-0 items-center gap-5 lg:flex">
+          <div className="leading-tight"><div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Pokladna</div><div className={`fm-display text-lg font-bold tabular-nums ${game.balance < 0 ? 'text-rose-300' : 'text-white'}`}>{fmtMoney(game.balance)}</div></div>
+          <div className="w-28 leading-tight" title={`Spokojenost vedení: ${bi.label}`}><div className="flex justify-between text-xs"><span className="font-semibold uppercase tracking-wider text-slate-400">Vedení</span><span className={`font-bold tabular-nums ${bi.cls}`}>{Math.round(game.board)} %</span></div><div className="mt-1.5"><Bar value={game.board} cls={bi.bar} track="bg-white/10" /></div></div>
         </div>
       </div>
-      {live && tab !== 'zapas' && (
-        <button type="button" onClick={() => setTab('zapas')} className="hidden shrink-0 items-center gap-2 rounded-lg border border-rose-400/40 bg-rose-500/15 px-2.5 py-1 text-sm font-semibold tabular-nums text-rose-100 xl:flex">
-          <span className="fm-live h-2 w-2 rounded-full bg-rose-500" />{match.teams.home.short} {match.score.home}:{match.score.away} {match.teams.away.short} · {match.status === 'halftime' ? 'poločas' : clockOf(match)}
+      {showGo && (
+        <button type="button" onClick={onContinue} disabled={advancing || game.gameOver} className="fm-go">
+          <span className="flex flex-col items-start leading-none"><span className="text-lg sm:text-2xl">{label}</span>{sub && <span className="mt-1 hidden text-xs font-semibold normal-case tracking-normal opacity-75 sm:block">{sub}</span>}</span>
+          <ChevronsRight className="h-6 w-6" />
         </button>
       )}
-      <div className="hidden shrink-0 items-center gap-4 border-r border-white/10 pr-4 lg:flex">
-        <div className="text-right leading-tight">
-          <div className="text-xs text-slate-400">Pokladna</div>
-          <div className={`fm-display text-base font-bold tabular-nums ${game.balance < 0 ? 'text-rose-300' : 'text-white'}`}>{fmtMoney(game.balance)}</div>
-        </div>
-        <div className="w-28 leading-tight" title={`Spokojenost vedení: ${bi.label}`}>
-          <div className="flex justify-between text-xs"><span className="text-slate-400">Vedení</span><span className={`font-bold tabular-nums ${bi.cls}`}>{Math.round(game.board)} %</span></div>
-          <div className="mt-1.5"><Bar value={game.board} cls={bi.bar} track="bg-white/10" /></div>
-        </div>
-      </div>
-      <div className="min-w-0 shrink-0 text-right leading-tight">
-        <div key={shownDate} className="fm-tick fm-display whitespace-nowrap text-base font-bold tabular-nums text-white"><span className="hidden sm:inline">{fmtDateCz(shownDate)}</span><span className="sm:hidden">{fmtDateCz(shownDate, true)}</span></div>
-        <div className="hidden truncate text-xs text-slate-400 sm:block" style={{ maxWidth: 190 }}>{sub || 'Herní datum'}</div>
-      </div>
-      {!(tab === 'zapas' && match && match.status !== 'finished') && (
-        <button type="button" onClick={onContinue} disabled={advancing || game.gameOver} className="fm-continue fm-display flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-base font-bold tracking-wide sm:h-10 sm:px-4 sm:text-lg">
-          <span className="hidden sm:inline">{label}</span><span className="sm:hidden">{label.split(' ')[0]}</span><ChevronsRight className="h-5 w-5" />
-        </button>
-      )}
-    </header>
+    </footer>
   );
 }
 
@@ -9289,12 +9303,12 @@ function HomeTiles({ game, setTab }) {
   const S = game.social;
   const tag = S && Object.entries(S.tags || {}).sort((a, b) => b[1] - a[1])[0];
   const T = [
-    { id: 'schranka', t: 'Schránka', d: `${unread} nepřečtených`, big: unread, alert: act ? `${act} čeká na tebe` : '' },
+    { id: 'schranka', t: 'Pošta', d: `${unread} nepřečtených`, big: unread, alert: act ? `${act} čeká na tebe` : '' },
     { id: 'kadr', t: 'Kádr', d: `${(game.players[game.clubId] || []).length} hráčů${inj ? ` · ${inj} zraněn${inj === 1 ? 'ý' : 'í'}` : ''}`, big: (game.players[game.clubId] || []).length },
     { id: 'prestupy', t: 'Přestupy', d: bids ? `${bids} rozjednan${bids === 1 ? 'ý' : 'é'}` : transferWindow(game).open ? 'Okno je otevřené' : 'Okno je zavřené', big: bids || '⇄' },
     { id: 'mladez', t: 'Mládež', d: game.academy && game.academy.cats ? game.academy.cats.join(' · ') : 'Akademie', big: game.academy && game.academy.cats ? game.academy.cats[0] : 'U' },
-    { id: 'zpravy', t: 'Zprávy', d: 'Liga, klub, přestupy, svět', big: '¶' },
-    { id: 'site', t: 'Sociální sítě', d: S ? `Nálada fanoušků ${Math.round(S.mood)} %` : 'Co se o nás píše', big: '#', alert: tag ? tag[0] : '' },
+    { id: 'zpravy', t: 'Novinky', d: 'Liga, přestupy, svět', big: '¶' },
+    { id: 'site', t: 'Fanoušci', d: S ? `Nálada fanoušků ${Math.round(S.mood)} %` : 'Co se o nás píše', big: '#', alert: tag ? tag[0] : '' },
   ];
   return (
     <nav aria-label="Rychlé sekce" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
@@ -9333,7 +9347,7 @@ function Dashboard({ game, table, match, onPlay, onFixLineup, onNewSeason, onRea
   );
 }
 
-const INBOX_FILTERS = [{ value: 'vse', label: 'Vše' }, { value: 'akce', label: 'Čeká na mě' }, { value: 'kariera', label: 'Kariéra' }, { value: 'skaut', label: 'Skauting' }, { value: 'media', label: 'Média' }, { value: 'vedeni', label: 'Vedení' }, { value: 'liga', label: 'Soutěže' }, { value: 'zraneni', label: 'Zdravotní' }, { value: 'prestupy', label: 'Přestupy' }, { value: 'kadr', label: 'Kádr' }, { value: 'finance', label: 'Finance' }];
+const INBOX_FILTERS = [{ value: 'vse', label: 'Vše' }, { value: 'akce', label: 'Čeká na mě' }, { value: 'vedeni', label: 'Vedení' }, { value: 'kadr', label: 'Hráči a kabina' }, { value: 'prestupy', label: 'Přestupy' }, { value: 'skaut', label: 'Skauting' }, { value: 'liga', label: 'Soutěže' }, { value: 'media', label: 'Média' }, { value: 'zraneni', label: 'Zdravotní' }, { value: 'finance', label: 'Finance' }, { value: 'kariera', label: 'Kariéra' }];
 const needsAction = (m) => !!((m.talk && m.talk.status === 'pending') || (m.job && m.job.status === 'pending') || (m.offer && m.offer.status === 'pending') || (m.press && m.press.status === 'pending') || (m.youthDec && m.youthDec.status === 'pending'));
 const msgMatch = (m, f) => f === 'vse' || (f === 'akce' ? needsAction(m) : m.type === f || (f === 'prestupy' && m.type === 'nabidka'));
 
@@ -9830,9 +9844,6 @@ function ClubScreen({ game, setTab, act, onSettings }) {
   );
 }
 
-function CompSwitch({ tab, setTab }) {
-  return <div className="mb-4 max-w-md"><Segmented options={[{ value: 'liga', label: 'Liga a rozpis' }, { value: 'molcup', label: 'MOL Cup' }, { value: 'pohary', label: 'Evropské poháry' }]} value={tab} onChange={setTab} /></div>;
-}
 
 /* ==========================================================================
    KÁDR A TAKTIKA
@@ -11479,7 +11490,7 @@ function SocialScreen({ game }) {
 }
 
 /* ---- Zprávy: liga, klub, přestupy, svět ---- */
-const NEWS_TABS = [['liga', 'Liga'], ['klub', 'Klub'], ['prestupy', 'Přestupy'], ['svet', 'Svět']];
+const NEWS_TABS = [['liga', 'Liga'], ['prestupy', 'Přestupy'], ['svet', 'Svět']];
 function newsItems(game, table, tab) {
   const out = [];
   const me = game.clubId; const nick = (id) => (CLUB_BY_ID[id] ? CLUB_BY_ID[id].nick || CLUB_BY_ID[id].name : id === null ? 'bez klubu' : id);
@@ -11504,9 +11515,6 @@ function newsItems(game, table, tab) {
     out.push(...leagueFeature(lgId, L ? L.full : 'Liga'));
     const mine = (table || []).find((r) => r.id === me);
     if (mine && mine.p) out.push({ id: 'me', title: `${nick(me)} na ${mine.pos}. místě`, sub: L ? L.full : '', club: me, hero: CLUB_BY_ID[me].name, stats: [['Body', mine.pts], ['Výhry', mine.w], ['Remízy', mine.d], ['Prohry', mine.l], ['Skóre', `${mine.gf}:${mine.ga}`]] });
-    (game.inbox || []).filter((m) => m.type === 'liga').slice(0, 8).forEach((m) => out.push({ id: m.id, title: m.title, sub: m.date ? fmtDateCz(m.date, true) : '', club: me, body: m.body }));
-  } else if (tab === 'klub') {
-    (game.inbox || []).filter((m) => ['kadr', 'vedeni', 'media', 'prestupy'].includes(m.type)).slice(0, 14).forEach((m) => out.push({ id: m.id, title: m.title, sub: m.date ? fmtDateCz(m.date, true) : '', club: me, body: m.body }));
   } else if (tab === 'prestupy') {
     (game.tnews || []).slice(0, 24).forEach((t, i) => out.push({ id: `t${i}`, title: `${t.name}: ${nick(t.from)} → ${nick(t.to)}`, sub: t.date ? fmtDateCz(t.date, true) : '', club: t.to, hero: t.name, stats: [['Odkud', nick(t.from)], ['Kam', nick(t.to)], ['Věk', t.age], ['CA', t.ovr], ['Částka', t.fee ? fmtMoney(t.fee) : 'zdarma']] }));
     if (!out.length) out.push({ id: 'none', title: 'Zatím žádné přestupy', sub: 'Přestupy mezi kluby probíhají v přestupních oknech.', body: 'Až se kluby začnou posilovat, objeví se tady.' });
@@ -15723,13 +15731,10 @@ export default function FotbalovyManazer() {
       ) : (
         <>
           <div className="flex h-full">
-          <Sidebar game={game} tab={tab} setTab={setTab} match={match} onRestart={restart} onSettings={() => setSettingsOpen(true)} storageOk={storageOk} unread={unread} />
           <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar game={game} tab={tab} setTab={setTab} match={match} shownDate={shownDate} onContinue={() => onContinue(false)} advancing={advancing} />
-          <MobileNav tab={tab} setTab={setTab} match={match} unread={unread} />
+          <SectionNav game={game} tab={tab} setTab={setTab} match={match} unread={unread} onRestart={restart} onSettings={() => setSettingsOpen(true)} storageOk={storageOk} />
           <main className={`fm-scroll min-h-0 flex-1 overflow-y-auto p-3 ${FILL_TABS.has(tab) ? 'lg:overflow-hidden' : ''}`}>
           <div key={currency} className={FILL_TABS.has(tab) ? 'lg:h-full' : 'mx-auto max-w-screen-2xl'}>
-            {(tab === 'liga' || tab === 'pohary' || tab === 'molcup') && <CompSwitch tab={tab} setTab={setTab} />}
             {tab === 'schranka' && <InboxScreen game={game} sel={inboxSel} setSel={setInboxSel} onTalk={(id, i) => act((g) => respondTalk(g, id, i))} onRead={(id) => act((g) => { const m = g.inbox.find((x) => x.id === id); if (m) m.read = true; })} onOffer={(id, accept) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondOffer(g, id, accept)); }} onNegotiate={(id, pct) => { if (locked) { notify('Během zápasu nelze vyjednávat.', 'error'); return; } act((g) => negotiateOffer(g, id, pct)); }} onPress={(id, idx) => act((g) => respondPress(g, id, idx))} onYouthDec={(mid, pid, a) => { if (locked) { notify('Během zápasu nelze měnit smlouvy.', 'error'); return; } act((g) => youthDecide(g, mid, pid, a)); }} onJob={(id, a) => { if (locked) { notify('Během zápasu nelze měnit angažmá.', 'error'); return; } act((g) => respondJob(g, id, a)); }} onScout={(rid, dest) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => buyScouted(g, rid, dest)); }} onScoutDismiss={(rid) => act((g) => dismissReport(g, rid))} locked={locked} />}
             {tab === 'klub' && <ClubScreen game={game} setTab={setTab} act={act} onSettings={() => setSettingsOpen(true)} />}
             {tab === 'taktika' && <TacticsScreen game={game} act={act} locked={locked} notify={notify} />}
@@ -15765,6 +15770,7 @@ export default function FotbalovyManazer() {
           </div>
           {!FILL_TABS.has(tab) && <footer className="mx-auto max-w-screen-2xl px-1 pb-1 pt-5 text-xs text-slate-500">Kluby a soutěže podle ročníku 2026/27 (složení nižších soutěží v zahraničí je orientační). Celé skutečné soupisky mají kluby české 1. a 2. ligy a vybrané evropské kluby, u dalších klubů jsou skuteční klíčoví hráči a zbytek kádru je generovaný; hodnocení hráčů (CA) je herní odhad. Hráče i kluby (jména, atributy, vzhled, loga) lze upravit v Editoru. Postup se automaticky ukládá do tohoto prohlížeče.</footer>}
           </main>
+          <TopBar game={game} tab={tab} setTab={setTab} match={match} shownDate={shownDate} onContinue={() => onContinue(false)} advancing={advancing} />
           </div>
           </div>
         </>
