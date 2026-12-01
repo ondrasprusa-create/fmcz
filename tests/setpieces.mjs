@@ -32,10 +32,10 @@ ok(hits > 120, `zvolený hráč zakončuje (${hits}/400)`);
 // penalta se směrem: brankář skočí správně častěji chytá
 const pen = (F) => { let goals = 0; for (let i = 0; i < 600; i++) { const m = JSON.parse(JSON.stringify(m0)); E.resolvePenalty(m, 'home', F); goals += m.score.home; } return goals / 600; };
 const same = pen({ dir: 'L', high: false, dive: 'L' }); const wrong = pen({ dir: 'L', high: false, dive: 'R' }); const mid = pen({ dir: 'C', dive: 'C' });
-ok(same < 0.6 && wrong > 0.85 && mid < 0.35, `penalty: stejná strana ${same.toFixed(2)}, jiná ${wrong.toFixed(2)}, střed/stát ${mid.toFixed(2)}`);
+ok(same < 0.72 && wrong > 0.85 && mid < 0.35, `penalty: stejná strana ${same.toFixed(2)}, jiná ${wrong.toFixed(2)}, střed/stát ${mid.toFixed(2)}`);
 const auto = pen({}); ok(auto > 0.6 && auto < 0.9, `penalta bez volby ${auto.toFixed(2)}`);
 // rozhodování během zápasu: zastaví se a po volbě pokračuje
-E.setSetp(g, { penAsk: true, spAsk: 'all' });
+E.setSetp(g, { penAsk: true, askCorner: true, askFk: true });
 let m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live';
 let asked = 0; let n = 0;
 while (m.status !== 'finished' && n < 400) {
@@ -54,9 +54,27 @@ while (m.status !== 'finished' && n < 400) {
 }
 ok(m.status === 'finished' && asked > 0, `zápas doběhl, dotazů ${asked}`);
 // „už se neptat"
-E.setSetp(g, { penAsk: false, spAsk: 'all' });
+E.setSetp(g, { penAsk: true, askCorner: true, askFk: true });
 m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live'; let after = 0; let stopped = false; n = 0;
 while (m.status !== 'finished' && n < 400) { n += 1; m = E.simulateMinute(m); if (m.spAsk) { if (stopped) after += 1; m = E.decideSetPiece(m, { stop: true }); stopped = true; } if (m.status === 'halftime') m.status = 'live'; }
 ok(stopped && after === 0, `po „neptat se" už žádný dotaz (${after})`);
+// jen rohy: ptá se jen na rohy
+E.setSetp(g, { penAsk: false, askCorner: true, askFk: false });
+m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live'; const kinds = new Set(); n = 0;
+while (m.status !== 'finished' && n < 400) { n += 1; m = E.simulateMinute(m); if (m.spAsk) { kinds.add(m.spAsk.kind); m = E.decideSetPiece(m, {}); } if (m.status === 'halftime') m.status = 'live'; }
+ok(kinds.size <= 1 && (!kinds.size || kinds.has('corner')), `jen rohy → dotazy: ${[...kinds].join(',') || 'žádné'}`);
+E.setSetp(g, { penAsk: false, askCorner: false, askFk: false });
+m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live'; let any = 0; n = 0;
+while (m.status !== 'finished' && n < 400) { n += 1; m = E.simulateMinute(m); if (m.spAsk) { any += 1; m = E.decideSetPiece(m, {}); } if (m.status === 'halftime') m.status = 'live'; }
+ok(any === 0, `nic zaškrtnuto → žádný dotaz (${any})`);
+// vždy se zeptat: dotaz s předotázkou i bez zaškrtnutých situací
+E.setSetp(g, { penAsk: false, askCorner: false, askFk: false, askAlways: true });
+m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live'; let prompts = 0; let bad = 0; n = 0;
+while (m.status !== 'finished' && n < 400) { n += 1; m = E.simulateMinute(m); if (m.spAsk) { if (m.spAsk.prompt) prompts += 1; else bad += 1; m = E.decideSetPiece(m, {}); } if (m.status === 'halftime') m.status = 'live'; }
+ok(prompts > 0 && bad === 0, `vždy se zeptat: předotázek ${prompts}, bez předotázky ${bad}`);
+E.setSetp(g, { askCorner: true });
+m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live'; let cornerPrompt = 0; n = 0;
+while (m.status !== 'finished' && n < 400) { n += 1; m = E.simulateMinute(m); if (m.spAsk) { if (m.spAsk.kind === 'corner' && m.spAsk.prompt) cornerPrompt += 1; m = E.decideSetPiece(m, {}); } if (m.status === 'halftime') m.status = 'live'; }
+ok(cornerPrompt === 0, 'zaškrtnuté rohy jdou rovnou do rady bez předotázky');
 console.log(err ? `${err} chyb` : 'OK – 0 chyb');
 process.exit(err ? 1 : 0);

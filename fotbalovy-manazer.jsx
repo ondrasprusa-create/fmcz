@@ -898,7 +898,9 @@ const SP_MATCH = {
   stred: { zona: 1.05, clovek: 1.03, kombinace: 0.94 },
   kratce: { zona: 1.08, clovek: 1.1, kombinace: 0.96 },
 };
-const DEFAULT_SETP = { corner: 'zadni', fk: 'auto', def: 'kombinace', back: 3, ck: null, fkt: null, pk: null, routines: [], posts: 1, up: 0, penAsk: false, spAsk: 'off' };
+const DEFAULT_SETP = { corner: 'zadni', fk: 'auto', def: 'kombinace', back: 3, ck: null, fkt: null, pk: null, routines: [], posts: 1, up: 0, penAsk: false, spAsk: 'off', askCorner: null, askFk: null, askAlways: false };
+// radit hráčům: přímé kopy, rohy, penalty (askCorner/askFk null = převzít ze staršího spAsk)
+const spAdvice = (sp) => ({ fk: sp.askFk ?? sp.spAsk === 'all', corner: sp.askCorner ?? (sp.spAsk === 'all' || sp.spAsk === 'corner'), pen: !!sp.penAsk });
 const setpOfG = (g) => ({ ...DEFAULT_SETP, ...((g && g.setp) || {}) });
 const setpOf = (T) => ({ ...DEFAULT_SETP, ...((T && T.setp) || {}) });
 function aiSetp(clubId) {
@@ -910,7 +912,8 @@ function setSetp(g, patch) {
   if (![2, 3, 4].includes(+g.setp.back)) g.setp.back = 3; else g.setp.back = +g.setp.back;
   g.setp.posts = clamp(Math.round(+g.setp.posts || 0), 0, 2); g.setp.up = clamp(Math.round(+g.setp.up || 0), 0, 2);
   if (!['off', 'corner', 'all'].includes(g.setp.spAsk)) g.setp.spAsk = 'off';
-  g.setp.penAsk = !!g.setp.penAsk;
+  g.setp.penAsk = !!g.setp.penAsk; g.setp.askAlways = !!g.setp.askAlways;
+  { const A = spAdvice(g.setp); g.setp.askCorner = A.corner; g.setp.askFk = A.fk; g.setp.spAsk = A.corner && A.fk ? 'all' : A.corner ? 'corner' : 'off'; }
   return { ok: 'Standardní situace nastaveny.' };
 }
 // skóre exekutorů (bez brankářů)
@@ -5262,8 +5265,9 @@ const SP_SHARE = 0.2;
 function wantAsk(m, side, kind) {
   const us = m.userSide; if (!us || m.silent || m.instant || !m.teams[us]) return false;
   const sp = setpOf(m.teams[us]);
-  if (kind === 'pen') return !!sp.penAsk;
-  return side === us && (sp.spAsk === 'all' || (sp.spAsk === 'corner' && kind === 'corner'));
+  const A = spAdvice(sp);
+  if (kind === 'pen') return A.pen || !!sp.askAlways;
+  return side === us && ((kind === 'corner' ? A.corner : A.fk) || !!sp.askAlways);
 }
 function resolveSetPiece(m, side, F = null) {
   const T = m.teams[side]; const os = other(side); const O = m.teams[os];
@@ -5501,9 +5505,9 @@ function stepMinute(m) {
   const chance = clamp(0.25 * Math.pow(ratio, 1.15) * STYLES[T.style].att * STYLES[O.style].conc * (1 + Math.min(0.08, offs * 0.04) + fast) * tacF * exK, 0.04, 0.6) * (stoppage ? 0.6 : 1);
   const roll = rnd();
   if (forced) { if (forced.kind === 'pen') resolvePenalty(m, side, forced); else resolveSetPiece(m, side, forced); }
-  else if (roll < 0.0032 * (stoppage ? 0.6 : 1)) { if (wantAsk(m, side, 'pen')) { m.spAsk = { kind: 'pen', side }; return m; } resolvePenalty(m, side); }
+  else if (roll < 0.0032 * (stoppage ? 0.6 : 1)) { if (wantAsk(m, side, 'pen')) { m.spAsk = { kind: 'pen', side, prompt: !spAdvice(setpOf(m.teams[m.userSide])).pen }; return m; } resolvePenalty(m, side); }
   else if (roll < chance) {
-    if (rnd() < SP_SHARE) { const kind = rnd() < 0.32 ? 'fk' : 'corner'; if (wantAsk(m, side, kind)) { m.spAsk = { kind, side }; return m; } resolveSetPiece(m, side, { kind }); } else resolveShot(m, side);
+    if (rnd() < SP_SHARE) { const kind = rnd() < 0.32 ? 'fk' : 'corner'; if (wantAsk(m, side, kind)) { m.spAsk = { kind, side, prompt: !spAdvice(setpOf(m.teams[m.userSide]))[kind] }; return m; } resolveSetPiece(m, side, { kind }); } else resolveShot(m, side);
   }
   else {
     filler(m, side);
@@ -5566,7 +5570,7 @@ function decideSetPiece(prev, choice) {
   if (!prev || !prev.spAsk) return prev;
   const ask = prev.spAsk;
   const base = { ...prev, spAsk: null, paused: false, freeze: false, spForce: { ...(choice || {}), kind: ask.kind, side: ask.side } };
-  if (choice && choice.stop) { const c = clone(base); const U = c.teams[c.userSide]; U.setp = { ...setpOf(U), ...(ask.kind === 'pen' ? { penAsk: false } : { spAsk: 'off' }) }; return simulateMinute(c); }
+  if (choice && choice.stop) { const c = clone(base); const U = c.teams[c.userSide]; U.setp = { ...setpOf(U), penAsk: false, askCorner: false, askFk: false, spAsk: 'off', askAlways: false }; return simulateMinute(c); }
   return simulateMinute(base);
 }
 
@@ -11934,6 +11938,50 @@ function RoutineList({ kind, sp, list, locked, onEdit, act }) {
     </div>
   );
 }
+/* Tabulka „Radit hráčům“: přímé kopy, rohy, penalty + vše / nic */
+const ADVICE_ROWS = [
+  ['fk', 'askFk', 'Radit hráčům při standardkách', 'Přímé kopy: zápas se zastaví a vybereš střelu, centr nebo rozehrávku, kam míč poletí a kdo kope.'],
+  ['corner', 'askCorner', 'Radit hráčům při rozích', 'Vybereš variantu, místo ve vápně, kdo kope, na koho a kdo blokuje brankáře.'],
+  ['pen', 'penAsk', 'Radit hráčům při penaltách', 'Určíš, kam se kope, nebo kam skočí náš brankář.'],
+];
+function AdviceTable({ sp, locked, set }) {
+  const A = spAdvice(sp);
+  const all = ADVICE_ROWS.every(([k]) => A[k]); const none = ADVICE_ROWS.every(([k]) => !A[k]);
+  const setAll = (v) => set({ askFk: v, askCorner: v, penAsk: v });
+  return (
+    <div className="overflow-hidden rounded-lg border border-white/10" data-advice>
+      <table className="w-full text-sm">
+        <thead className="bg-white/[0.04]">
+          <tr>
+            <th className={`${thCls} pl-3`}>Během zápasu</th>
+            <th className={`${thCls} w-24 text-center`}>
+              <label className="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" disabled={locked} checked={all} ref={(el) => { if (el) el.indeterminate = !all && !none; }} onChange={(e) => setAll(e.target.checked)} className="h-4 w-4 accent-emerald-500" aria-label="Radit hráčům ve všem" />Vše</label>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-white/5">
+          {ADVICE_ROWS.map(([k, key, label, hint]) => (
+            <tr key={k} className="hover:bg-white/[0.03]">
+              <td className="px-3 py-2"><label htmlFor={`adv-${k}`} className="block cursor-pointer"><span className="block font-semibold text-slate-200">{label}</span><span className="block text-xs text-slate-500">{hint}</span></label></td>
+              <td className="px-2 py-2 text-center"><input id={`adv-${k}`} type="checkbox" disabled={locked} checked={A[k]} onChange={(e) => set({ [key]: e.target.checked })} className="h-5 w-5 accent-emerald-500" /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <label className="flex cursor-pointer items-center justify-between gap-2 border-t border-white/10 bg-amber-500/[0.06] px-3 py-2 hover:bg-amber-500/10">
+        <span className="min-w-0"><span className="block font-semibold text-slate-200">Vždy se zeptat, jestli chci radit</span><span className="block text-xs text-slate-500">Při každé standardce a penaltě se hra nejdřív zeptá, jestli chceš radit, nebo to necháš na hráčích.</span></span>
+        <input type="checkbox" disabled={locked} checked={!!sp.askAlways} onChange={(e) => set({ askAlways: e.target.checked })} className="h-5 w-5 shrink-0 accent-emerald-500" data-askalways />
+      </label>
+      <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-white/[0.02] px-3 py-1.5 text-xs text-slate-500">
+        <span>Zaškrtnuté situace zastaví zápas a rozhodneš za hráče.</span>
+        <span className="flex gap-1">
+          <button type="button" disabled={locked || all} onClick={() => setAll(true)} className="rounded px-2 py-0.5 font-semibold text-slate-300 hover:bg-white/10 disabled:opacity-40">Vše</button>
+          <button type="button" disabled={locked || none} onClick={() => setAll(false)} className="rounded px-2 py-0.5 font-semibold text-slate-300 hover:bg-white/10 disabled:opacity-40">Nic</button>
+        </span>
+      </div>
+    </div>
+  );
+}
 function SetPiecesPanel({ game, act, locked }) {
   const sp = setpOfG(game);
   const [edit, setEdit] = useState(null);
@@ -12006,15 +12054,7 @@ function SetPiecesPanel({ game, act, locked }) {
       </section>
       <section className={`${cardCls} space-y-3 p-3`} data-spask>
         <h2 className="fm-display flex items-center gap-2 text-base font-bold text-slate-100"><Hand className="fm-acc h-4 w-4" />Rozhodování během zápasu</h2>
-        <label className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2 text-sm">
-          <span className="min-w-0"><span className="block font-semibold text-slate-200">Penalty volím sám</span><span className="block text-xs text-slate-500">Zápas se zastaví a ty určíš, kam se kope, nebo kam skočí náš brankář.</span></span>
-          <input type="checkbox" disabled={locked} checked={!!sp.penAsk} onChange={(e) => set({ penAsk: e.target.checked })} className="h-5 w-5 shrink-0 accent-emerald-500" />
-        </label>
-        <div>
-          <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Naše standardky volím sám</div>
-          {seg3(sp.spAsk, [['off', 'Ne'], ['corner', 'Jen rohy'], ['all', 'Rohy i přímáky']], (v) => set({ spAsk: v }))}
-          <p className="mt-1 text-xs text-slate-500">Při nebezpečné standardce se zápas zastaví a vybereš variantu, kam míč poletí, kdo kope a kdo kam naběhne.</p>
-        </div>
+        <AdviceTable sp={sp} locked={locked} set={set} />
         <div className="grid grid-cols-3 gap-1.5 text-center text-xs">
           <div className="rounded-lg bg-black/30 px-1 py-1.5"><div className="text-slate-500">Dané góly</div><div className="fm-display text-lg font-bold text-emerald-300">{st.f}</div></div>
           <div className="rounded-lg bg-black/30 px-1 py-1.5"><div className="text-slate-500">Obdržené</div><div className="fm-display text-lg font-bold text-rose-300">{st.a}</div></div>
@@ -15195,6 +15235,7 @@ function SpDecisionDialog({ match, onDecide }) {
   const field = active(U).filter((e) => e.slot !== 'BR');
   const attack = ask.side === us;
   const [stop, setStop] = useState(false);
+  const [asking, setAsking] = useState(!!ask.prompt);
   const isPen = ask.kind === 'pen';
   const autoTaker = isPen ? (() => { const tk = active(T).filter((e) => e.slot !== 'BR'); const ch = tk.find((e) => e.id === setpOf(T).pk); return ch || tk.reduce((b, e) => ((SHOOT_W[e.slot] || 1) * effRating(e, e.slot) > (SHOOT_W[b.slot] || 1) * effRating(b, b.slot) ? e : b), tk[0]); })() : null;
   const [pen, setPen] = useState({ dir: null, high: false, dive: null, taker: autoTaker && attack ? autoTaker.id : null });
@@ -15209,6 +15250,25 @@ function SpDecisionDialog({ match, onDecide }) {
   const pref = shooter ? penPref(shooter) : null;
   const ukey = !isPen ? `${us}:${ask.kind}:${r.kind === 'fk' ? r.fkType || '' : ''}:${r.zone}:${r.deliv}:${r.aim || ''}` : null;
   const seen = ukey ? used[ukey] || 0 : 0;
+  if (asking) {
+    return (
+      <div className="fixed inset-0 z-[96] flex items-center justify-center bg-black/60 p-2 text-sm backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={title} data-spprompt>
+        <div className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'rgba(11,15,23,.98)' }}>
+          <div className="flex items-center gap-3 px-4 py-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-500/15 text-amber-300">{isPen ? <Target className="h-5 w-5" /> : <Flag className="h-5 w-5" />}</span>
+            <div className="min-w-0 leading-tight"><div className="fm-display text-lg font-bold text-white">{title}</div><div className="text-sm text-slate-300">Chceš hráčům poradit, jak to zahrát?</div></div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-2.5">
+            <label className="flex items-center gap-2 text-xs text-slate-400"><input type="checkbox" checked={stop} onChange={(e) => setStop(e.target.checked)} className="h-4 w-4 accent-emerald-500" />V tomto zápase se už neptat</label>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => go({})} className={btnGhost}>Nechat na hráčích</button>
+              <button type="button" disabled={stop} onClick={() => setAsking(false)} className={btnPrimary}><Hand className="h-4 w-4" />Radit</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="fixed inset-0 z-[96] flex items-center justify-center bg-black/70 p-2 text-sm backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={title} data-spdecision>
       <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'rgba(11,15,23,.98)' }}>
