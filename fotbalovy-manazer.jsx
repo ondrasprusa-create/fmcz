@@ -2430,6 +2430,14 @@ function resetAllClubEdits() {
   return { ok: n ? `Obnoveny původní údaje ${n} ${n === 1 ? 'klubu' : 'klubů'}.` : 'Žádné kluby nebyly upravené.' };
 }
 const clubEditCount = () => Object.keys(CLUB_EDITS).length;
+/* úpravy klubů z Editoru jedou se serverovou kariérou: při načtení ze serveru přepíšou ty v prohlížeči */
+const clubEditsData = () => CLUB_EDITS;
+function replaceClubEdits(data) {
+  if (!data || typeof data !== 'object') return;
+  CLUB_EDITS = data;
+  applyClubEdits();
+  persistClubEdits();
+}
 
 /* Rejstřík fotek a vzhledů pro kopie hráčů (zápasové sestavy, přestupový trh) */
 let LOOK_IDX = new Map();
@@ -13703,7 +13711,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
                     return (
                       <div key={e.id} className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm">
                         <ArrowDown className="h-4 w-4 shrink-0 text-rose-400" />
-                        <span className="min-w-0 flex-1 truncate text-slate-200">{e.name} <span className="text-xs text-slate-400">, naplánováno{I ? `, nahradí ho ${surname(I.name)}` : ''}</span></span>
+                        <span className="min-w-0 flex-1 truncate text-slate-200">{e.name}<span className="text-xs text-slate-400">, naplánováno{I ? `, nahradí ho ${surname(I.name)}` : ''}</span></span>
                         {I && <button type="button" onClick={() => setD(draftUndo(d, I.id))} className="flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold text-slate-200 ring-1 ring-white/15 hover:bg-white/10"><Undo2 className="h-3.5 w-3.5" />Vrátit</button>}
                       </div>
                     );
@@ -15418,7 +15426,7 @@ function ContractsPanel({ game, act, locked, askConfirm }) {
                     <td className={`${tdCls} text-right font-bold tabular-nums ${ovrTone(p.ovr)}`}>{p.ovr}</td>
                     <td className={`${tdCls} text-xs text-slate-300`}>{squadRole(game, p).label}</td>
                     <td className={`${tdCls} text-right tabular-nums text-slate-200`}>{fmtFull(p.wage)}</td>
-                    <td className={`${tdCls} tabular-nums text-slate-200`}>{ceOf(game, p)}{p.rc ? <span className="ml-1 text-xs text-slate-500">, klauz. {fmtMoney(p.rc)}</span> : null}</td>
+                    <td className={`${tdCls} tabular-nums text-slate-200`}>{ceOf(game, p)}{p.rc ?<span className="text-xs text-slate-500">, klauz. {fmtMoney(p.rc)}</span> : null}</td>
                     <td className={`${tdCls} text-xs ${st ? toneCls[st.tone] : 'text-slate-500'}`}>{st ? st.text : '—'}</td>
                     <td className={`${tdCls} text-right`}>
                       <span className="inline-flex gap-1">
@@ -15605,8 +15613,8 @@ function NegotiationsSection({ game, act, locked, onBid, onTerms }) {
           return (
             <div key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-white/10 bg-black/20 p-3 text-sm">
               <div className="min-w-0 flex-1">
-                <div className="font-semibold text-white">{b.name} <span className="text-xs font-normal text-slate-400">, {b.from}</span></div>
-                <div className="text-xs"><span className={cls}>{label}</span>{b.status === 'pending' && <span className="text-slate-500">, odpověď do {fmtDateCz(b.due, true)}</span>}{b.amount ? <span className="text-slate-400">, nabídka {fmtMoney(b.amount)}</span> : <span className="text-slate-400">, volný hráč</span>}{b.status === 'countered' && <span className="text-amber-300">, klub chce {fmtMoney(b.counter)}</span>}{b.status === 'terms' && b.termsDue && <span className="text-amber-300">, dohoda do {fmtDateCz(b.termsDue, true)}</span>}{b.status === 'terms' && b.rival && CLUB_BY_ID[b.rival.clubId] && <span className="text-rose-300">, konkurence {CLUB_BY_ID[b.rival.clubId].name}</span>}{b.note && <span className="text-slate-500">, {b.note}</span>}</div>
+                <div className="font-semibold text-white">{b.name}<span className="text-xs font-normal text-slate-400">, {b.from}</span></div>
+                <div className="text-xs"><span className={cls}>{label}</span>{b.status === 'pending' &&<span className="text-slate-500">, odpověď do {fmtDateCz(b.due, true)}</span>}{b.amount ?<span className="text-slate-400">, nabídka {fmtMoney(b.amount)}</span> :<span className="text-slate-400">, volný hráč</span>}{b.status === 'countered' &&<span className="text-amber-300">, klub chce {fmtMoney(b.counter)}</span>}{b.status === 'terms' && b.termsDue &&<span className="text-amber-300">, dohoda do {fmtDateCz(b.termsDue, true)}</span>}{b.status === 'terms' && b.rival && CLUB_BY_ID[b.rival.clubId] &&<span className="text-rose-300">, konkurence {CLUB_BY_ID[b.rival.clubId].name}</span>}{b.note &&<span className="text-slate-500">, {b.note}</span>}</div>
               </div>
               {b.status === 'countered' && <button type="button" disabled={locked} onClick={() => act((g) => answerBid(g, b.id, 'accept'))} className={`${btnPrimary} min-h-0 py-1.5`}>Přijmout {fmtMoney(b.counter)}</button>}
               {['countered', 'rejected'].includes(b.status) && b.tries < 3 && e && <button type="button" disabled={locked} onClick={() => onBid(e, b)} className={`${btnGhost} min-h-0 py-1.5`}>Nová nabídka</button>}
@@ -15939,11 +15947,12 @@ export default function FotbalovyManazer() {
   useEffect(() => onUser(setUser), []);
   const cloudRef = useRef({});
   cloudRef.current = { game, match, user };
+  const loadCloudData = (d) => { replaceClubEdits(d.clubEdits); return loadSaveData(d); };
   const pushCloud = () => {
     const { game: g, match: m, user: u } = cloudRef.current;
-    if (!u || !g) return;
+    if (!u || !g) return Promise.resolve();
     setCloudSt('saving');
-    saveCloud(u, { game: g, match: m, savedAt: Date.now() }).then(() => setCloudSt('ok'), () => setCloudSt('error'));
+    return saveCloud(u, { game: g, match: m, savedAt: Date.now(), clubEdits: clubEditsData() }).then(() => setCloudSt('ok'), () => setCloudSt('error'));
   };
   useEffect(() => {
     if (!loaded || !user) return;
@@ -15952,13 +15961,13 @@ export default function FotbalovyManazer() {
       if (!live) return;
       let localAt = 0;
       try { localAt = JSON.parse(window.localStorage.getItem(SAVE_KEY) || '{}').savedAt || 0; } catch (e) { /* bez úložiště */ }
-      if (c && !cloudRef.current.game) { if (loadSaveData(c.data)) notify('Kariéra načtena ze serveru.', 'ok'); }
+      if (c && !cloudRef.current.game) { if (loadCloudData(c.data)) notify('Kariéra načtena ze serveru.', 'ok'); }
       else if (c && c.savedAt > localAt + 5000) setConfirm({
         title: 'Na serveru je novější kariéra',
         body: <p>Na serveru je kariéra uložená {new Date(c.savedAt).toLocaleString('cs-CZ')}, v tomto prohlížeči je starší. Kterou chceš hrát? Druhá se přepíše.</p>,
         confirmLabel: 'Načíst ze serveru',
         cancelLabel: 'Nechat tuto',
-        onConfirm: () => loadSaveData(c.data),
+        onConfirm: () => loadCloudData(c.data),
         onCancel: pushCloud,
       });
       else pushCloud();
@@ -15968,7 +15977,7 @@ export default function FotbalovyManazer() {
   }, [user && user.id, loaded]);
   useEffect(() => {
     if (!loaded || !user || !game) return undefined;
-    const t = setTimeout(pushCloud, 15000);
+    const t = setTimeout(pushCloud, 4000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game, matchSig, user && user.id, loaded]);
@@ -15978,7 +15987,7 @@ export default function FotbalovyManazer() {
     return () => document.removeEventListener('visibilitychange', flush);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const cloud = cloudOn ? { user, status: cloudSt, signIn: () => signInGoogle().catch(() => notify('Přihlášení přes Google se nepodařilo.', 'error')), signOut: () => signOut().then(() => setCloudSt('idle')) } : null;
+  const cloud = cloudOn ? { user, status: cloudSt, signIn: () => signInGoogle().catch(() => notify('Přihlášení přes Google se nepodařilo.', 'error')), signOut: () => pushCloud().then(() => signOut()).then(() => setCloudSt('idle')) } : null;
 
   useEffect(() => {
     if (!match || !match.teams || match.status !== 'live' || match.paused) return undefined;
