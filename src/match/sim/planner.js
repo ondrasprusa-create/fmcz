@@ -94,6 +94,8 @@ function buildPlan(W, m, evts, vmode) {
   // --- 1) rozehrání (standardka z minulé minuty) ---
   let ps;
   let restart = null;
+  // standardka z enginu (roh na hlavičkáře) – rozehraje se z rohového praporku
+  if (res && res.sp === 'corner' && res.hdr && res.a && !pen && !(W.next && W.next.type === 'kickoff')) W.next = { type: 'corner', side: S, x: dirOf(S), z: (m.minute + (m.extra || 0)) % 2 ? 1 : -1 };
   if (W.next) {
     restart = { ...W.next };
     W.next = null;

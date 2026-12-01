@@ -5,7 +5,7 @@ import { cloudOn, signInGoogle, signOut, onUser, loadCloud, saveCloud, deleteClo
 import {
   Trophy, Users, Shirt, ArrowLeftRight, Calendar, LayoutDashboard, Play, Pause, FastForward,
   Inbox, Wallet, TrendingUp, TrendingDown, Shield, Swords, HeartPulse, Activity, RotateCcw, X, Check,
-  CalendarDays, CalendarPlus, Plus, Eye, Handshake, Plane, Medal, Globe, Sun, Snowflake,
+  CalendarDays, CalendarPlus, Hand, Plus, Eye, Handshake, Plane, Medal, Globe, Sun, Snowflake,
   Home, Building2, PiggyBank, MailOpen, ChevronsRight, Gauge, Goal, LineChart,
   Search, Mic, Flame, Sprout, Hourglass, Lock, UserRound, SlidersHorizontal,
   ChevronRight, ChevronLeft, Star, Flag, AlertTriangle, Repeat, UserPlus, UserMinus, Clock, Crown,
@@ -794,6 +794,12 @@ Object.assign(FORMATIONS, {
   '4-1-4-1': [{ x: 50, y: 89 }, { x: 13, y: 67 }, { x: 37, y: 73 }, { x: 63, y: 73 }, { x: 87, y: 67 }, { x: 50, y: 57 }, { x: 13, y: 40 }, { x: 37, y: 43 }, { x: 63, y: 43 }, { x: 87, y: 40 }, { x: 50, y: 15 }],
   '4-2-2-2': [{ x: 50, y: 89 }, { x: 13, y: 67 }, { x: 37, y: 73 }, { x: 63, y: 73 }, { x: 87, y: 67 }, { x: 37, y: 55 }, { x: 63, y: 55 }, { x: 30, y: 31 }, { x: 70, y: 31 }, { x: 38, y: 15 }, { x: 62, y: 15 }],
   '3-2-4-1': [{ x: 50, y: 89 }, { x: 25, y: 72 }, { x: 50, y: 75 }, { x: 75, y: 72 }, { x: 37, y: 55 }, { x: 63, y: 55 }, { x: 12, y: 32 }, { x: 37, y: 30 }, { x: 63, y: 30 }, { x: 88, y: 32 }, { x: 50, y: 14 }],
+  '4-5-1': [{ x: 50, y: 89 }, { x: 13, y: 67 }, { x: 37, y: 73 }, { x: 63, y: 73 }, { x: 87, y: 67 }, { x: 13, y: 42 }, { x: 33, y: 49 }, { x: 50, y: 53 }, { x: 67, y: 49 }, { x: 87, y: 42 }, { x: 50, y: 16 }],
+  '4-4-1-1': [{ x: 50, y: 89 }, { x: 13, y: 67 }, { x: 37, y: 73 }, { x: 63, y: 73 }, { x: 87, y: 67 }, { x: 13, y: 44 }, { x: 37, y: 50 }, { x: 63, y: 50 }, { x: 87, y: 44 }, { x: 50, y: 30 }, { x: 50, y: 14 }],
+  '4-3-1-2': [{ x: 50, y: 89 }, { x: 13, y: 67 }, { x: 37, y: 73 }, { x: 63, y: 73 }, { x: 87, y: 67 }, { x: 30, y: 49 }, { x: 50, y: 55 }, { x: 70, y: 49 }, { x: 50, y: 33 }, { x: 38, y: 15 }, { x: 62, y: 15 }],
+  '4-3-2-1': [{ x: 50, y: 89 }, { x: 13, y: 67 }, { x: 37, y: 73 }, { x: 63, y: 73 }, { x: 87, y: 67 }, { x: 30, y: 50 }, { x: 50, y: 55 }, { x: 70, y: 50 }, { x: 35, y: 30 }, { x: 65, y: 30 }, { x: 50, y: 14 }],
+  '5-4-1': [{ x: 50, y: 89 }, { x: 8, y: 61 }, { x: 28, y: 73 }, { x: 50, y: 76 }, { x: 72, y: 73 }, { x: 92, y: 61 }, { x: 15, y: 42 }, { x: 38, y: 48 }, { x: 62, y: 48 }, { x: 85, y: 42 }, { x: 50, y: 16 }],
+  '3-4-1-2': [{ x: 50, y: 89 }, { x: 25, y: 72 }, { x: 50, y: 75 }, { x: 75, y: 72 }, { x: 10, y: 46 }, { x: 38, y: 52 }, { x: 62, y: 52 }, { x: 90, y: 46 }, { x: 50, y: 32 }, { x: 38, y: 15 }, { x: 62, y: 15 }],
 });
 Object.keys(FORMATIONS).forEach((k) => { FORMATIONS[k] = withRoles(FORMATIONS[k]); });
 const PRESET_KEYS = Object.keys(FORMATIONS);
@@ -808,13 +814,190 @@ function shapeName(slots) {
 }
 const formationLabel = (f) => (f === 'vlastní' ? `vlastní ${shapeName(fslots(f))}` : f);
 
-const DEFAULT_TAC = { passing: 45, tempo: 50, width: 50, line: 50, press: 50, counter: false };
+const DEFAULT_TAC = { passing: 45, tempo: 50, width: 50, line: 50, press: 50, counter: false, through: 'mix', tackle: 'normal', ls: 'normal', trap: false, waste: false };
+/* Další týmové pokyny (výběr z možností) */
+const TAC_CHOICES = [
+  { k: 'through', label: 'Kudy útočit', opts: [['stred', 'Středem'], ['mix', 'Všude'], ['kridla', 'Po křídlech']], hint: { stred: 'Víc kombinací středem a střel ze středu, méně centrů.', mix: 'Útok se vede tam, kde je místo.', kridla: 'Víc centrů z křídel na hlavičkáře.' } },
+  { k: 'tackle', label: 'Souboje', opts: [['mirne', 'Opatrně'], ['normal', 'Normálně'], ['tvrde', 'Tvrdě']], hint: { mirne: 'Méně faulů a karet, soupeř se ale snáz dostane do šance.', normal: 'Běžná důraznost.', tvrde: 'Soupeř to má těžší, ale padá víc faulů a karet.' } },
+  { k: 'ls', label: 'Střely z dálky', opts: [['malo', 'Jen výjimečně'], ['normal', 'Normálně'], ['hodne', 'Zkoušet často']], hint: { malo: 'Hráči si počkají na lepší pozici.', normal: 'Z dálky střílí, když se to nabízí.', hodne: 'Víc střel z dálky, ty ale končí gólem méně často.' } },
+];
+const tx = (t, k) => (t && t[k] !== undefined ? t[k] : DEFAULT_TAC[k]);
 function aiTac(style) {
   if (style === 'def') return { passing: 60, tempo: 40, width: 45, line: 30, press: 35, counter: true };
   if (style === 'att') return { passing: 35, tempo: 65, width: 62, line: 65, press: 68, counter: false };
   return { ...DEFAULT_TAC };
 }
 const tacOf = (T) => T.tac || DEFAULT_TAC;
+
+/* ---- Herní plány (předvolby týmových pokynů) ---- */
+const TAC_PLANS = {
+  vyvazena: { label: 'Vyvážená hra', style: 'bal', tac: { passing: 45, tempo: 50, width: 50, line: 50, press: 50, counter: false }, desc: 'Bez extrémů. Dobrý základ, když soupeře neznáš.' },
+  kombinace: { label: 'Kombinační hra', style: 'bal', tac: { passing: 18, tempo: 38, width: 48, line: 60, press: 60, counter: false }, desc: 'Krátké přihrávky a držení míče. Hodí se technickým záložníkům.' },
+  gegen: { label: 'Gegenpressing', style: 'att', tac: { passing: 38, tempo: 70, width: 52, line: 70, press: 88, counter: false }, desc: 'Okamžité napadání po ztrátě. Hodně šancí, ale velká únava.' },
+  protiutoky: { label: 'Rychlé protiútoky', style: 'def', tac: { passing: 62, tempo: 72, width: 50, line: 35, press: 40, counter: true }, desc: 'Hluboký blok a rychlé vyrážení. Na silnější soupeře s rychlými útočníky.' },
+  kridla: { label: 'Hra po křídlech', style: 'bal', tac: { passing: 52, tempo: 56, width: 88, line: 50, press: 50, counter: false }, desc: 'Široká hra a centry. Potřebuje dobré centrující krajní hráče a hlavičkáře.' },
+  nakopavane: { label: 'Nakopávané míče', style: 'bal', tac: { passing: 88, tempo: 64, width: 56, line: 45, press: 45, counter: false }, desc: 'Přímočaré dlouhé míče na hrotové útočníky. Méně držení míče.' },
+  autobus: { label: 'Zaparkovaný autobus', style: 'def', tac: { passing: 60, tempo: 28, width: 34, line: 18, press: 25, counter: true }, desc: 'Všichni za míčem. Uhájit výsledek nebo bod u favorita.' },
+};
+function applyTacPlan(g, key) {
+  const P = TAC_PLANS[key];
+  if (!P) return { error: 'Neznámý herní plán.' };
+  g.style = P.style; g.tac = { ...DEFAULT_TAC, ...(g.tac || {}), ...P.tac };
+  return { ok: `Herní plán: ${P.label}.` };
+}
+const planOfTac = (style, t) => Object.keys(TAC_PLANS).find((k) => { const P = TAC_PLANS[k]; return P.style === style && TAC_DEFS_KEYS.every((x) => P.tac[x] === t[x]) && !!P.tac.counter === !!t.counter; }) || null;
+const TAC_DEFS_KEYS = ['passing', 'tempo', 'width', 'line', 'press'];
+
+/* ---- Uložené taktiky (A, B, C) ---- */
+const TAC_SLOTS = 3;
+const tacSlotsOf = (g) => { const s = Array.isArray(g.tacSlots) ? g.tacSlots : []; return Array.from({ length: TAC_SLOTS }, (_, i) => s[i] || null); };
+function saveTacSlot(g, i, name) {
+  if (i < 0 || i >= TAC_SLOTS) return { error: 'Neplatná pozice.' };
+  const s = tacSlotsOf(g);
+  const nm = String(name || '').trim().slice(0, 24) || (s[i] && s[i].name) || `Taktika ${'ABC'[i]}`;
+  s[i] = { name: nm, formation: g.formation, custom: g.custom ? g.custom.map((c) => ({ x: c.x, y: c.y })) : null, style: g.style, tac: { ...DEFAULT_TAC, ...(g.tac || {}) }, setp: { ...setpOfG(g) } };
+  g.tacSlots = s;
+  return { ok: `Taktika „${nm}“ uložena.` };
+}
+function loadTacSlot(g, i) {
+  const S = tacSlotsOf(g)[i];
+  if (!S) return { error: 'Na této pozici není uložená taktika.' };
+  const prevShape = JSON.stringify(fslots(g.formation).map((s) => [s.x, s.y]));
+  if (S.formation === 'vlastní' && S.custom) { g.custom = S.custom.map((c) => ({ x: c.x, y: c.y })); syncCustom(g); }
+  g.formation = FORMATIONS[S.formation] ? S.formation : '4-4-2';
+  g.style = STYLES[S.style] ? S.style : 'bal';
+  g.tac = { ...DEFAULT_TAC, ...(S.tac || {}) };
+  if (S.setp) g.setp = { ...DEFAULT_SETP, ...S.setp };
+  if (JSON.stringify(fslots(g.formation).map((s) => [s.x, s.y])) !== prevShape) { g.lineup = arrangeLineup(g, g.formation); repairLineup(g); }
+  return { ok: `Načtena taktika „${S.name}“.` };
+}
+function clearTacSlot(g, i) { const s = tacSlotsOf(g); s[i] = null; g.tacSlots = s; return { ok: 'Uložená taktika smazána.' }; }
+
+/* ---- Standardní situace ---- */
+const SP_CORNER = {
+  zadni: { label: 'Na zadní tyč', desc: 'Vysoký centr za obránce na hlavičkáře. Funguje proti zónové obraně.' },
+  predni: { label: 'Na přední tyč', desc: 'Prudký míč na první tyč a tečování. Funguje proti osobní obraně.' },
+  stred: { label: 'Do malého vápna', desc: 'Míč mezi brankáře a obránce. Nejvíc soubojů, záleží na síle hráčů.' },
+  kratce: { label: 'Krátce rozehrát', desc: 'Krátká rozehrávka a centr nebo střela z lepšího úhlu. Spolehlivější, ale menší šance na hlavičku.' },
+};
+const SP_FK = {
+  auto: { label: 'Podle situace', desc: 'Exekutor se rozhodne podle vzdálenosti: blízko střílí, daleko centruje.' },
+  strela: { label: 'Přímá střela', desc: 'Kdykoli to jde, pálí se na bránu. Potřebuje kvalitního exekutora.' },
+  centr: { label: 'Centr do vápna', desc: 'Míč do vápna na hlavičkáře, podobně jako roh.' },
+};
+const SP_DEF = {
+  zona: { label: 'Zónová', desc: 'Každý brání svůj prostor. Dobrá proti míčům na přední tyč, slabší na zadní tyči.' },
+  clovek: { label: 'Osobní', desc: 'Každý hlídá svého hráče. Dobrá proti hlavičkářům, zranitelná na přední tyči a krátkých rozehrávkách.' },
+  kombinace: { label: 'Kombinovaná', desc: 'Zóna u brány a osobní obrana na nejlepší hlavičkáře. Bez slabin i bez výhod.' },
+};
+const SP_BACK = { 2: 'Dva vzadu (víc hráčů ve vápně, riziko brejku)', 3: 'Tři vzadu (vyvážené)', 4: 'Čtyři vzadu (bezpečné, méně hráčů ve vápně)' };
+// útočná varianta × obrana soupeře: >1 = výhoda útočníků
+const SP_MATCH = {
+  zadni: { zona: 1.18, clovek: 0.86, kombinace: 1 },
+  predni: { zona: 0.86, clovek: 1.18, kombinace: 1 },
+  stred: { zona: 1.05, clovek: 1.03, kombinace: 0.94 },
+  kratce: { zona: 1.08, clovek: 1.1, kombinace: 0.96 },
+};
+const DEFAULT_SETP = { corner: 'zadni', fk: 'auto', def: 'kombinace', back: 3, ck: null, fkt: null, pk: null, routines: [], posts: 1, up: 0, penAsk: false, spAsk: 'off' };
+const setpOfG = (g) => ({ ...DEFAULT_SETP, ...((g && g.setp) || {}) });
+const setpOf = (T) => ({ ...DEFAULT_SETP, ...((T && T.setp) || {}) });
+function aiSetp(clubId) {
+  const h = strHash(`sp:${clubId}`);
+  return { ...DEFAULT_SETP, corner: ['zadni', 'predni', 'stred', 'kratce', 'zadni'][h % 5], def: ['zona', 'clovek', 'kombinace', 'kombinace'][(h >> 3) % 4], back: [3, 3, 2, 4][(h >> 6) % 4], posts: [1, 1, 0, 2][(h >> 9) % 4], up: [0, 0, 1, 1, 2][(h >> 11) % 5] };
+}
+function setSetp(g, patch) {
+  g.setp = { ...setpOfG(g), ...patch };
+  if (![2, 3, 4].includes(+g.setp.back)) g.setp.back = 3; else g.setp.back = +g.setp.back;
+  g.setp.posts = clamp(Math.round(+g.setp.posts || 0), 0, 2); g.setp.up = clamp(Math.round(+g.setp.up || 0), 0, 2);
+  if (!['off', 'corner', 'all'].includes(g.setp.spAsk)) g.setp.spAsk = 'off';
+  g.setp.penAsk = !!g.setp.penAsk;
+  return { ok: 'Standardní situace nastaveny.' };
+}
+// skóre exekutorů (bez brankářů)
+const spCrossScore = (a) => a.cro * 0.65 + a.pas * 0.25 + a.dec * 0.1;
+const spShotScore = (a) => a.fin * 0.45 + a.cro * 0.25 + a.pas * 0.15 + a.dec * 0.15;
+const spPenScore = (a) => a.fin * 0.7 + a.dec * 0.3;
+
+/* ---- Nacvičené varianty standardek: vlastní systémy rozehrání ---- */
+const SP_DELIV = {
+  vysoky: { label: 'Vysoký centr', desc: 'Míč shora na hlavičkáře. Nejvíc soubojů ve vzduchu, brankář ho občas sebere.', k: 1, pg: 1, onT: 1, gk: 0.1, air: true },
+  prudky: { label: 'Prudký centr', desc: 'Rychlý nízký let mezi obránce. Těžko se brání, ale i zpracovává.', k: 0.9, pg: 1.15, onT: 0.94, gk: 0.04, air: true },
+  zeme: { label: 'Po zemi', desc: 'Přihrávka po zemi do prostoru na zakončení nohou.', k: 0.96, pg: 0.95, onT: 1.05, gk: 0.03, air: false },
+  kratce: { label: 'Krátká rozehrávka', desc: 'Nacvičená kombinace u praporku a centr nebo přihrávka z lepšího úhlu.', k: 1.12, pg: 0.82, onT: 1.04, gk: 0.05, air: false },
+};
+const SP_ZONE = {
+  predni: { label: 'Přední tyč', x: 29, y: 12, def: { zona: 0.88, clovek: 1.15, kombinace: 1 } },
+  stred: { label: 'Malé vápno', x: 50, y: 10, def: { zona: 0.95, clovek: 1.06, kombinace: 0.94 } },
+  zadni: { label: 'Zadní tyč', x: 71, y: 12, def: { zona: 1.18, clovek: 0.88, kombinace: 1 } },
+  penalta: { label: 'Penaltový puntík', x: 50, y: 30, def: { zona: 1.1, clovek: 0.95, kombinace: 1 } },
+  hranice: { label: 'Hranice vápna', x: 50, y: 52, def: { zona: 1.08, clovek: 1.05, kombinace: 1 }, ls: true },
+};
+const SP_SWING = {
+  dovnitr: { label: 'Zatočený k bráně', desc: 'Nebezpečnější přímo na bránu, brankář ho ale snáz vyběhne.' },
+  ven: { label: 'Zatočený od brány', desc: 'Útočníci nabíhají do míče. Lepší pro hlavičky na puntíku a zadní tyči.' },
+};
+const FK_TYPE = {
+  strela: { label: 'Přímá střela', desc: 'Exekutor pálí na bránu.' },
+  centr: { label: 'Centr do vápna', desc: 'Míč do vápna na hlavičkáře jako při rohu.' },
+  nakratko: { label: 'Nacvičená rozehrávka', desc: 'Krátká přihrávka a střela z lepšího úhlu, zeď nestihne zareagovat.' },
+};
+const FK_AIM = {
+  kolem: { label: 'Obstřelit zeď', desc: 'Zatočený míč kolem zdi k tyči.', onT: 1, pg: 1 },
+  pres: { label: 'Přes zeď', desc: 'Nad zeď pod břevno. Krásné góly, ale častěji letí nad.', onT: 0.88, pg: 1.14 },
+  pod: { label: 'Pod skákající zeď', desc: 'Po zemi pod zeď, když vyskočí. Častěji na bránu, menší síla.', onT: 1.1, pg: 0.84 },
+  brankar: { label: 'Na stranu brankáře', desc: 'Překvapení na stranu, kterou brankář kryje sám.', onT: 1.04, pg: 0.97 },
+};
+const SP_ROUTINES_MAX = 6;
+const SP_POSTS = ['Nikdo na tyčích', 'Jeden na tyči', 'Dva na tyčích'];
+const SP_UP = ['Všichni brání', 'Jeden zůstane nahoře', 'Dva zůstanou nahoře'];
+function basicRoutine(sp, kind) {
+  if (kind === 'corner') return { kind, ...({ zadni: { deliv: 'vysoky', zone: 'zadni', swing: 'ven' }, predni: { deliv: 'prudky', zone: 'predni', swing: 'dovnitr' }, stred: { deliv: 'vysoky', zone: 'stred', swing: 'dovnitr' }, kratce: { deliv: 'kratce', zone: 'penalta', swing: 'ven' } }[sp.corner] || { deliv: 'vysoky', zone: 'zadni', swing: 'ven' }) };
+  return { kind, fkType: sp.fk === 'auto' ? null : sp.fk, deliv: 'vysoky', zone: 'penalta', swing: 'ven', aim: 'kolem' };
+}
+function pickRoutine(sp, kind) {
+  const list = (sp.routines || []).filter((r) => r.kind === kind);
+  return list.length ? weightedPick(list, (r) => clamp(+r.w || 1, 1, 3)) : basicRoutine(sp, kind);
+}
+function cleanRoutine(r) {
+  const kind = r.kind === 'fk' ? 'fk' : 'corner';
+  const o = { id: r.id || `r${Date.now().toString(36)}${Math.floor(rnd() * 1e4)}`, kind, name: String(r.name || '').trim().slice(0, 28) || (kind === 'fk' ? 'Přímý kop' : 'Roh'), w: clamp(Math.round(+r.w || 2), 1, 3) };
+  o.deliv = SP_DELIV[r.deliv] ? r.deliv : 'vysoky';
+  o.zone = SP_ZONE[r.zone] ? r.zone : 'zadni';
+  o.swing = SP_SWING[r.swing] ? r.swing : 'ven';
+  if (kind === 'fk') { o.fkType = FK_TYPE[r.fkType] ? r.fkType : 'strela'; o.aim = FK_AIM[r.aim] ? r.aim : 'kolem'; }
+  ['taker', 'target', 'blocker', 'edge'].forEach((k) => { o[k] = r[k] || null; });
+  return o;
+}
+function saveRoutine(g, r) {
+  const sp = setpOfG(g);
+  const list = [...(sp.routines || [])];
+  const c = cleanRoutine(r);
+  const i = list.findIndex((x) => x.id === c.id);
+  if (i < 0 && list.filter((x) => x.kind === c.kind).length >= SP_ROUTINES_MAX) return { error: `Nacvičit můžeš nejvýš ${SP_ROUTINES_MAX} variant.` };
+  if (i >= 0) list[i] = c; else list.push(c);
+  g.setp = { ...sp, routines: list };
+  return { ok: `Varianta „${c.name}“ uložena.` };
+}
+function deleteRoutine(g, id) {
+  const sp = setpOfG(g);
+  g.setp = { ...sp, routines: (sp.routines || []).filter((x) => x.id !== id) };
+  return { ok: 'Varianta smazána.' };
+}
+/* Penalty: směr z pohledu střelce (L / C / R), výška, skok brankáře */
+const PEN_DIR_LABEL = { L: 'k levé tyči', C: 'doprostřed', R: 'k pravé tyči' };
+const PEN_DIVE_LABEL = { L: 'skočil doleva', C: 'zůstal stát', R: 'skočil doprava' };
+const penPref = (e) => ['L', 'R', 'L', 'R', 'C', 'L', 'R'][(strHash(`pk:${e.sd ?? e.name}`) >>> 0) % 7];
+function aiPenShot(e) {
+  const pref = penPref(e); const r = rnd();
+  const dir = r < 0.55 ? pref : r < 0.88 ? (pref === 'L' ? 'R' : pref === 'R' ? 'L' : pick(['L', 'R'])) : 'C';
+  return { dir, high: dir !== 'C' && rnd() < 0.22 };
+}
+function aiPenDive(e) {
+  if (rnd() < 0.1) return 'C';
+  const pref = penPref(e);
+  const side = pref === 'C' ? pick(['L', 'R']) : pref;
+  return rnd() < 0.55 ? side : side === 'L' ? 'R' : 'L';
+}
 const drainMult = (t) => clamp(1 + (t.press - 50) / 150 + (t.tempo - 50) / 300 + (t.line - 50) / 500, 0.7, 1.7);
 
 function footFit(role, ft) {
@@ -1160,7 +1343,7 @@ const TEAM_FOCUS = {
   obrana: { label: 'Obranná organizace', short: 'Obrana', attrs: ['ant', 'str', 'hea', 'dec'], def: 1.02, desc: 'Posun obrany, napadání a krytí prostoru. V zápasech pevnější obrana.' },
   taktika: { label: 'Taktická souhra', short: 'Souhra', attrs: ['dec', 'pas', 'wor'], coh: 1.6, desc: 'Herní automatismy a pohyb bez míče. Taktická souhra týmu roste rychleji.' },
   fyzicka: { label: 'Fyzická příprava', short: 'Fyzička', attrs: ['pac', 'sta', 'str'], drain: 0.95, rec: 0.92, desc: 'Kondice a síla. V zápasech menší únava, mezi zápasy ale pomalejší zotavení.' },
-  standardy: { label: 'Standardní situace', short: 'Standardky', attrs: ['cro', 'hea', 'fin'], att: 1.01, def: 1.01, desc: 'Rohy, volné kopy a jejich bránění. Drobný bonus v útoku i v obraně.' },
+  standardy: { label: 'Standardní situace', short: 'Standardky', attrs: ['cro', 'hea', 'fin'], att: 1.01, def: 1.01, sp: 1.15, spDef: 1.12, desc: 'Nácvik rohů, přímých kopů a jejich bránění. Standardky v zápasech jsou nebezpečnější a lépe je bráníme.' },
   regenerace: { label: 'Regenerace', short: 'Regenerace', attrs: [], rec: 1.3, inj: 0.4, growth: 0.35, desc: 'Lehký trénink, masáže a odpočinek. Rychlé zotavení a malé riziko zranění, hráči se ale skoro nezlepšují.' },
 };
 const TRAIN_INT = {
@@ -1183,9 +1366,63 @@ const AD_CAP = 14;
 const trainOf = (g) => g.training || { focus: 'taktika', int: 'mid' };
 const focusOf = (g) => TEAM_FOCUS[trainOf(g).focus] || TEAM_FOCUS.taktika;
 const intOf = (g) => TRAIN_INT[trainOf(g).int] || TRAIN_INT.mid;
-function trainPrep(g) { const F = focusOf(g); return { att: F.att || 1, def: F.def || 1, drain: F.drain || 1 }; }
-function trainRecovery(g) { return intOf(g).rec * (focusOf(g).rec || 1); }
-function trainInjK(g) { return intOf(g).inj * (focusOf(g).inj || 1); }
+function trainPrep(g) {
+  const F = focusOf(g); const P = { att: F.att || 1, def: F.def || 1, drain: F.drain || 1, sp: F.sp || 1, spDef: F.spDef || 1 };
+  if (isSpec(g, 'obrana')) { P.def *= 1.02; P.spDef *= 1.06; }
+  if (isSpec(g, 'utok')) { P.att *= 1.02; P.sp *= 1.05; }
+  if (isSpec(g, 'kondice')) P.drain *= 0.95;
+  if (isSpec(g, 'standardy')) { P.sp *= 1.15; P.spDef *= 1.12; }
+  return P;
+}
+/* Tréninkové dny: g.training.days = 7 čísel (Po–Ne), 0 volno, 1 trénink, 2 dvoufázový trénink */
+const TRAIN_DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
+const TRAIN_DAYS_FULL = ['pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota', 'neděle'];
+// obvyklý počet tréninků týdně podle úrovně: profíci 5, poloprofi 3, amatéři 2
+const trainNorm = (g) => { const t = yTier(g); return t <= 3 ? 5 : t <= 5 ? 3 : 2; };
+function defaultTrainDays(g) {
+  const n = trainNorm(g);
+  return n >= 5 ? [1, 1, 1, 1, 1, 0, 0] : n === 3 ? [0, 1, 0, 1, 1, 0, 0] : [0, 1, 0, 1, 0, 0, 0];
+}
+function trainDaysOf(g) { const d = trainOf(g).days; return Array.isArray(d) && d.length === 7 ? d.map((x) => clamp(Math.round(+x || 0), 0, 2)) : defaultTrainDays(g); }
+const trainSessions = (g) => trainDaysOf(g).reduce((s, x) => s + x, 0);
+// násobek růstu: méně tréninků = pomalejší růst, víc = rychlejší s klesajícím přínosem
+function trainLoadGrowth(g) { const r = trainSessions(g) / trainNorm(g); return r <= 0 ? 0 : clamp(Math.pow(r, 0.7), 0, 1.75); }
+const dowIdx = (iso) => (dOf(iso).getUTCDay() + 6) % 7;
+function setTrainDay(g, i, v) {
+  if (i < 0 || i > 6) return { error: 'Neplatný den.' };
+  const d = trainDaysOf(g); d[i] = clamp(Math.round(+v || 0), 0, 2);
+  g.training = { ...trainOf(g), days: d };
+  const n = d.reduce((s, x) => s + x, 0);
+  return { ok: `${TRAIN_DAYS_FULL[i][0].toUpperCase()}${TRAIN_DAYS_FULL[i].slice(1)}: ${d[i] === 0 ? 'volno' : d[i] === 2 ? 'dvoufázový trénink' : 'trénink'}. Týdně ${n} ${plural(n, 'trénink', 'tréninky', 'tréninků')}.` };
+}
+function setTrainDaysPreset(g, key) {
+  const n = trainNorm(g);
+  const P = { obvykle: defaultTrainDays(g), lehce: n >= 5 ? [0, 1, 1, 0, 1, 0, 0] : n === 3 ? [0, 1, 0, 0, 1, 0, 0] : [0, 0, 1, 0, 0, 0, 0], naplno: n >= 5 ? [1, 2, 1, 2, 1, 0, 0] : n === 3 ? [1, 1, 0, 1, 1, 0, 0] : [0, 1, 0, 1, 1, 0, 0] }[key];
+  if (!P) return { error: 'Neznámý plán.' };
+  g.training = { ...trainOf(g), days: P };
+  return { ok: `Týdenní plán: ${P.reduce((s, x) => s + x, 0)} tréninků.` };
+}
+// denní trénink A-týmu: únava, riziko zranění a odpočinek ve volné dny
+function trainingDay(g, iso, matchDay) {
+  const n = matchDay ? 0 : trainDaysOf(g)[dowIdx(iso)];
+  const sq = g.players[g.clubId] || [];
+  if (!n) {
+    if (!matchDay) sq.forEach((p) => { if (p.fitness < 100) p.fitness = clamp(Math.round(p.fitness + 1.5 * trainRecovery(g) * (isSpec(g, 'kondice') ? 1.3 : 1)), 0, 100); });
+    return null;
+  }
+  const I = intOf(g); const tk = (trainOf(g).focus === 'regenerace' ? 0 : 1) * (isSpec(g, 'kondice') ? 0.7 : 1); const norm = trainNorm(g);
+  const ev = nextEventInfo(g);
+  const eve = !!(ev && ev.date && daysBetween(iso, ev.date) === 1);
+  const after = (g.lastMatchDate && daysBetween(g.lastMatchDate, iso) === 1);
+  if (I.tired && tk > 0) sq.forEach((p) => { if (isAvailable(p)) p.fitness = clamp(Math.round(p.fitness - (I.tired / norm) * tk * n * (n === 2 ? 1.25 : 1) * (eve ? 1.4 : 1) * rand(0.5, 1.2)), 40, 100); });
+  if (g.round < roundsOf(g) && !g.seasonOver && rnd() < (0.027 / norm) * n * (n === 2 ? 1.3 : 1) * (after ? 1.35 : 1) * trainInjK(g)) {
+    const cands = sq.filter(isAvailable);
+    if (cands.length) return injurePlayer(g, pick(cands), g.clubId, 'training', true);
+  }
+  return null;
+}
+function trainRecovery(g) { return intOf(g).rec * (focusOf(g).rec || 1) * (isSpec(g, 'kondice') ? 1.15 : 1); }
+function trainInjK(g) { return intOf(g).inj * (focusOf(g).inj || 1) * (isSpec(g, 'kondice') ? 0.75 : 1); }
 function trainCohK(g) { return focusOf(g).coh || 1; }
 function ageGrowthF(age) { return age <= 15 ? 1.6 : age <= 17 ? 1.4 : age <= 19 ? 1.2 : age <= 21 ? 1 : age <= 23 ? 0.7 : age <= 26 ? 0.35 : age <= 29 ? 0.15 : 0.05; }
 function bumpAttr(p, k, d, iso) {
@@ -1201,7 +1438,7 @@ function trainPlayer(g, p, opts = {}) {
   const gap = Math.max(0, (p.pa || p.ovr) - p.ovr);
   const injF = p.injury > 0 ? 0.25 : 1;
   if (gap > 0) {
-    const pts = 0.045 * ageF * clamp(gap / 10, 0.15, 1.6) * I.growth * (F.growth || 1) * injF * (opts.youth ? 1.15 : 1) * (opts.mentor ? 1.15 : 1) * (isSpec(g, 'mladez') && p.age <= 21 ? 1.25 : 1) * rand(0.6, 1.4);
+    const pts = 0.045 * ageF * clamp(gap / 10, 0.15, 1.6) * I.growth * (F.growth || 1) * injF * (opts.load ?? 1) * (opts.youth ? 1.15 : 1) * (opts.mentor ? 1.15 : 1) * (isSpec(g, 'mladez') && p.age <= 21 ? 1.25 : 1) * rand(0.6, 1.4);
     p.tp = Math.round(((p.tp || 0) + pts) * 1000) / 1000;
     if (p.tp >= 1 && p.age <= 13 && p.ovr >= kidCap(p)) p.tp = 1;
     else if (p.tp >= 1) {
@@ -1212,20 +1449,21 @@ function trainPlayer(g, p, opts = {}) {
       p.up.ca = iso;
     }
   }
-  const step = 0.28 * Math.max(0.25, ageF) * I.growth * (F.growth || 1) * injF;
+  const step = 0.28 * Math.max(0.25, ageF) * I.growth * (F.growth || 1) * injF * (opts.load ?? 1);
   (IND_FOCUS[p.tf] || IND_FOCUS['']).attrs.forEach((k) => bumpAttr(p, k, step * rand(0.6, 1.3), iso));
   const PL = opts.plan ? YPLANS[opts.plan] : null;
   ((PL && PL.attrs) || F.attrs || []).forEach((k) => { if (rnd() < (PL ? 0.65 : 0.5)) bumpAttr(p, k, step * (PL ? 0.45 : 0.35), iso); });
+  const SA = SPEC_ATTRS[(g.manager || {}).spec];
+  if (SA && !opts.youth) SA.forEach((k) => { if (rnd() < 0.35) bumpAttr(p, k, step * 0.2, iso); });
   if (PL && PL.morale) p.morale = clamp(p.morale + PL.morale, 5, 100);
   if (PL && PL.vs && rnd() < 0.35) p.vs = clamp(vsOf(p) + 1, 6, 96);
   if (opts.mentor) ['dec', 'ant', 'wor', 'lea'].forEach((k) => bumpAttr(p, k, step * 0.45, iso));
 }
 function trainingWeek(g) {
   if (!g.training) g.training = { focus: 'taktika', int: 'mid' };
-  const I = intOf(g); const regen = trainOf(g).focus === 'regenerace';
+  const load = trainLoadGrowth(g);
   [g.clubId, g.reserveId].filter((id) => id && g.players[id]).forEach((cid) => g.players[cid].forEach((p) => {
-    trainPlayer(g, p);
-    if (cid === g.clubId && I.tired && !regen) p.fitness = clamp(Math.round(p.fitness - I.tired * rand(0.5, 1.2)), 40, 100);
+    trainPlayer(g, p, { load: cid === g.clubId ? load : 1 });
   }));
   if (g.academy) {
     const first = g.players[g.clubId] || [];
@@ -1241,7 +1479,7 @@ function trainingWeek(g) {
 function setTeamTraining(g, patch) {
   g.training = { ...trainOf(g), ...patch };
   const t = trainOf(g);
-  return { ok: `Trénink na tento týden: ${focusOf(g).label}, intenzita ${intOf(g).label.toLowerCase()}.${t.focus === 'regenerace' ? '' : ''}` };
+  return { ok: `Trénink na tento týden: ${focusOf(g).label}, intenzita ${intOf(g).label.toLowerCase()}.` };
 }
 
 /* ---- Akademie ---- */
@@ -3297,7 +3535,7 @@ function wageDemand(g, p, years = 3, clause = 0) {
   const big = outgrown(g, p) ? 1.22 : 1;
   const anger = 1 + ((p.cneg && p.cneg.n) || 0) * 0.04;
   const opt = CLAUSE_OPTS.find((o) => o.k === clause) || CLAUSE_OPTS[0];
-  const d = Math.max(p.wage * (p.age >= 32 ? 0.85 : 1.02), fair * role.k * (1 + perf) * mood * yrK * big * anger) * (1 - opt.disc);
+  const d = Math.max(p.wage * (p.age >= 32 ? 0.85 : 1.02), fair * role.k * (1 + perf) * mood * yrK * big * anger) * (1 - opt.disc) * (isSpec(g, 'vyjednavac') ? 0.94 : 1);
   return roundWage(d);
 }
 /* přibližný požadavek přes agenta (±8 %) – hráč přesnou částku neprozradí */
@@ -3874,6 +4112,7 @@ function askingPrice(g, e) {
   }
   const tw = transferWindow(g);
   if (tw.open && tw.until && g.date && daysBetween(g.date, tw.until) <= 5) a *= 0.9;
+  if (isSpec(g, 'vyjednavac')) a *= 0.92;
   return roundMoney(a);
 }
 const askHint = (g, e) => roundMoney(askingPrice(g, e) * (0.95 + (((strHash(`ah:${e.id}`) >>> 0) % 1000) / 1000) * 0.1));
@@ -4012,6 +4251,7 @@ function termsDemand(g, b, e, years, role = 'rotace', bonusWeeks = 0) {
   const want = p.age <= 24 ? 4 : 3;
   if (proClub(g, g.clubId)) k *= 1 + Math.abs(years - want) * (p.age >= 30 && years < want ? 0.06 : 0.025);
   k *= 1 - Math.min(0.12, bonusWeeks * 0.01);
+  if (isSpec(g, 'vyjednavac')) k *= 0.92;
   return roundWage(p.wage * k);
 }
 const termsHint = (g, b, e, years, role, bonus) => { const h = ((strHash(`th:${b.id}`) >>> 0) % 1000) / 1000; return roundWage(termsDemand(g, b, e, years, role, bonus) * (0.95 + h * 0.1)); };
@@ -4464,6 +4704,7 @@ function setListing(g, pid, ask) {
   const p = g.players[g.clubId].find((x) => x.id === pid);
   if (!p) return { error: 'Na přestupovou listinu lze dát jen hráče A-týmu.' };
   if (p.loan) return { error: 'Hráče na hostování prodat nelze.' };
+  if (p.aLoan) return { error: 'Hráč je u nás jen na výpomoc z A-týmu.' };
   if (ask === null) { p.listed = false; p.ask = 0; return { ok: `${p.name} už není na prodej.` }; }
   p.listed = true; p.ask = roundMoney(Math.max(5000, ask));
   p.morale = clamp((p.morale ?? 60) - (p.ask < p.value ? 1 : 3), 5, 100);
@@ -4633,7 +4874,7 @@ function buildMatchTeam(g, clubId) {
   lineup.forEach((id, i) => { const p = byId[id]; if (p) onPitch.push({ ...toMatchEntry(p, slots[i].pos), role: slots[i].role, sx: slots[i].x, sy: slots[i].y }); });
   const benchE = bench.map((id) => byId[id]).filter((p) => p && isAvailable(p)).map((p) => toMatchEntry(p, null));
   if (!isUser) { const s = aiSharp(g); onPitch.forEach((e) => { e.sh = s; }); benchE.forEach((e) => { e.sh = s; }); }
-  return { clubId, name: club.name, nick: club.nick, short: club.short, formation, style, onPitch, bench: benchE, out: [], subs: 0, isUser, coh: isUser ? cohFactor(g) : 1, prep: isUser ? trainPrep(g) : null, mgr: isUser && g.manager ? g.manager.spec : null, tac: isUser ? { ...DEFAULT_TAC, ...(g.tac || {}) } : aiTac(style) };
+  return { clubId, name: club.name, nick: club.nick, short: club.short, formation, style, onPitch, bench: benchE, out: [], subs: 0, isUser, coh: isUser ? cohFactor(g) : 1, prep: isUser ? trainPrep(g) : null, mgr: isUser && g.manager ? g.manager.spec : null, tac: isUser ? { ...DEFAULT_TAC, ...(g.tac || {}) } : aiTac(style), setp: isUser ? setpOfG(g) : aiSetp(clubId) };
 }
 
 function teamPowers(T) {
@@ -4841,7 +5082,7 @@ function scoreGoal(m, side, shooter, assist, pen, text, extra = {}) {
   m.score[side] += 1;
   shooter.goals += 1;
   if (assist) assist.assists += 1;
-  m.goals.push({ minute: m.minute, extra: m.extra || 0, tick: m.tick ?? m.minute, side, playerId: shooter.id, name: shooter.name, assist: assist ? assist.name : null, pen });
+  m.goals.push({ minute: m.minute, extra: m.extra || 0, tick: m.tick ?? m.minute, side, playerId: shooter.id, name: shooter.name, assist: assist ? assist.name : null, pen, ...(extra.sp ? { sp: extra.sp } : {}) });
   rate(m, shooter, pen ? 0.75 : 1.1); rate(m, assist, 0.65);
   active(m.teams[side]).forEach((e) => { if (e !== shooter && e !== assist) rate(m, e, 0.05); });
   active(m.teams[other(side)]).forEach((e) => rate(m, e, e.slot === 'BR' ? -0.35 : e.slot === 'OBR' ? -0.14 : -0.04));
@@ -4912,6 +5153,7 @@ function resolveShot(m, side, mode = null) {
     pCross = 0.1 + (hasT(assist, 'centr') ? 0.3 : 0) + clamp((AT(assist).cro - 60) / 150, 0, 0.2) + (t.width - 50) / 250 + Math.max(0, t.passing - 50) / 400 + (o.line < 40 ? 0.05 : 0);
     if (isNatSide(assist)) pCross += 0.12;
     else if (isInverted(assist)) pCross -= 0.08;
+    pCross += tx(t, 'through') === 'kridla' ? 0.12 : tx(t, 'through') === 'stred' ? -0.08 : 0;
     pCross = clamp(pCross, 0.02, 0.75);
   }
   const cross = rnd() < pCross;
@@ -4920,11 +5162,11 @@ function resolveShot(m, side, mode = null) {
   const central = (e) => ['SZ', 'OZ', 'ÚT'].includes(e.role);
   const shooter = cross
     ? weightedPick(shooters, (e) => ({ 'ÚTO': 3, 'ZÁL': 1.2, OBR: 0.8 }[e.slot] || 0.1) * Math.pow(AT(e).hea / 65, 2.2) * (hasT(e, 'vzduch') ? 1.8 : 1) * (e.injured ? 0.2 : 1))
-    : weightedPick(shooters, (e) => roleW(e, SHOOT_ROLE, SHOOT_W) * Math.pow(AT(e).fin / 65, 2) * (hasT(e, 'dalka') ? 1.35 : 1) * (hasT(e, 'sobec') ? 1.3 : 1) * (hasT(e, 'klicky') ? 1.15 : 1) * (isInverted(e) ? 1.3 : 1) * (central(e) && t.width < 40 ? 1.2 : 1) * (mode === 'counter' ? Math.pow(AT(e).pac / 65, 1.5) : 1) * (e.injured ? 0.2 : 1));
+    : weightedPick(shooters, (e) => roleW(e, SHOOT_ROLE, SHOOT_W) * Math.pow(AT(e).fin / 65, 2) * (hasT(e, 'dalka') ? 1.35 : 1) * (hasT(e, 'sobec') ? 1.3 : 1) * (hasT(e, 'klicky') ? 1.15 : 1) * (isInverted(e) ? 1.3 : 1) * (central(e) && t.width < 40 ? 1.2 : 1) * (central(e) && tx(t, 'through') === 'stred' ? 1.2 : 1) * (mode === 'counter' ? Math.pow(AT(e).pac / 65, 1.5) : 1) * (e.injured ? 0.2 : 1));
   if (!shooter) return;
   const sa = AT(shooter);
   if (!cross && mode !== 'press') {
-    const offP = (hasT(shooter, 'ofsajd') ? 0.17 : 0) + (o.line >= 60 ? (o.line - 55) / 300 : 0);
+    const offP = (hasT(shooter, 'ofsajd') ? 0.17 : 0) + (o.line >= 60 ? (o.line - 55) / 300 : 0) + (tx(o, 'trap') ? 0.07 : 0);
     if (rnd() < offP) {
       pushEvent(m, 'offside', side, o.line >= 60 && !hasT(shooter, 'ofsajd') ? `${O.nick} vysunul obranu a chytil ${shooter.name} do ofsajdové pasti.` : `${shooter.name} už byl sám před brankou, ale praporek jde nahoru – ofsajd.`, { p: shooter.id, a: assist ? assist.id : null });
       rate(m, shooter, -0.08);
@@ -4932,13 +5174,14 @@ function resolveShot(m, side, mode = null) {
     }
   }
   const inv = !cross && isInverted(shooter);
-  const ls = !cross && mode !== 'counter' && rnd() < (hasT(shooter, 'dalka') ? 0.5 : inv ? 0.3 : shooter.slot === 'ZÁL' ? 0.18 : shooter.slot === 'OBR' ? 0.3 : 0.06) + (o.line < 40 ? 0.08 : 0);
+  const lsK = { malo: 0.45, normal: 1, hodne: 1.8 }[tx(t, 'ls')] || 1;
+  const ls = !cross && mode !== 'counter' && rnd() < ((hasT(shooter, 'dalka') ? 0.5 : inv ? 0.3 : shooter.slot === 'ZÁL' ? 0.18 : shooter.slot === 'OBR' ? 0.3 : 0.06) + (o.line < 40 ? 0.08 : 0)) * lsK;
   const gk = active(O).find((e) => e.slot === 'BR');
   const skill = cross ? sa.hea : ls ? (sa.fin * 0.7 + sa.str * 0.3) : (sa.fin * 0.75 + sa.fir * 0.25);
   const sEff = (effRating(shooter, shooter.slot) * 0.55 + skill * 0.45) * (shooter.injured ? 0.4 : 1);
   const gEff = gk ? effRating(gk, 'BR') * (gk.injured ? 0.4 : 1) : 25;
   m.stats[side].shots += 1;
-  const throughBall = !cross && !ls && o.line > 55 ? ((o.line - 55) / 150) * clamp((sa.pac - 60) / 30, 0, 1) : 0;
+  const throughBall = (!cross && !ls && o.line > 55 ? ((o.line - 55) / 150) * clamp((sa.pac - 60) / 30, 0, 1) : 0) + (!cross && !ls && tx(o, 'trap') ? 0.08 : 0);
   const onT = clamp(0.37 + (sEff - gEff) / 160 + (50 - t.passing) / 1600 + (mode ? 0.05 : 0), 0.22, 0.62) * (ls ? 0.78 : 1) * (cross ? 0.86 : 1);
   const extra = { hdr: cross || undefined, ls: ls || undefined, inv: inv || undefined, ca: mode || undefined };
   const xgP = clamp(0.25 * Math.pow(sEff / gEff, 1.05), 0.08, 0.58) * (ls ? 0.6 : 1) * (cross ? 1.05 : 1) * (1 + throughBall) * (mode === 'counter' ? 1.18 : mode === 'press' ? 1.1 : 1);
@@ -4962,19 +5205,22 @@ function resolveShot(m, side, mode = null) {
   }
 }
 
-function resolvePenalty(m, side) {
+function resolvePenalty(m, side, F = null) {
   const T = m.teams[side]; const os = other(side); const O = m.teams[os];
   const defenders = active(O).filter((e) => e.slot !== 'BR');
   const takers = active(T).filter((e) => e.slot !== 'BR');
   if (!defenders.length || !takers.length) return;
   const fouler = weightedPick(defenders, (e) => FOUL_W[e.slot] || 1);
-  const taker = takers.reduce((b, e) => ((SHOOT_W[e.slot] || 1) * effRating(e, e.slot) > (SHOOT_W[b.slot] || 1) * effRating(b, b.slot) ? e : b));
+  let taker = takers.reduce((b, e) => ((SHOOT_W[e.slot] || 1) * effRating(e, e.slot) > (SHOOT_W[b.slot] || 1) * effRating(b, b.slot) ? e : b));
   const gk = active(O).find((e) => e.slot === 'BR');
+  const chosen = takers.find((e) => e.id === ((F && F.taker) || setpOf(T).pk) && !e.injured);
+  if (chosen) taker = chosen;
   m.stats[os].fouls += 1;
   m.stats[side].shots += 1;
   pushEvent(m, 'penalty', side, `Penalta pro tým ${T.nick}! ${fouler.name} fauloval ve vápně.`, { p: taker.id, q: fouler.id });
   m.stats[side].xg = (m.stats[side].xg || 0) + 0.76;
   rate(m, fouler, -0.55);
+  if (F) { penaltyDuel(m, side, taker, gk, F); if (rnd() < 0.45) giveYellow(m, os, fouler, 'faul ve vápně'); return; }
   const p = clamp(0.78 + (effRating(taker, taker.slot) - (gk ? effRating(gk, 'BR') : 25)) / 200, 0.6, 0.92);
   const r = rnd();
   if (r < p) {
@@ -4986,6 +5232,164 @@ function resolvePenalty(m, side) {
     rate(m, gk, 0.9); rate(m, taker, -0.6);
   } else { pushEvent(m, 'miss', side, `${taker.name} poslal penaltu vedle branky!`, { p: taker.id, pen: true }); rate(m, taker, -0.7); }
   if (rnd() < 0.45) giveYellow(m, os, fouler, 'faul ve vápně');
+}
+
+// penalta se zvoleným směrem a skokem brankáře (trenér rozhoduje za jednu ze stran)
+function penaltyDuel(m, side, taker, gk, F) {
+  const ai = aiPenShot(taker);
+  const dir = F.dir || ai.dir; const high = F.dir ? !!F.high : ai.high;
+  const dive = F.dive || (gk ? aiPenDive(taker) : 'C');
+  const a = AT(taker);
+  const sk = effRating(taker, taker.slot) * 0.5 + spPenScore(a) * 0.5;
+  const gq = gk ? effRating(gk, 'BR') * (gk.injured ? 0.5 : 1) : 25;
+  const miss = dir === 'C' ? 0.02 : high ? clamp(0.17 - (a.fin - 60) / 400, 0.07, 0.26) : clamp(0.06 - (a.fin - 60) / 600, 0.02, 0.1);
+  const save = dir === 'C' ? (dive === 'C' ? 0.78 : 0.02) : dive === dir ? (high ? 0.16 : clamp(0.52 + (gq - sk) / 150, 0.3, 0.72)) : dive === 'C' ? 0.1 : 0.03;
+  const how = `${taker.name} kope ${PEN_DIR_LABEL[dir]}${high && dir !== 'C' ? ' nahoru' : dir !== 'C' ? ' po zemi' : ''}, ${gk ? gk.name : 'brankář'} ${PEN_DIVE_LABEL[dive]}`;
+  const extra = { pdir: dir, pdive: dive, phigh: high || undefined };
+  if (rnd() < miss) { pushEvent(m, 'miss', side, `${how}… a míč letí ${high ? 'nad' : 'vedle'}! Penalta zahozena.`, { p: taker.id, pen: true, ...extra }); rate(m, taker, -0.7); return; }
+  m.stats[side].onTarget += 1;
+  if (rnd() < save) {
+    pushEvent(m, 'save', side, `${how} – a penaltu chytá!`, { p: taker.id, q: gk ? gk.id : null, pen: true, ...extra });
+    rate(m, gk, 0.95); rate(m, taker, -0.6);
+    return;
+  }
+  scoreGoal(m, side, taker, null, true, `GÓL z penalty! ${how}${dive === dir ? ', ale nedosáhl' : ''}.`, extra);
+}
+
+/* Standardní situace: nebezpečný roh nebo přímý kop podle nastavení obou týmů */
+const SP_SHARE = 0.2;
+// chce trenér o téhle standardce / penaltě rozhodnout sám?
+function wantAsk(m, side, kind) {
+  const us = m.userSide; if (!us || m.silent || m.instant || !m.teams[us]) return false;
+  const sp = setpOf(m.teams[us]);
+  if (kind === 'pen') return !!sp.penAsk;
+  return side === us && (sp.spAsk === 'all' || (sp.spAsk === 'corner' && kind === 'corner'));
+}
+function resolveSetPiece(m, side, F = null) {
+  const T = m.teams[side]; const os = other(side); const O = m.teams[os];
+  const sp = setpOf(T); const od = setpOf(O);
+  const field = active(T).filter((e) => e.slot !== 'BR');
+  const oField = active(O).filter((e) => e.slot !== 'BR');
+  if (field.length < 4 || !oField.length) { resolveShot(m, side); return; }
+  const kind = F && F.kind ? F.kind : rnd() < 0.32 ? 'fk' : 'corner';
+  if (kind === 'corner') m.stats[side].corners += 1;
+  const R = { ...((F && F.routine) || pickRoutine(sp, kind)) };
+  if (F) ['deliv', 'zone', 'swing', 'fkType', 'aim', 'taker', 'target', 'blocker', 'edge'].forEach((k) => { if (F[k]) R[k] = F[k]; });
+  const ready = (e) => !e.injured;
+  const inXI = (id) => (id ? field.find((e) => e.id === id && ready(e)) : null);
+  const best = (score) => field.filter(ready).reduce((b, e) => (!b || score(AT(e)) > score(AT(b)) ? e : b), null) || field[0];
+  const fkType = kind === 'fk' ? (R.fkType || (rnd() < 0.42 ? 'strela' : 'centr')) : null;
+  const taker = inXI(R.taker) || inXI(kind === 'fk' ? sp.fkt : sp.ck) || best(fkType === 'strela' ? spShotScore : spCrossScore);
+  const ta = AT(taker);
+  const gk = active(O).find((e) => e.slot === 'BR');
+  const gEff = gk ? effRating(gk, 'BR') * (gk.injured ? 0.4 : 1) : 25;
+  const prepA = (T.prep && T.prep.sp) || 1; const prepD = (O.prep && O.prep.spDef) || 1;
+  const what = kind === 'fk' ? 'přímý kop' : 'rohový kop';
+  // čitelnost: stejná varianta opakovaně = soupeř se ji naučí bránit
+  if (!m.spUse) m.spUse = {};
+  const ukey = `${side}:${kind}:${fkType || ''}:${R.zone}:${R.deliv}:${R.aim || ''}`;
+  const used = m.spUse[ukey] || 0; m.spUse[ukey] = used + 1;
+  const fresh = Math.max(0.78, Math.pow(0.93, used)) * 1.04;
+  const extraBase = { sp: kind, spz: R.zone };
+  const longShot = (sh, onT0, pg0, txtG, txtS, txtM, assist) => {
+    const a = AT(sh); const sk = a.fin * 0.6 + a.fir * 0.2 + a.dec * 0.2 + (hasT(sh, 'dalka') ? 6 : 0);
+    m.stats[side].shots += 1;
+    const onT = clamp(onT0 + (sk - gEff) / 200, 0.18, 0.55); const pg = clamp(pg0 * Math.pow(sk / gEff, 1.2) * fresh, 0.04, 0.32);
+    m.stats[side].xg = (m.stats[side].xg || 0) + onT * pg;
+    const extra = { ...extraBase, ls: true };
+    if (rnd() < onT) {
+      m.stats[side].onTarget += 1;
+      if (rnd() < pg) { scoreGoal(m, side, sh, assist || null, false, txtG, extra); return true; }
+      pushEvent(m, 'save', side, txtS, { p: sh.id, a: assist ? assist.id : null, q: gk ? gk.id : null, ...extra }); rate(m, gk, 0.35);
+    } else { pushEvent(m, 'miss', side, txtM, { p: sh.id, a: assist ? assist.id : null, ...extra }); rate(m, sh, -0.04); }
+    return false;
+  };
+  if (fkType === 'strela') {
+    const A = FK_AIM[R.aim] || FK_AIM.kolem;
+    const sk = spShotScore(ta) + (hasT(taker, 'dalka') ? 6 : 0);
+    m.stats[side].shots += 1;
+    const onT = clamp((0.36 + (sk - gEff) / 170) * A.onT, 0.18, 0.58);
+    const pg = clamp(0.19 * Math.pow(sk / gEff, 1.4) * prepA / prepD * A.pg * fresh, 0.05, 0.38);
+    m.stats[side].xg = (m.stats[side].xg || 0) + onT * pg;
+    const extra = { ...extraBase, ls: true, aim: R.aim };
+    const how = { kolem: 'zatočil kolem zdi', pres: 'přehodil zeď', pod: 'poslal míč pod skákající zeď', brankar: 'překvapil střelou na stranu brankáře' }[R.aim] || 'obstřelil zeď';
+    if (rnd() < onT) {
+      m.stats[side].onTarget += 1;
+      if (rnd() < pg) { scoreGoal(m, side, taker, null, false, `GÓL z přímého kopu! ${taker.name} ${how} a míč skončil v síti.`, extra); return; }
+      pushEvent(m, 'save', side, `${taker.name} ${how}, ${gk ? gk.name : 'brankář'} se ale natáhl a vyrazil!`, { p: taker.id, q: gk ? gk.id : null, ...extra });
+      rate(m, gk, 0.4); rate(m, taker, 0.08);
+    } else {
+      pushEvent(m, 'miss', side, R.aim === 'pres' ? `${taker.name} chtěl přehodit zeď, ale míč letí nad.` : R.aim === 'pod' ? `${taker.name} kope pod zeď, ta ale nevyskočila a míč odrazila.` : `${taker.name} trefil z přímého kopu jen zeď.`, { p: taker.id, ...extra });
+      rate(m, taker, -0.05);
+    }
+    return;
+  }
+  if (fkType === 'nakratko') {
+    const sh = inXI(R.target) && R.target !== taker.id ? inXI(R.target) : weightedPick(field.filter((e) => e.id !== taker.id), (e) => Math.pow((AT(e).fin + (hasT(e, 'dalka') ? 8 : 0)) / 60, 2.2));
+    if (!sh) return;
+    longShot(sh, 0.4, 0.2, `GÓL z nacvičené standardky! ${taker.name} posunul míč a ${sh.name} trefil bránu, než zeď stihla zareagovat.`, `Nacvičená rozehrávka: ${sh.name} pálí, ${gk ? gk.name : 'brankář'} chytá.`, `Nacvičená rozehrávka nevyšla, ${sh.name} střílí vedle.`, taker);
+    return;
+  }
+  // centr nebo rozehrávka do vápna
+  const D = SP_DELIV[R.deliv] || SP_DELIV.vysoky; const Z = SP_ZONE[R.zone] || SP_ZONE.zadni; const sw = R.swing || 'ven';
+  const posts = clamp(od.posts ?? 1, 0, 2); const up = clamp(od.up ?? 0, 0, 2);
+  const inBox = clamp(10 - sp.back, 6, 8);
+  const heaTop = (arr, n) => { const v = arr.map((e) => AT(e).hea + (hasT(e, 'vzduch') ? 6 : 0) + ((e.h || 182) - 182) * 0.4).sort((x, y) => y - x).slice(0, n); return v.reduce((t, x) => t + x, 0) / Math.max(1, v.length); };
+  const cands = field.filter((e) => e.id !== taker.id);
+  const attH = heaTop(cands, inBox - 1); const defH = heaTop(oField, 7 - up);
+  const mu = (Z.def || {})[od.def] || 1;
+  const air = clamp(Math.pow(attH / Math.max(30, defH), 1.6) * mu * Math.pow(inBox / 7, 0.6) * prepA / prepD * (1 + 0.04 * posts) * (1 + 0.06 * up) * fresh, 0.55, 1.7);
+  const blk = inXI(R.blocker) && R.blocker !== taker.id ? inXI(R.blocker) : null;
+  const edgeP = !Z.ls && inXI(R.edge) && R.edge !== taker.id ? inXI(R.edge) : null;
+  if (blk && rnd() < 0.07) { pushEvent(m, 'play', side, `Rozhodčí píská faul v útoku: ${blk.name} při ${kind === 'fk' ? 'přímém kopu' : 'rohu'} bránil brankáři.`, { p: blk.id, ...extraBase }); return; }
+  const delivery = clamp((0.62 + (spCrossScore(ta) - 60) / 110) * D.k + (blk ? 0.05 : 0), 0.35, 0.93);
+  const claim = gk && !Z.ls ? D.gk * (sw === 'dovnitr' ? 1.5 : 1) * clamp(effRating(gk, 'BR') / 70, 0.7, 1.3) * (blk ? 0.6 : 1) : 0;
+  const failed = rnd() > delivery; const caught = !failed && rnd() < claim;
+  if (failed || caught) {
+    pushEvent(m, 'play', side, caught ? `${taker.name} posílá ${what} ${sw === 'dovnitr' ? 'zatočený k bráně' : 'do vápna'}, ${gk.name} vybíhá a míč sebral.` : D === SP_DELIV.kratce ? `${T.nick} rozehrál ${what} nakrátko, centr ale obrana odvrátila.` : `${taker.name} kope ${what} na ${Z.label.toLowerCase()}, ${surname(pick(oField).name)} odvrací.`, { p: caught ? gk.id : taker.id, ...extraBase });
+    if (caught) rate(m, gk, 0.12);
+    const cp = (sp.back <= 2 ? 0.09 : 0) + 0.06 * up;
+    if (rnd() < cp) {
+      pushEvent(m, 'counter', os, up ? `${O.nick} měl nahoře nachystané hráče a po odvrácené standardce vyráží do brejku!` : `Po odvrácené standardce vyráží ${O.nick} do brejku proti dvěma obráncům!`, null);
+      resolveShot(m, os, 'counter');
+    }
+    return;
+  }
+  const feet = !D.air || Z.ls;
+  const tgt = inXI(R.target) && R.target !== taker.id ? inXI(R.target) : null;
+  const pool = Z.ls ? cands : cands.filter((e) => !edgeP || e.id !== edgeP.id);
+  const shooter = (tgt && rnd() < 0.62 ? tgt : null)
+    || (Z.ls && inXI(R.edge) && R.edge !== taker.id ? inXI(R.edge) : null)
+    || (feet
+      ? weightedPick(pool, (e) => ({ 'ÚTO': 2.2, 'ZÁL': Z.ls ? 2.6 : 2, OBR: 0.6 }[e.slot] || 0.5) * Math.pow((AT(e).fin * 0.7 + AT(e).fir * 0.3) / 60, 2))
+      : weightedPick(pool, (e) => ({ 'ÚTO': 2.2, OBR: 1.8, 'ZÁL': 0.9 }[e.slot] || 0.5) * Math.pow(AT(e).hea / 60, 2.6) * (hasT(e, 'vzduch') ? 1.8 : 1) * (sp.back >= 4 && e.slot === 'OBR' ? 0.5 : 1)));
+  if (!shooter) return;
+  if (Z.ls) {
+    longShot(shooter, 0.34, 0.15, `GÓL po standardce! ${taker.name} posunul míč na hranici vápna a ${shooter.name} to napálil k tyči.`, `${shooter.name} pálí z hranice vápna po rozehrané standardce, ${gk ? gk.name : 'brankář'} vyráží.`, `${shooter.name} to zkouší z hranice vápna po standardce, ale mine.`, taker);
+    return;
+  }
+  const sa = AT(shooter);
+  const sk = feet ? sa.fin * 0.7 + sa.fir * 0.3 : sa.hea * 0.8 + sa.str * 0.2;
+  m.stats[side].shots += 1;
+  const onT = clamp((feet ? 0.4 : 0.36) + (sk - 60) / 240, 0.2, 0.55) * clamp(air, 0.85, 1.15) * D.onT * (sw === 'dovnitr' ? 1.06 : 1);
+  const pg = clamp(0.3 * Math.pow(sk / gEff, 0.9) * air * D.pg * (sw === 'ven' && !feet && (R.zone === 'zadni' || R.zone === 'penalta') ? 1.06 : 1) * (feet ? 0.85 : Math.pow(0.95, posts)), 0.05, 0.5);
+  m.stats[side].xg = (m.stats[side].xg || 0) + onT * pg;
+  const extra = { ...extraBase, hdr: feet ? undefined : true };
+  const where = Z.label.toLowerCase();
+  if (rnd() < onT) {
+    m.stats[side].onTarget += 1;
+    if (rnd() < pg) {
+      scoreGoal(m, side, shooter, taker, false, feet ? `GÓL po nacvičené standardce! ${shooter.name} zakončil na ${where}.` : `GÓL ze standardky! ${shooter.name} si naběhl na ${where} a hlavou skóroval.`, extra);
+      return;
+    }
+    pushEvent(m, 'save', side, feet ? `${shooter.name} zakončuje po ${kind === 'fk' ? 'přímém kopu' : 'rohu'} na ${where}, ${gk ? gk.name : 'brankář'} chytá.` : `${shooter.name} hlavičkuje na ${where}, ${gk ? gk.name : 'brankář'} reflexivně zasahuje!`, { p: shooter.id, a: taker.id, q: gk ? gk.id : null, ...extra });
+    rate(m, gk, 0.4); rate(m, shooter, 0.1);
+  } else {
+    pushEvent(m, 'miss', side, feet ? `${shooter.name} zakončuje standardku na ${where} vedle.` : `${shooter.name} se na ${where} dostal k hlavičce, ale mine branku.`, { p: shooter.id, a: taker.id, ...extra });
+    rate(m, shooter, -0.06);
+  }
+  // odražený míč na hranici vápna
+  if (edgeP && edgeP.id !== shooter.id && rnd() < 0.22) longShot(edgeP, 0.3, 0.12, `GÓL z dorážky! Míč se odrazil na hranici vápna a ${edgeP.name} ho napálil do sítě.`, `Odražený míč na hranici vápna: ${edgeP.name} pálí, ${gk ? gk.name : 'brankář'} chytá.`, `Odražený míč sebral na hranici vápna ${edgeP.name}, jeho střela ale letí vedle.`, null);
 }
 
 const TRAIT_FILLER = {
@@ -5009,8 +5413,9 @@ function filler(m, side) {
 function resolveFoul(m, side) {
   const O = m.teams[other(side)];
   const dribblers = active(O).filter((e) => hasT(e, 'klicky')).length;
-  if (rnd() >= 0.13 + dribblers * 0.012 + Math.max(0, tacOf(m.teams[side]).press - 50) / 2500) return;
   const T = m.teams[side];
+  const tk = { mirne: 0.72, normal: 1, tvrde: 1.35 }[tx(tacOf(T), 'tackle')] || 1;
+  if (rnd() >= (0.13 + dribblers * 0.012 + Math.max(0, tacOf(T).press - 50) / 2500) * tk) return;
   const act = active(T);
   if (!act.length) return;
   m.stats[side].fouls += 1;
@@ -5020,7 +5425,7 @@ function resolveFoul(m, side) {
   const r = rnd();
   const hard = hasT(pl, 'tvrdy') ? 1.3 : 1;
   if (r < 0.0025 * hard) giveRed(m, side, pl);
-  else if (r < 0.0025 * hard + 0.14 * STYLES[T.style].cards * (pl.yellow ? 0.5 : 1) * hard) giveYellow(m, side, pl, hasT(pl, 'tvrdy') ? 'tvrdý skluz' : pick(CARD_REASONS));
+  else if (r < 0.0025 * hard + 0.14 * STYLES[T.style].cards * (pl.yellow ? 0.5 : 1) * hard * (tk > 1 ? 1.25 : tk < 1 ? 0.8 : 1)) giveYellow(m, side, pl, hasT(pl, 'tvrdy') ? 'tvrdý skluz' : pick(CARD_REASONS));
 }
 
 function resolveInjury(m, side) {
@@ -5076,7 +5481,9 @@ function stepMinute(m) {
   const possBias = (t, o) => ((50 - t.passing) / 50) * 0.028 + ((50 - t.tempo) / 50) * 0.015 + ((t.press - 50) / 50) * 0.022 * (o.passing < 50 ? 1.2 : 0.7) - (t.counter ? 0.02 : 0);
   const mh = Math.pow(pw.home.mid, 1.4); const ma = Math.pow(pw.away.mid, 1.4);
   const possH = clamp(mh / (mh + ma) + (m.neutral ? 0 : 0.03) + STYLES[H.style].poss - STYLES[A.style].poss + possBias(th, ta) - possBias(ta, th) + (sH ? sH.poss : 0) - (sA ? sA.poss : 0), 0.2, 0.8);
-  const side = rnd() < possH ? 'home' : 'away';
+  const forced = m.spForce || null;
+  if (forced) m.spForce = null;
+  const side = forced ? forced.side : rnd() < possH ? 'home' : 'away';
   const os = other(side);
   const T = m.teams[side]; const O = m.teams[os];
   const t = tacOf(T); const o = tacOf(O);
@@ -5087,10 +5494,17 @@ function stepMinute(m) {
   const fwd = atk.filter((e) => e.slot === 'ÚTO');
   const fast = T.style === 'def' ? clamp((fwd.reduce((s, e) => s + AT(e).pac, 0) / Math.max(1, fwd.length) - 65) / 300, -0.04, 0.08) : 0;
   const tacF = (1 + (t.tempo - 50) / 350) * (1 + (t.passing - 50) / 600) * (1 - (o.line - 50) / 700) * (1 - Math.max(0, o.press - 50) / 1400 * (t.passing < 50 ? 1.5 : 0.5));
-  const chance = clamp(0.25 * Math.pow(ratio, 1.15) * STYLES[T.style].att * STYLES[O.style].conc * (1 + Math.min(0.08, offs * 0.04) + fast) * tacF, 0.04, 0.6) * (stoppage ? 0.6 : 1);
+  const lead = (S) => m.score[S] > m.score[other(S)] && m.minute >= 65;
+  const wasteT = tx(t, 'waste') && lead(side); const wasteO = tx(o, 'waste') && lead(os);
+  const exK = ({ mirne: 1.05, normal: 1, tvrde: 0.95 }[tx(o, 'tackle')] || 1) * (wasteT ? 0.8 : 1) * (wasteO ? 0.9 : 1);
+  if ((wasteT || wasteO) && !m.silent && rnd() < 0.004) { const W = wasteT ? side : os; const pl = weightedPick(active(m.teams[W]), (e) => (e.slot === 'BR' ? 3 : 1) * (e.yellow ? 0.2 : 1)); if (pl) giveYellow(m, W, pl, 'zdržování hry'); }
+  const chance = clamp(0.25 * Math.pow(ratio, 1.15) * STYLES[T.style].att * STYLES[O.style].conc * (1 + Math.min(0.08, offs * 0.04) + fast) * tacF * exK, 0.04, 0.6) * (stoppage ? 0.6 : 1);
   const roll = rnd();
-  if (roll < 0.0032 * (stoppage ? 0.6 : 1)) resolvePenalty(m, side);
-  else if (roll < chance) resolveShot(m, side);
+  if (forced) { if (forced.kind === 'pen') resolvePenalty(m, side, forced); else resolveSetPiece(m, side, forced); }
+  else if (roll < 0.0032 * (stoppage ? 0.6 : 1)) { if (wantAsk(m, side, 'pen')) { m.spAsk = { kind: 'pen', side }; return m; } resolvePenalty(m, side); }
+  else if (roll < chance) {
+    if (rnd() < SP_SHARE) { const kind = rnd() < 0.32 ? 'fk' : 'corner'; if (wantAsk(m, side, kind)) { m.spAsk = { kind, side }; return m; } resolveSetPiece(m, side, { kind }); } else resolveShot(m, side);
+  }
   else {
     filler(m, side);
     const oFwd = active(O).filter((e) => ['ÚTO', 'ZÁL'].includes(e.slot));
@@ -5144,7 +5558,16 @@ function stepMinute(m) {
 function simulateMinute(prev) {
   const m = clone(prev);
   stepMinute(m);
+  // trenér chce rozhodnout o standardce nebo penaltě: minuta se odehraje až po volbě (spForce)
+  if (m.spAsk) return { ...prev, spAsk: m.spAsk, paused: true };
   return m;
+}
+function decideSetPiece(prev, choice) {
+  if (!prev || !prev.spAsk) return prev;
+  const ask = prev.spAsk;
+  const base = { ...prev, spAsk: null, paused: false, freeze: false, spForce: { ...(choice || {}), kind: ask.kind, side: ask.side } };
+  if (choice && choice.stop) { const c = clone(base); const U = c.teams[c.userSide]; U.setp = { ...setpOf(U), ...(ask.kind === 'pen' ? { penAsk: false } : { spAsk: 'off' }) }; return simulateMinute(c); }
+  return simulateMinute(base);
 }
 
 function simulateToEnd(prev) {
@@ -5152,6 +5575,7 @@ function simulateToEnd(prev) {
   m.instant = true;
   m.paused = false;
   m.alert = null;
+  m.spAsk = null;
   if (m.status === 'halftime') m.status = 'live';
   for (let i = 0; i < 160 && m.status !== 'finished'; i++) stepMinute(m);
   m.instant = false;
@@ -6306,7 +6730,14 @@ const MGR_SPECS = {
   taktik: { label: 'Taktik', icon: Target, tone: 'text-sky-300', desc: 'Tým rychleji pochopí tvé taktické pokyny a lépe funguje jako celek.', perks: ['Taktická souhra roste o 50 % rychleji', 'Vyšší startovní souhra a menší propad po změně rozestavení', 'Bonus 1,5 % k výkonu týmu v zápase'] },
   motivator: { label: 'Motivátor', icon: Flame, tone: 'text-amber-300', desc: 'Udržíš kabinu nahoře a umíš tým vyburcovat k obratu.', perks: ['Výhry zvedají morálku víc, prohry jí berou méně', 'Silnější účinek odpovědí na tiskových konferencích', 'Víc šancí, když tým po 55. minutě prohrává'] },
   mladez: { label: 'Práce s mládeží', icon: Sprout, tone: 'text-emerald-300', desc: 'Talenti pod tvým vedením rychleji dorůstají ke svému potenciálu.', perks: ['Hráči do 21 let se během sezóny zlepšují rychleji', 'Silnější letní růst mladíků v A i B-týmu', 'Akademie posílá talenty s vyšším potenciálem'] },
+  obrana: { label: 'Defenzivní specialista', icon: Shield, tone: 'text-sky-300', desc: 'Stavíš tým odzadu. Soupeři se proti tobě těžko dostávají do šancí.', perks: ['Obrana v zápase o 2 % silnější', 'Lépe bráněné standardky', 'Obranné dovednosti rostou v tréninku rychleji'] },
+  utok: { label: 'Ofenzivní kouč', icon: Swords, tone: 'text-rose-300', desc: 'Učíš hráče hrát dopředu a dávat góly.', perks: ['Útok v zápase o 2 % silnější', 'Útočné standardky o kus nebezpečnější', 'Zakončení, driblink a první dotek rostou rychleji'] },
+  kondice: { label: 'Kondiční trenér', icon: Dumbbell, tone: 'text-lime-300', desc: 'Tvoje mužstvo vydrží běhat do poslední minuty.', perks: ['V zápasech o 5 % menší únava', 'Trénink unavuje o 30 % méně a zraní o 25 % méně hráčů', 'Rychlejší zotavení ve volné dny'] },
+  standardy: { label: 'Specialista na standardky', icon: Flag, tone: 'text-orange-300', desc: 'Rohy a přímé kopy jsou tvoje zbraň.', perks: ['Útočné standardky o 15 % nebezpečnější', 'Bránění standardek o 12 % lepší', 'Centry a hlavičkování rostou rychleji'] },
+  vyjednavac: { label: 'Vyjednávač', icon: Handshake, tone: 'text-violet-300', desc: 'Umíš jednat s kluby, hráči i agenty.', perks: ['Kluby chtějí za hráče o 8 % méně', 'Noví hráči chtějí o 8 % nižší plat', 'Vlastní hráči chtějí při prodloužení o 6 % méně'] },
 };
+// atributy, které daná specializace v tréninku rozvíjí rychleji
+const SPEC_ATTRS = { obrana: ['ant', 'str', 'hea', 'dec'], utok: ['fin', 'dri', 'fir'], standardy: ['cro', 'hea'] };
 const MGR_NATS = [['CZE', 'Česko'], ['SVK', 'Slovensko'], ['POL', 'Polsko'], ['GER', 'Německo'], ['AUT', 'Rakousko'], ['HUN', 'Maďarsko'], ['CRO', 'Chorvatsko'], ['SRB', 'Srbsko'], ['SLO', 'Slovinsko'], ['UKR', 'Ukrajina'], ['NED', 'Nizozemsko'], ['BEL', 'Belgie'], ['DEN', 'Dánsko'], ['NOR', 'Norsko'], ['SWE', 'Švédsko'], ['ENG', 'Anglie'], ['SCO', 'Skotsko'], ['IRL', 'Irsko'], ['FRA', 'Francie'], ['ESP', 'Španělsko'], ['POR', 'Portugalsko'], ['ITA', 'Itálie'], ['BRA', 'Brazílie'], ['ARG', 'Argentina']];
 const NAT_NAME = Object.fromEntries(MGR_NATS);
 const isSpec = (g, s) => !!(g && g.manager && g.manager.spec === s);
@@ -6351,7 +6782,98 @@ function applyClubWages(g, cid, mode = 'fair') {
 function applyAllWages(g, userMode = 'fair') {
   Object.keys(g.players).forEach((cid) => applyClubWages(g, cid, cid === g.clubId || cid === g.reserveId ? userMode : 'fair'));
 }
-const wageBill = (g) => g.players[g.clubId].reduce((s, p) => s + p.wage, 0) + reserveWages(g) + academyWages(g);
+const wageBill = (g) => g.players[g.clubId].reduce((s, p) => s + (p.aLoan ? 0 : p.wage), 0) + reserveWages(g) + academyWages(g);
+
+/* ---- B-tým: výpomoc hráčů z A-týmu na jeden zápas ---- */
+const A_HELP_MAX = 3;
+const parentClubOf = (g) => { const p = RESERVE_PARENT[g.clubId]; return p && g.clubs[p] ? p : null; };
+function aHelpState(g) {
+  if (!g.aHelp) g.aHelp = { rel: 55, key: null, asked: {} };
+  return g.aHelp;
+}
+function aHelpInfo(g) {
+  const parent = parentClubOf(g);
+  if (!parent) return null;
+  const H = g.aHelp || { rel: 55, asked: {} };
+  const ev = nextEventInfo(g);
+  const days = ev && ev.date && g.date ? daysBetween(g.date, ev.date) : null;
+  const key = ev && ev.date ? `${ev.date}:${ev.opp || ''}` : null;
+  const lent = (g.players[g.clubId] || []).filter((p) => p.aLoan);
+  let reason = null;
+  if (!ev || !ev.date || !ev.opp) reason = 'Teď nás nečeká žádný zápas.';
+  else if (days > 6) reason = `Do příštího zápasu zbývá ${days} dní. Trenér A-týmu o výpomoci rozhoduje až v týdnu před zápasem.`;
+  else if (lent.length >= A_HELP_MAX) reason = `Na jeden zápas můžeš mít z A-týmu nejvýš ${A_HELP_MAX} hráče.`;
+  return { parent, ev, days, key, lent, rel: H.rel ?? 55, asked: H.key === key ? H.asked || {} : {}, reason };
+}
+// ochota trenéra A-týmu pustit hráče (0–1) a důvod
+function aHelpChance(g, parent, p) {
+  const sq = [...(g.players[parent] || [])].sort((a, b) => b.ovr - a.ovr);
+  const rank = sq.findIndex((x) => x.id === p.id);
+  const rel = ((g.aHelp && g.aHelp.rel) ?? 55);
+  let k = rank < 0 ? 0 : rank < 11 ? 0.08 : rank < 15 ? 0.45 : 0.82;
+  if (p.age <= 21) k += 0.12;
+  if (p.bench >= 3) k += 0.08; // dlouho nehrál, zápas mu prospěje
+  if (p.fitness < 70) k -= 0.2;
+  k += (rel - 55) / 120;
+  const why = rank < 11 ? 'je v základní sestavě A-týmu' : rank < 15 ? 'je důležitý náhradník A-týmu' : 'potřebuje herní praxi';
+  return { k: clamp(k, 0.02, 0.97), rank, why };
+}
+function requestAPlayer(g, pid) {
+  const parent = parentClubOf(g);
+  if (!parent) return { error: 'Tvůj klub není B-tým, nemá koho požádat.' };
+  if (!g.players[parent]) materializeClub(g, parent, allNames(g));
+  const I = aHelpInfo(g);
+  if (I.reason) return { error: I.reason };
+  const H = aHelpState(g);
+  if (H.key !== I.key) { H.key = I.key; H.asked = {}; }
+  const sq = g.players[parent];
+  const p = sq.find((x) => x.id === pid);
+  if (!p) return { error: 'Hráč už v A-týmu není.' };
+  if (H.asked[pid]) return { error: `O hráče ${p.name} už jsi na tento zápas žádal.` };
+  if (!isAvailable(p)) return { error: `${p.name} teď nemůže hrát.` };
+  if (g.players[g.clubId].length >= 34) return { error: 'Kádr B-týmu je plný.' };
+  const coach = CLUB_BY_ID[parent].nick || CLUB_BY_ID[parent].name;
+  H.asked[pid] = 1;
+  if (sq.length <= 16) return { error: `Trenér A-týmu (${coach}) odmítl: má teď úzký kádr a nikoho nepustí.` };
+  const C = aHelpChance(g, parent, p);
+  if (rnd() >= C.k) {
+    H.rel = clamp((H.rel ?? 55) - 1, 0, 100);
+    return { error: `Trenér A-týmu odmítl: ${p.name} ${C.rank < 11 ? 'hraje v A-týmu základ a potřebuje ho' : C.rank < 15 ? 'mu chybí na lavičce' : 'teď s ním počítá'}.` };
+  }
+  g.players[parent] = sq.filter((x) => x.id !== pid);
+  p.aLoan = { from: parent, back: I.ev.date, b0: p.bench || 0 };
+  g.players[g.clubId].push(p);
+  return { ok: `Trenér A-týmu souhlasí: ${p.name} nastoupí za B-tým proti ${CLUB_BY_ID[I.ev.opp] ? CLUB_BY_ID[I.ev.opp].nick : 'soupeři'}. Postav ho do sestavy.` };
+}
+function loadParentSquad(g) {
+  const parent = parentClubOf(g);
+  if (!parent) return { error: 'Tvůj klub není B-tým.' };
+  if (!g.players[parent]) materializeClub(g, parent, allNames(g));
+  return { ok: `Kádr A-týmu ${CLUB_BY_ID[parent].name} načten.` };
+}
+function aHelpReturn(g, iso, force = false) {
+  const sq = g.players[g.clubId] || [];
+  const back = sq.filter((p) => p.aLoan && (force || iso > p.aLoan.back));
+  if (!back.length) return;
+  const H = aHelpState(g);
+  const lines = [];
+  back.forEach((p) => {
+    const from = p.aLoan.from;
+    const played = (p.bench || 0) === 0 && p.aLoan.b0 !== undefined;
+    let d = played ? 2 : -4;
+    if (p.injury > 0) d -= 6;
+    H.rel = clamp((H.rel ?? 55) + d, 0, 100);
+    lines.push(`${p.name}: ${p.injury > 0 ? 'vrací se zraněný' : played ? 'odehrál zápas' : 'nenastoupil'}`);
+    delete p.aLoan;
+    g.players[g.clubId] = g.players[g.clubId].filter((x) => x.id !== p.id);
+    if (g.players[from]) g.players[from].push(p);
+  });
+  g.lineup = g.lineup.map((id) => (back.some((p) => p.id === id) ? null : id));
+  g.bench = g.bench.filter((id) => !back.some((p) => p.id === id));
+  repairLineup(g);
+  const par = CLUB_BY_ID[back[0] && RESERVE_PARENT[g.clubId]] || null;
+  addMsg(g, 'kadr', 'Hráči se vrátili do A-týmu', `Výpomoc z A-týmu${par ? ` (${par.name})` : ''} skončila:\n${lines.join('\n')}\n\nVztah s trenérem A-týmu: ${Math.round(H.rel)}/100. Když hráče z A-týmu necháš hrát a vrátíš zdravé, příště ti vyjde vstříc snáz.`);
+}
 function priceEntries(g, entries) {
   const mult = wageMult(g, g.clubId) || 1;
   entries.forEach((e) => {
@@ -6892,10 +7414,8 @@ function processDay(g, quiet = false) {
     const k = p.ask ? p.ask / Math.max(1, p.value) : 1;
     if (rnd() < 0.09 * clamp(1.9 - k, 0.15, 1.3)) { const id = maybeOffer(g, true, p.id); if (id && !matchDay) stops.push(id); }
   });
-  if (!matchDay && g.round < roundsOf(g) && !g.seasonOver && rnd() < 0.0045 * trainInjK(g)) {
-    const cands = g.players[user].filter(isAvailable);
-    if (cands.length) { const id = injurePlayer(g, pick(cands), user, 'training', true); if (id) stops.push(id); }
-  }
+  aHelpReturn(g, iso);
+  { const id = trainingDay(g, iso, matchDay); if (id) stops.push(id); }
   if (!quiet && ev && ev.date && ev.opp && (ev.kind === 'league' || ev.kind === 'cup')) {
     const left = daysBetween(iso, ev.date);
     const key = eventKey(g);
@@ -7138,7 +7658,10 @@ function advanceRound(g, m) {
     p.morale = clamp(Math.round(p.morale + mgrMorale(g, d) + (60 - p.morale) * 0.05), 5, 100);
     /* stížnosti na málo minut řeší rozhovory hráčů (playerTalkTick) */
   });
-  if (uf) { gainSharpness(g, m, 10); cohesionAfterMatch(g, m, userSide, 3); }
+  if (uf) { gainSharpness(g, m, 10); cohesionAfterMatch(g, m, userSide, 3); g.lastMatchDate = g.date;
+    if (!g.spStats || g.spStats.s !== g.season) g.spStats = { s: g.season, f: 0, a: 0 };
+    m.goals.forEach((x) => { if (x.sp) g.spStats[x.side === userSide ? 'f' : 'a'] += 1; });
+  }
   decaySharpness(g, played);
   const recK = trainRecovery(g);
   Object.entries(g.players).forEach(([cid, sq]) => { const k = cid === user || cid === g.reserveId ? recK : 1; sq.forEach((p) => { p.fitness = clamp(Math.round(p.fitness + ((100 - p.fitness) * 0.5 + 5) * k), 0, 100); }); });
@@ -7201,6 +7724,7 @@ function advanceRound(g, m) {
 }
 
 function endSeason(g) {
+  aHelpReturn(g, g.date, true);
   finishCups(g);
   molSeasonEnd(g);
   finishWorldSeason(g);
@@ -9354,7 +9878,7 @@ function TopBar({ game, tab, setTab, match, shownDate, onContinue, advancing }) 
 function Header() { return null; }
 
 /* ---- Pevné rozložení na výšku okna (desktop) ---- */
-const FILL_TABS = new Set(['taktika', 'kadr', 'schranka', 'trenink', 'mladez', 'editor']);
+const FILL_TABS = new Set(['taktika', 'kadr', 'schranka', 'mladez', 'editor']);
 function useBoxSize(ref) {
   const [s, setS] = useState(null);
   useEffect(() => {
@@ -10858,6 +11382,20 @@ function TacticsPanel({ game, act, locked, part, compact }) {
         <span className="font-semibold text-slate-300">Protiútoky</span>
         <input type="checkbox" disabled={locked} checked={local.counter} onChange={(e) => { const n = { ...local, counter: e.target.checked }; setLocal(n); act((g) => { g.tac = n; }); }} className="h-5 w-5 accent-emerald-500" />
       </label>
+      {TAC_CHOICES.map((c) => (
+        <div key={c.k} data-tacchoice={c.k}>
+          <div className="mb-1 flex items-baseline justify-between gap-2 text-xs"><span className="font-semibold text-slate-300">{c.label}</span><span className="text-right text-slate-500">{c.hint[tx(local, c.k)]}</span></div>
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-black/30 p-1" role="radiogroup" aria-label={c.label}>
+            {c.opts.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={tx(local, c.k) === v} disabled={locked} onClick={() => { const n = { ...local, [c.k]: v }; setLocal(n); act((g) => { g.tac = n; }); }} className={`rounded-md px-1.5 py-1 text-xs font-semibold transition-colors disabled:opacity-40 ${tx(local, c.k) === v ? 'fm-acc-bg' : 'text-slate-300 hover:bg-white/5'}`}>{l}</button>)}
+          </div>
+        </div>
+      ))}
+      {[['trap', 'Ofsajdová past', 'Obrana vystupuje do ofsajdu. Chytí víc útočníků, ale když past nevyjde, je soupeř sám před brankou.'], ['waste', 'Hra na čas při vedení', 'Od 65. minuty, když vedeme: méně šancí na obou stranách, ale hrozí žluté karty za zdržování.']].map(([k, l, h]) => (
+        <label key={k} className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2 text-sm" title={h}>
+          <span className="min-w-0"><span className="block font-semibold text-slate-300">{l}</span><span className="block text-xs text-slate-500">{h}</span></span>
+          <input type="checkbox" disabled={locked} checked={!!local[k]} onChange={(e) => { const n = { ...local, [k]: e.target.checked }; setLocal(n); act((g) => { g.tac = n; }); }} className="h-5 w-5 shrink-0 accent-emerald-500" />
+        </label>
+      ))}
       <div className="flex items-center justify-between rounded-lg bg-slate-950/50 px-3 py-2 text-xs">
         <span className="text-slate-400">Spotřeba kondice v zápase</span>
         <span className={`font-bold tabular-nums ${dm > 115 ? 'text-rose-300' : dm < 95 ? 'text-emerald-300' : 'text-slate-200'}`}>{dm} %</span>
@@ -11176,6 +11714,319 @@ function BenchCard({ p, club, onBench, selected, locked, dragging, onDown, onCli
   );
 }
 
+/* ---- Herní plány a uložené taktiky ---- */
+function TacPlansSection({ game, act, locked }) {
+  const cur = planOfTac(game.style, { ...DEFAULT_TAC, ...(game.tac || {}) });
+  const [hover, setHover] = useState(null);
+  const P = TAC_PLANS[hover || cur];
+  return (
+    <section className={`${cardCls} p-3`} data-plans>
+      <h2 className="fm-display mb-2 flex items-center gap-2 text-base font-bold text-slate-100"><Layers className="fm-acc h-4 w-4" />Herní plán</h2>
+      <div className="grid grid-cols-2 gap-1" role="radiogroup" aria-label="Herní plán">
+        {Object.entries(TAC_PLANS).map(([k, v]) => <button key={k} type="button" role="radio" aria-checked={cur === k} disabled={locked} onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(k)} onBlur={() => setHover(null)} onClick={() => act((g) => applyTacPlan(g, k))} className={`rounded-md px-2 py-1.5 text-left text-sm font-semibold transition-colors disabled:opacity-40 ${cur === k ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{v.label}</button>)}
+      </div>
+      <p className="mt-1.5 min-h-[2rem] text-xs text-slate-400">{P ? P.desc : 'Vlastní nastavení pokynů. Plán nastaví mentalitu i posuvníky, potom je můžeš doladit.'}</p>
+    </section>
+  );
+}
+function TacSlotsSection({ game, act, locked }) {
+  const slots = tacSlotsOf(game);
+  const [edit, setEdit] = useState(null);
+  const [name, setName] = useState('');
+  const start = (i) => { setEdit(i); setName((slots[i] && slots[i].name) || `Taktika ${'ABC'[i]}`); };
+  const save = () => { const i = edit; const n = name; act((g) => saveTacSlot(g, i, n)); setEdit(null); };
+  return (
+    <section className={`${cardCls} p-3`} data-tacslots>
+      <h2 className="fm-display mb-2 flex items-center gap-2 text-base font-bold text-slate-100"><Save className="fm-acc h-4 w-4" />Uložené taktiky</h2>
+      <div className="space-y-1.5">
+        {slots.map((S, i) => (
+          <div key={i} className="rounded-lg border border-white/10 bg-black/20 px-2.5 py-2">
+            {edit === i ? (
+              <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); save(); }}>
+                <input autoFocus value={name} maxLength={24} onChange={(e) => setName(e.target.value)} aria-label="Název taktiky" className="min-w-0 flex-1 rounded-md border border-white/15 bg-slate-950 px-2 py-1 text-sm text-white" />
+                <button type="submit" className={`${btnPrimary} px-2.5 py-1 text-xs`}>Uložit</button>
+                <button type="button" onClick={() => setEdit(null)} className={`${btnGhost} px-2 py-1 text-xs`}>Zrušit</button>
+              </form>
+            ) : (
+              <div className="flex items-center gap-2">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-white/5 text-xs font-bold text-slate-300">{'ABC'[i]}</span>
+                <div className="min-w-0 flex-1 leading-tight">
+                  {S ? <><div className="truncate text-sm font-semibold text-white">{S.name}</div><div className="truncate text-xs text-slate-400">{S.formation === 'vlastní' && S.custom ? shapeName(withRoles(S.custom)) : S.formation}, {(STYLES[S.style] || STYLES.bal).label.toLowerCase()}{planOfTac(S.style, S.tac || {}) ? `, ${TAC_PLANS[planOfTac(S.style, S.tac || {})].label.toLowerCase()}` : ''}</div></> : <div className="text-sm text-slate-500">Prázdné místo</div>}
+                </div>
+                {S && <button type="button" disabled={locked} onClick={() => act((g) => loadTacSlot(g, i))} className={`${btnGhost} px-2 py-1 text-xs`}><Upload className="h-3.5 w-3.5" />Načíst</button>}
+                <button type="button" disabled={locked} onClick={() => start(i)} className={`${btnGhost} px-2 py-1 text-xs`} title="Uložit aktuální rozestavení, pokyny a standardky"><Save className="h-3.5 w-3.5" />{S ? 'Přepsat' : 'Uložit'}</button>
+                {S && <button type="button" disabled={locked} onClick={() => act((g) => clearTacSlot(g, i))} className="rounded-md p-1 text-slate-500 hover:bg-white/5 hover:text-rose-300 disabled:opacity-40" aria-label={`Smazat taktiku ${S.name}`}><Trash2 className="h-3.5 w-3.5" /></button>}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      <p className="mt-1.5 text-xs text-slate-500">Uloží se rozestavení, mentalita, pokyny i standardky. Hodí se třeba taktika na doma a na venek.</p>
+    </section>
+  );
+}
+
+/* ---- Standardní situace ---- */
+function SpOptions({ title, opts, value, onPick, disabled }) {
+  return (
+    <div>
+      <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">{title}</div>
+      <div className="grid gap-1.5 sm:grid-cols-2" role="radiogroup" aria-label={title}>
+        {Object.entries(opts).map(([k, o]) => <button key={k} type="button" role="radio" aria-checked={value === k} disabled={disabled} onClick={() => onPick(k)} className={`rounded-lg border px-2.5 py-2 text-left transition-colors disabled:opacity-40 ${value === k ? 'fm-acc-soft border-white/30' : 'border-white/10 bg-black/20 hover:bg-white/5'}`} style={value === k ? { boxShadow: 'inset 0 0 0 1px var(--acc)' } : undefined}><span className="block text-sm font-bold text-white">{o.label}</span><span className="mt-0.5 block text-xs leading-snug text-slate-400">{o.desc}</span></button>)}
+      </div>
+    </div>
+  );
+}
+/* Vápno shora (branka nahoře): výběr místa, kam míč poletí */
+function BoxPicker({ zone, onZone, marks = {}, corner = true, disabled }) {
+  return (
+    <svg viewBox="0 0 100 66" className="w-full max-w-md select-none rounded-lg" style={{ background: 'linear-gradient(180deg,#14532d,#166534)' }} role="radiogroup" aria-label="Kam poletí míč">
+      <g fill="none" stroke="rgba(255,255,255,.55)" strokeWidth="0.5">
+        <line x1="0" y1="4" x2="100" y2="4" />
+        <rect x="18" y="4" width="64" height="40" />
+        <rect x="36" y="4" width="28" height="13" />
+        <path d="M40 44 A12 12 0 0 0 60 44" />
+        <rect x="44" y="1" width="12" height="3" fill="rgba(255,255,255,.25)" />
+      </g>
+      <circle cx="50" cy="30" r="0.7" fill="#fff" />
+      {corner && <g><line x1="1.5" y1="4" x2="1.5" y2="0.5" stroke="#fbbf24" strokeWidth="0.6" /><path d="M1.5 0.5 L5 1.4 L1.5 2.3 Z" fill="#fbbf24" /></g>}
+      {Object.entries(SP_ZONE).map(([k, z]) => {
+        const on = zone === k;
+        return (
+          <g key={k} role="radio" aria-checked={on} aria-label={z.label} tabIndex={disabled ? -1 : 0} onClick={() => !disabled && onZone(k)} onKeyDown={(e) => { if (!disabled && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onZone(k); } }} style={{ cursor: disabled ? 'default' : 'pointer' }}>
+            <circle cx={z.x} cy={z.y} r={on ? 5 : 4.2} fill={on ? 'rgba(250,204,21,.85)' : 'rgba(0,0,0,.35)'} stroke={on ? '#fde047' : 'rgba(255,255,255,.6)'} strokeWidth="0.5" />
+            <text x={z.x} y={z.y + 8} textAnchor="middle" fontSize="3.2" fontWeight="700" fill={on ? '#fef08a' : 'rgba(255,255,255,.85)'}>{z.label}</text>
+            {marks[k] && <text x={z.x} y={z.y + 1.2} textAnchor="middle" fontSize="2.8" fontWeight="700" fill={on ? '#1c1917' : '#fff'}>{marks[k]}</text>}
+          </g>
+        );
+      })}
+      {marks.blk && <g><circle cx="50" cy="7" r="2.4" fill="#38bdf8" /><text x="56" y="8.2" fontSize="2.8" fill="#bae6fd" fontWeight="700">blok: {marks.blk}</text></g>}
+      {marks.edge && <g><circle cx="74" cy="52" r="2.4" fill="#a78bfa" /><text x="74" y="58.5" textAnchor="middle" fontSize="2.8" fill="#ddd6fe" fontWeight="700">dorážka: {marks.edge}</text></g>}
+    </svg>
+  );
+}
+/* Branka z pohledu střelce: 3 sloupce, u střelby dole/nahoře */
+function GoalPicker({ mode, value, onPick }) {
+  const cols = ['L', 'C', 'R'];
+  const rows = mode === 'shot' ? [['high', 'nahoru'], ['low', 'po zemi']] : [['all', '']];
+  return (
+    <div className="mx-auto w-full max-w-sm">
+      <div className="rounded-t-md border-x-4 border-t-4 border-white/90 p-1" style={{ background: 'repeating-linear-gradient(45deg,rgba(255,255,255,.06) 0 4px,transparent 4px 8px)' }}>
+        <div className={`grid grid-cols-3 gap-1 ${mode === 'shot' ? 'grid-rows-2' : ''}`}>
+          {rows.map(([rk, rl]) => cols.map((c) => {
+            const on = mode === 'shot' ? value.dir === c && (c === 'C' ? true : (value.high ? 'high' : 'low') === rk) : value.dive === c;
+            const hide = mode === 'shot' && c === 'C' && rk === 'low';
+            if (hide) return null;
+            return <button key={rk + c} type="button" aria-pressed={on} onClick={() => onPick(mode === 'shot' ? { dir: c, high: c !== 'C' && rk === 'high' } : { dive: c })} className={`flex items-center justify-center rounded px-1 text-xs font-bold transition-colors ${mode === 'shot' && c === 'C' ? 'row-span-2 h-[4.6rem]' : mode === 'shot' ? 'h-9' : 'h-20'} ${on ? 'bg-amber-400 text-slate-950' : 'bg-black/30 text-white hover:bg-white/15'}`}>{mode === 'shot' ? (c === 'C' ? 'Doprostřed' : `${c === 'L' ? 'Vlevo' : 'Vpravo'} ${rl}`) : { L: 'Skočit doleva', C: 'Zůstat stát', R: 'Skočit doprava' }[c]}</button>;
+          }))}
+        </div>
+      </div>
+      <div className="mt-1 text-center text-xs text-slate-500">Strany z pohledu střelce</div>
+    </div>
+  );
+}
+function Chips({ opts, value, onPick, disabled, cols = 2 }) {
+  return (
+    <div className={`grid gap-1 ${cols === 4 ? 'grid-cols-2 sm:grid-cols-4' : cols === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      {Object.entries(opts).map(([k, o]) => <button key={k} type="button" aria-pressed={value === k} disabled={disabled} title={o.desc} onClick={() => onPick(k)} className={`rounded-md px-2 py-1.5 text-left text-xs font-semibold transition-colors disabled:opacity-40 ${value === k ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{o.label}</button>)}
+    </div>
+  );
+}
+function PlayerPick({ label, value, onPick, list, score, autoLabel = 'Kdokoli', exclude = [] }) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-0.5 block text-xs font-semibold text-slate-400">{label}</span>
+      <select value={value || ''} onChange={(e) => onPick(e.target.value || null)} className="w-full rounded-md border border-white/15 bg-slate-950 px-2 py-1.5 text-sm text-white">
+        <option value="">{autoLabel}</option>
+        {list.filter((p) => !exclude.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}{score ? ` – ${attr50(score(p))}` : ''}</option>)}
+      </select>
+    </label>
+  );
+}
+const heaScore = (p) => (p.at || playerAttrs(p)).hea;
+const finScore = (p) => { const a = p.at || playerAttrs(p); return a.fin * 0.7 + a.fir * 0.3; };
+const crossScore = (p) => spCrossScore(p.at || playerAttrs(p));
+const fkScore = (p) => spShotScore(p.at || playerAttrs(p));
+/* Formulář jedné varianty (používá editor i rozhodnutí v zápase) */
+function RoutineForm({ r, set, list }) {
+  const fk = r.kind === 'fk';
+  const cross = !fk || r.fkType === 'centr';
+  const nm = (id) => { const p = list.find((x) => x.id === id); return p ? surname(p.name) : null; };
+  const marks = { ...(r.target && r.zone ? { [r.zone]: nm(r.target) } : {}), blk: nm(r.blocker), edge: r.zone !== 'hranice' ? nm(r.edge) : null };
+  return (
+    <div className="space-y-3">
+      {fk && <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Co se zahraje</div><Chips opts={FK_TYPE} value={r.fkType} onPick={(v) => set({ fkType: v })} cols={3} /><p className="mt-1 text-xs text-slate-500">{FK_TYPE[r.fkType].desc}</p></div>}
+      {fk && r.fkType === 'strela' && (
+        <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Kam mířit</div><Chips opts={FK_AIM} value={r.aim} onPick={(v) => set({ aim: v })} cols={4} /><p className="mt-1 text-xs text-slate-500">{FK_AIM[r.aim].desc}</p></div>
+      )}
+      {cross && (
+        <div className="grid gap-3 md:grid-cols-2">
+          <div>
+            <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Kam poletí míč</div>
+            <BoxPicker zone={r.zone} onZone={(v) => set({ zone: v })} marks={marks} corner={!fk} />
+          </div>
+          <div className="space-y-2.5">
+            <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Jak</div><Chips opts={SP_DELIV} value={r.deliv} onPick={(v) => set({ deliv: v })} /><p className="mt-1 text-xs text-slate-500">{SP_DELIV[r.deliv].desc}</p></div>
+            <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Rotace míče</div><Chips opts={SP_SWING} value={r.swing} onPick={(v) => set({ swing: v })} /></div>
+          </div>
+        </div>
+      )}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <PlayerPick label="Kope" value={r.taker} onPick={(v) => set({ taker: v })} list={list} score={fk && r.fkType === 'strela' ? fkScore : crossScore} autoLabel="Určený exekutor" />
+        {(cross || r.fkType === 'nakratko') && <PlayerPick label={r.fkType === 'nakratko' ? 'Kdo vystřelí' : r.zone === 'hranice' ? 'Kdo zakončí z hranice' : `Na koho (${SP_ZONE[r.zone].label.toLowerCase()})`} value={r.target} onPick={(v) => set({ target: v })} list={list} score={r.zone === 'hranice' || r.fkType === 'nakratko' || r.deliv === 'zeme' || r.deliv === 'kratce' ? finScore : heaScore} exclude={[r.taker]} />}
+        {cross && <PlayerPick label="Blok brankáře" value={r.blocker} onPick={(v) => set({ blocker: v })} list={list} autoLabel="Nikdo" exclude={[r.taker, r.target]} />}
+        {cross && r.zone !== 'hranice' && <PlayerPick label="Na dorážku (hranice vápna)" value={r.edge} onPick={(v) => set({ edge: v })} list={list} score={finScore} autoLabel="Nikdo" exclude={[r.taker, r.target, r.blocker]} />}
+      </div>
+      {cross && <p className="text-xs text-slate-500">Blokař ztíží brankáři vyběhnutí (občas ale rozhodčí odpíská faul). Hráč na dorážce čeká na odražený míč a může vystřelit z dálky.</p>}
+    </div>
+  );
+}
+function RoutineDialog({ init, list, onSave, onClose }) {
+  const [r, setR] = useState(() => ({ ...cleanRoutine(init), id: init.id || null }));
+  const set = (patch) => setR((c) => ({ ...c, ...patch }));
+  useEscape(true, onClose);
+  return (
+    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-2 text-sm backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Nacvičená varianta" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'rgba(11,15,23,.98)' }}>
+        <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-500/15 text-amber-300"><Flag className="h-5 w-5" /></span>
+          <input value={r.name} maxLength={28} onChange={(e) => set({ name: e.target.value })} aria-label="Název varianty" className="min-w-0 flex-1 rounded-md border border-white/15 bg-slate-950 px-2 py-1.5 text-base font-bold text-white" />
+          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Zavřít"><X className="h-5 w-5" /></button>
+        </header>
+        <div className="fm-scroll min-h-0 flex-1 overflow-y-auto p-4">
+          <RoutineForm r={r} set={set} list={list} />
+          <div className="mt-3">
+            <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Jak často ji hrát</div>
+            <div className="grid grid-cols-3 gap-1 rounded-lg bg-black/30 p-1">{[[1, 'Občas'], [2, 'Normálně'], [3, 'Často']].map(([v, l]) => <button key={v} type="button" aria-pressed={r.w === v} onClick={() => set({ w: v })} className={`rounded-md px-2 py-1.5 text-sm font-semibold ${r.w === v ? 'fm-acc-bg' : 'text-slate-300 hover:bg-white/5'}`}>{l}</button>)}</div>
+            <p className="mt-1 text-xs text-slate-500">Když máš víc variant, tým je střídá podle téhle váhy. Soupeř si opakovanou variantu během zápasu zapamatuje a brání ji líp.</p>
+          </div>
+        </div>
+        <footer className="flex shrink-0 justify-end gap-2 border-t border-white/10 px-4 py-2.5">
+          <button type="button" onClick={onClose} className={btnGhost}>Zrušit</button>
+          <button type="button" onClick={() => onSave(r)} className={btnPrimary}><Save className="h-4 w-4" />Uložit variantu</button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+const routineSummary = (r) => (r.kind === 'fk' && r.fkType !== 'centr' ? `${FK_TYPE[r.fkType].label}${r.fkType === 'strela' ? `, ${FK_AIM[r.aim].label.toLowerCase()}` : ''}` : `${SP_DELIV[r.deliv].label}, ${SP_ZONE[r.zone].label.toLowerCase()}, ${SP_SWING[r.swing].label.toLowerCase()}`);
+function RoutineList({ kind, sp, list, locked, onEdit, act }) {
+  const rs = (sp.routines || []).filter((r) => r.kind === kind);
+  const nm = (id) => { const p = list.find((x) => x.id === id); return p ? surname(p.name) : null; };
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between gap-2"><span className="text-xs font-bold uppercase tracking-wide text-slate-400">Nacvičené varianty ({rs.length}/{SP_ROUTINES_MAX})</span>
+        <button type="button" disabled={locked || rs.length >= SP_ROUTINES_MAX} onClick={() => onEdit({ kind, name: kind === 'fk' ? `Přímák ${rs.length + 1}` : `Roh ${rs.length + 1}`, fkType: 'strela' })} className={`${btnGhost} px-2 py-1 text-xs`}><Plus className="h-3.5 w-3.5" />Nová varianta</button></div>
+      {rs.length ? (
+        <div className="space-y-1.5">
+          {rs.map((r) => (
+            <div key={r.id} className="flex items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2.5 py-2">
+              <div className="min-w-0 flex-1 leading-tight">
+                <div className="flex items-center gap-1.5"><span className="truncate text-sm font-bold text-white">{r.name}</span><span className="text-xs text-amber-300" title="Jak často">{'●'.repeat(r.w)}<span className="text-white/20">{'●'.repeat(3 - r.w)}</span></span></div>
+                <div className="truncate text-xs text-slate-400">{routineSummary(r)}{nm(r.target) ? `, na ${nm(r.target)}` : ''}{nm(r.blocker) ? `, blok ${nm(r.blocker)}` : ''}{nm(r.edge) ? `, dorážka ${nm(r.edge)}` : ''}</div>
+              </div>
+              <button type="button" disabled={locked} onClick={() => onEdit(r)} className={`${btnGhost} px-2 py-1 text-xs`}>Upravit</button>
+              <button type="button" disabled={locked} onClick={() => act((g) => deleteRoutine(g, r.id))} className="rounded-md p-1 text-slate-500 hover:bg-white/5 hover:text-rose-300 disabled:opacity-40" aria-label={`Smazat variantu ${r.name}`}><Trash2 className="h-3.5 w-3.5" /></button>
+            </div>
+          ))}
+        </div>
+      ) : <p className="rounded-lg border border-dashed border-white/10 px-3 py-2 text-xs text-slate-500">Zatím žádná. Tým hraje výchozí rozehrání. Nacvič si vlastní varianty: kam míč poletí, kdo kope, na koho, kdo blokuje brankáře a kdo čeká na dorážku.</p>}
+    </div>
+  );
+}
+function SetPiecesPanel({ game, act, locked }) {
+  const sp = setpOfG(game);
+  const [edit, setEdit] = useState(null);
+  const squad = game.players[game.clubId] || [];
+  const xi = game.lineup.map((id) => squad.find((p) => p.id === id)).filter((p) => p && p.pos !== 'BR');
+  const pool = [...xi, ...squad.filter((p) => p.pos !== 'BR' && !game.lineup.includes(p.id))];
+  const set = (patch) => act((g) => setSetp(g, patch));
+  const ev = nextEventInfo(game);
+  const opp = ev && ev.opp && CLUB_BY_ID[ev.opp] ? ev.opp : null;
+  const oSp = opp ? aiSetp(opp) : null;
+  const oDef = oSp ? oSp.def : null;
+  const tip = oDef === 'zona' ? 'zadní tyč' : oDef === 'clovek' ? 'přední tyč' : null;
+  const st = game.spStats && game.spStats.s === game.season ? game.spStats : { f: 0, a: 0 };
+  const seg3 = (val, opts, onPick, danger) => (
+    <div className="grid grid-cols-3 gap-1 rounded-lg bg-black/30 p-1">
+      {opts.map(([v, l]) => <button key={v} type="button" aria-pressed={val === v} disabled={locked} onClick={() => onPick(v)} className={`rounded-md px-1.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 ${val === v ? (danger && danger(v) ? 'bg-rose-500 text-white' : 'fm-acc-bg') : 'text-slate-300 hover:bg-white/5'}`}>{l}</button>)}
+    </div>
+  );
+  const TakerSel = ({ label, k, score }) => {
+    const ranked = [...xi].sort((a, b) => score(playerAttrs(b)) - score(playerAttrs(a)));
+    const auto = ranked[0];
+    const curP = xi.find((p) => p.id === sp[k]);
+    return (
+      <label className="block">
+        <span className="mb-1 block text-xs font-semibold text-slate-400">{label}</span>
+        <select disabled={locked} value={curP ? curP.id : ''} onChange={(e) => set({ [k]: e.target.value || null })} className="w-full rounded-md border border-white/15 bg-slate-950 px-2 py-1.5 text-sm text-white">
+          <option value="">Automaticky{auto ? ` (${surname(auto.name)})` : ''}</option>
+          {ranked.map((p) => <option key={p.id} value={p.id}>{p.name} – {attr50(score(playerAttrs(p)))}</option>)}
+        </select>
+      </label>
+    );
+  };
+  const defHea = [...xi].map((p) => playerAttrs(p).hea).sort((a, b) => b - a).slice(0, 6);
+  const heaAvg = defHea.length ? attr50(defHea.reduce((t, x) => t + x, 0) / defHea.length) : 0;
+  return (
+    <div className="fm-scroll grid min-h-0 flex-1 content-start gap-3 overflow-y-auto p-3 xl:grid-cols-2" data-setpieces>
+      {locked && <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200 xl:col-span-2"><Info className="h-4 w-4 shrink-0" />Probíhá zápas. Standardky nastavíš po zápase.</div>}
+      <section className={`${cardCls} space-y-3 p-3`}>
+        <h2 className="fm-display flex items-center gap-2 text-base font-bold text-slate-100"><Flag className="fm-acc h-4 w-4" />Rohové kopy</h2>
+        <RoutineList kind="corner" sp={sp} list={pool} locked={locked} onEdit={setEdit} act={act} />
+        <SpOptions title="Výchozí rozehrání (bez nacvičené varianty)" opts={SP_CORNER} value={sp.corner} onPick={(k) => set({ corner: k })} disabled={locked} />
+      </section>
+      <div className="space-y-3">
+        <section className={`${cardCls} space-y-3 p-3`}>
+          <h2 className="fm-display flex items-center gap-2 text-base font-bold text-slate-100"><Target className="fm-acc h-4 w-4" />Přímé kopy</h2>
+          <RoutineList kind="fk" sp={sp} list={pool} locked={locked} onEdit={setEdit} act={act} />
+          <SpOptions title="Výchozí rozehrání" opts={SP_FK} value={sp.fk} onPick={(k) => set({ fk: k })} disabled={locked} />
+        </section>
+        <section className={`${cardCls} space-y-3 p-3`}>
+          <h2 className="fm-display flex items-center gap-2 text-base font-bold text-slate-100"><Users className="fm-acc h-4 w-4" />Exekutoři a hráči ve vápně</h2>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <TakerSel label="Rohy" k="ck" score={spCrossScore} />
+            <TakerSel label="Přímé kopy" k="fkt" score={spShotScore} />
+            <TakerSel label="Penalty" k="pk" score={spPenScore} />
+          </div>
+          <div>
+            <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Kolik hráčů zůstane vzadu při našich standardkách</div>
+            {seg3(sp.back, [[2, '2 vzadu'], [3, '3 vzadu'], [4, '4 vzadu']], (v) => set({ back: v }), (v) => v === 2)}
+            <p className="mt-1 text-xs text-slate-400">{SP_BACK[sp.back]}</p>
+          </div>
+        </section>
+      </div>
+      <section className={`${cardCls} space-y-3 p-3`}>
+        <h2 className="fm-display flex items-center gap-2 text-base font-bold text-slate-100"><Shield className="fm-acc h-4 w-4" />Bránění standardek</h2>
+        <SpOptions title="Systém" opts={SP_DEF} value={sp.def} onPick={(k) => set({ def: k })} disabled={locked} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Hráči na tyčích</div>{seg3(sp.posts, [[0, 'Nikdo'], [1, 'Jeden'], [2, 'Dva']], (v) => set({ posts: v }))}<p className="mt-1 text-xs text-slate-500">Hráč na tyči vykopne míč z brány, ale chybí v soubojích.</p></div>
+          <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Nechat nahoře na brejk</div>{seg3(sp.up, [[0, 'Nikdo'], [1, 'Jeden'], [2, 'Dva']], (v) => set({ up: v }), (v) => v === 2)}<p className="mt-1 text-xs text-slate-500">Hráči nahoře hrozí brejkem po odvrácení, ve vápně ale chybí.</p></div>
+        </div>
+      </section>
+      <section className={`${cardCls} space-y-3 p-3`} data-spask>
+        <h2 className="fm-display flex items-center gap-2 text-base font-bold text-slate-100"><Hand className="fm-acc h-4 w-4" />Rozhodování během zápasu</h2>
+        <label className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2 text-sm">
+          <span className="min-w-0"><span className="block font-semibold text-slate-200">Penalty volím sám</span><span className="block text-xs text-slate-500">Zápas se zastaví a ty určíš, kam se kope, nebo kam skočí náš brankář.</span></span>
+          <input type="checkbox" disabled={locked} checked={!!sp.penAsk} onChange={(e) => set({ penAsk: e.target.checked })} className="h-5 w-5 shrink-0 accent-emerald-500" />
+        </label>
+        <div>
+          <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Naše standardky volím sám</div>
+          {seg3(sp.spAsk, [['off', 'Ne'], ['corner', 'Jen rohy'], ['all', 'Rohy i přímáky']], (v) => set({ spAsk: v }))}
+          <p className="mt-1 text-xs text-slate-500">Při nebezpečné standardce se zápas zastaví a vybereš variantu, kam míč poletí, kdo kope a kdo kam naběhne.</p>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5 text-center text-xs">
+          <div className="rounded-lg bg-black/30 px-1 py-1.5"><div className="text-slate-500">Dané góly</div><div className="fm-display text-lg font-bold text-emerald-300">{st.f}</div></div>
+          <div className="rounded-lg bg-black/30 px-1 py-1.5"><div className="text-slate-500">Obdržené</div><div className="fm-display text-lg font-bold text-rose-300">{st.a}</div></div>
+          <div className="rounded-lg bg-black/30 px-1 py-1.5"><div className="text-slate-500">Hlavičky (top 6)</div><div className="fm-display text-lg font-bold text-white">{heaAvg}</div></div>
+        </div>
+        {opp && <div className="rounded-lg border border-white/10 bg-black/20 px-2.5 py-2 text-xs text-slate-300">Příští soupeř <b className="text-white">{CLUB_BY_ID[opp].nick}</b> brání standardky {SP_DEF[oDef].label.toLowerCase()} obranou{oSp.up ? `, ${oSp.up === 1 ? 'jednoho hráče' : 'dva hráče'} nechává nahoře` : ''}.{tip ? <> Nejvíc mu ublíží míče na <b className="text-white">{tip}</b>.</> : ' Žádné místo nemá výrazně slabší.'}</div>}
+      </section>
+      {edit && <RoutineDialog init={edit} list={pool} onClose={() => setEdit(null)} onSave={(r) => { if (act((g) => saveRoutine(g, r))) setEdit(null); }} />}
+    </div>
+  );
+}
+
 function TacticsScreen({ game, act, locked, notify }) {
   const [selSlot, setSelSlot] = useState(null);
   const [selPid, setSelPid] = useState(null);
@@ -11300,7 +12151,7 @@ function TacticsScreen({ game, act, locked, notify }) {
     <div className="flex flex-col gap-3 lg:grid lg:h-full lg:grid-cols-12 lg:grid-rows-1">
       <section className={`${cardCls} flex min-h-0 flex-col lg:col-span-7 xl:col-span-8`}>
         <div className="fm-tabs shrink-0" role="tablist" aria-label="Sestava a taktika">
-          {[['sestava', 'Sestava'], ['taktika', 'Rozestavení a pokyny']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}>{l}</button>)}
+          {[['sestava', 'Sestava'], ['taktika', 'Rozestavení a pokyny'], ['standardky', 'Standardky']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}>{l}</button>)}
           <span className="ml-auto flex items-center gap-2 px-3 text-xs">
             <span className="fm-display text-lg font-bold text-white">{shapeName(fslots(game.formation))}</span>
           <span className="flex items-center gap-1 whitespace-nowrap text-xs tabular-nums">
@@ -11309,8 +12160,8 @@ function TacticsScreen({ game, act, locked, notify }) {
   </span>
           </span>
         </div>
-        {view === 'taktika' ? (
-          <div className="fm-scroll grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 xl:grid-cols-2">
+        {view === 'standardky' ? <SetPiecesPanel game={game} act={act} locked={locked} /> : view === 'taktika' ? (
+          <div className="fm-scroll grid min-h-0 flex-1 content-start gap-3 overflow-y-auto p-3 xl:grid-cols-2">
         {locked && <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><Info className="h-4 w-4 shrink-0" />Probíhá zápas. Střídání a změny taktiky proveď v záložce Zápas.</div>}
         <section className={`${cardCls} p-3`}>
           <div className="mb-2 flex items-center justify-between gap-2">
@@ -11320,6 +12171,7 @@ function TacticsScreen({ game, act, locked, notify }) {
           <div className="grid grid-cols-3 gap-1">{PRESET_KEYS.map((k) => <button key={k} type="button" disabled={locked} aria-pressed={game.formation === k} onClick={() => { setSelSlot(null); act((g) => applyTemplate(g, k)); }} className={`rounded-md px-1.5 py-1 text-xs font-bold tabular-nums transition-colors disabled:opacity-40 ${game.formation === k ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{k}</button>)}</div>
           <button type="button" disabled={locked} onClick={() => { setSelSlot(null); setSelPid(null); act((g) => { const r = autoLineup(g.players[g.clubId], g.formation); g.lineup = r.lineup; g.bench = r.bench; return { ok: 'Asistent postavil nejsilnější dostupnou jedenáctku a lavičku.' }; }); }} className={`${btnGhost} mt-2 w-full py-1.5`}><Sparkles className="h-4 w-4" />Auto sestava</button>
         </section>
+        <TacPlansSection game={game} act={act} locked={locked} />
         <section className={`${cardCls} p-3`}>
           <h2 className="fm-display mb-2 flex items-center gap-2 text-base font-bold text-slate-100"><Activity className="fm-acc h-4 w-4" />Mentalita a styl hry</h2>
           <div className="grid grid-cols-2 gap-1 rounded-lg bg-black/30 p-1" role="group" aria-label="Mentalita">
@@ -11332,6 +12184,7 @@ function TacticsScreen({ game, act, locked, notify }) {
           <h2 className="fm-display mb-2 flex items-center gap-2 text-base font-bold text-slate-100"><Flag className="fm-acc h-4 w-4" />Týmové pokyny</h2>
           <TacticsPanel game={game} act={act} locked={locked} part="team" />
         </section>
+        <TacSlotsSection game={game} act={act} locked={locked} />
           </div>
         ) : (
           <div className="fm-scroll flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
@@ -11652,7 +12505,7 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
   const loc = findUserPlayer(game, player.id);
   const p = loc ? loc.p : player;
   ensureProfile(p);
-  const own = !!(loc && act);
+  const own = !!(loc && act && !p.aLoan);
   const youth = !!(loc && YAGE[loc.where]);
   const a = playerAttrs(p);
   const [lo, hi] = paEstimate(p);
@@ -11957,7 +12810,7 @@ function RetrainPanel({ game, act, onProfile, onDialog, tabs }) {
         <span className="hidden xl:inline">Minuty na nové pozici v zápasech (liga, poháry, B-tým, U21, přípravné) učení zrychlí.</span>
         <PosLegend className="ml-auto" />
       </div>
-      <div className="fm-scroll min-h-0 flex-1 overflow-auto">
+      <div className="fm-scroll min-h-0 flex-1 overflow-auto max-h-[75vh]">
         <table className="w-full table-fixed text-sm" style={{ minWidth: 960 }}>
           <thead className="fm-sticky-head sticky top-0 z-10 border-b border-white/10">
             <tr>
@@ -12004,6 +12857,42 @@ function RetrainPanel({ game, act, onProfile, onDialog, tabs }) {
   );
 }
 
+function TrainWeekPlan({ game, act }) {
+  const days = trainDaysOf(game);
+  const n = days.reduce((s, x) => s + x, 0);
+  const norm = trainNorm(game);
+  const ws = weekStart(game.date);
+  const ev = nextEventInfo(game);
+  const doubles = days.filter((x) => x === 2).length;
+  const tone = n === 0 ? 'text-rose-300' : n > norm + 2 ? 'text-rose-300' : n > norm ? 'text-amber-300' : n < norm ? 'text-sky-300' : 'text-emerald-300';
+  const verdict = n === 0 ? 'Bez tréninku se hráči nezlepšují.' : n < norm ? 'Méně tréninků: pomalejší růst, ale hráči jsou odpočatější.' : n === norm ? 'Obvyklá zátěž pro tvou soutěž.' : 'Víc tréninků: rychlejší růst, ale větší únava a riziko zranění.';
+  const label = (v) => (v === 2 ? '2×' : v === 1 ? 'Trénink' : 'Volno');
+  return (
+    <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-3" data-trainweek>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2"><CalendarDays className="fm-acc h-4 w-4" /><span className="text-sm font-bold text-white">Tréninky v týdnu</span><span className={`text-sm font-bold tabular-nums ${tone}`}>{n}×</span><span className="text-xs text-slate-500">obvykle {norm}× týdně</span></div>
+        <div className="flex gap-1">
+          {[['lehce', 'Lehčí týden'], ['obvykle', 'Obvyklý'], ['naplno', 'Naplno']].map(([k, l]) => <button key={k} type="button" onClick={() => act((g) => setTrainDaysPreset(g, k))} className="rounded-md bg-white/5 px-2 py-1 text-xs font-semibold text-slate-300 hover:bg-white/10">{l}</button>)}
+        </div>
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {days.map((v, i) => {
+          const iso = addDays(ws, i);
+          const match = !!(ev && ev.date === iso);
+          const eve = !!(ev && ev.date && daysBetween(iso, ev.date) === 1);
+          return (
+            <button key={i} type="button" onClick={() => act((g) => setTrainDay(g, i, (v + 1) % 3))} aria-label={`${TRAIN_DAYS_FULL[i]}: ${label(v)}${match ? ', zápas' : ''}`} title={match ? 'V tento den hrajeme zápas, trénink odpadá.' : 'Klikni: volno → trénink → dvoufázový trénink'} className={`flex flex-col items-center rounded-lg border px-1 py-1.5 text-center transition-colors ${match ? 'border-amber-400/40 bg-amber-500/10' : v ? 'fm-acc-soft border-white/25' : 'border-white/10 bg-black/20 hover:bg-white/5'}`}>
+              <span className={`text-xs font-bold ${iso === game.date ? 'text-white underline' : 'text-slate-400'}`}>{TRAIN_DAYS[i]}</span>
+              <span className={`mt-0.5 text-sm font-bold ${match ? 'text-amber-200' : v === 2 ? 'text-rose-200' : v ? 'text-white' : 'text-slate-500'}`}>{match ? 'Zápas' : label(v)}</span>
+              {!match && eve && v > 0 && <span className="mt-0.5 text-[11px] leading-none text-amber-300">před zápasem</span>}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-xs text-slate-400">{verdict}{doubles ? ` Dvoufázový trénink je náročnější (${doubles}×).` : ''} Trénink den před zápasem hráče víc unaví, ve volné dny se zotavují.</p>
+    </div>
+  );
+}
 function TrainingScreen({ game, act }) {
   const t = trainOf(game);
   const [team, setTeam] = useState('A');
@@ -12019,10 +12908,14 @@ function TrainingScreen({ game, act }) {
   const F = TEAM_FOCUS[t.focus] || TEAM_FOCUS.taktika;
   const growing = rows.filter((p) => recentUp(p, 'ca', iso) || ATTR_KEYS.some((k) => recentUp(p, k, iso))).length;
   const sel = 'w-full rounded-md border border-white/15 bg-slate-950 px-1.5 py-1 text-xs text-white';
-  const injK = I.inj * (F.inj || 1);
+  const sess = trainSessions(game); const dbl = trainDaysOf(game).filter((x) => x === 2).length;
+  const loadG = trainLoadGrowth(game);
+  const kond = isSpec(game, 'kondice');
+  const injK = I.inj * (F.inj || 1) * (sess / trainNorm(game)) * (1 + 0.3 * dbl / Math.max(1, sess)) * (kond ? 0.75 : 1);
+  const tiredK = (t.focus === 'regenerace' || !I.tired) ? 0 : I.tired * (sess / trainNorm(game)) * (kond ? 0.7 : 1);
   const prof = profile ? findUserPlayer(game, profile) : null;
   return (
-    <div className="flex flex-col gap-3 lg:h-full">
+    <div className="flex flex-col gap-3">
       <section className={`${cardCls} shrink-0 p-3`}>
         <div className="mb-2.5 flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -12050,12 +12943,13 @@ function TrainingScreen({ game, act }) {
             </div>
             <p className="mt-2 text-xs text-slate-400">{I.desc}</p>
             <div className="mt-2 grid grid-cols-3 gap-1.5 text-center text-xs">
-              <div className="rounded-lg bg-black/30 px-1 py-1.5"><div className="text-slate-500">Růst</div><div className="font-bold tabular-nums text-emerald-300">{Math.round(I.growth * (F.growth || 1) * 100)} %</div></div>
-              <div className="rounded-lg bg-black/30 px-1 py-1.5"><div className="text-slate-500">Únava</div><div className={`font-bold ${t.focus === 'regenerace' || !I.tired ? 'text-emerald-300' : I.tired >= 4 ? 'text-rose-300' : 'text-amber-300'}`}>{t.focus === 'regenerace' || !I.tired ? 'nízká' : I.tired >= 4 ? 'vysoká' : 'střední'}</div></div>
+              <div className="rounded-lg bg-black/30 px-1 py-1.5"><div className="text-slate-500">Růst</div><div className="font-bold tabular-nums text-emerald-300">{Math.round(I.growth * (F.growth || 1) * loadG * 100)} %</div></div>
+              <div className="rounded-lg bg-black/30 px-1 py-1.5"><div className="text-slate-500">Únava</div><div className={`font-bold ${tiredK < 1 ? 'text-emerald-300' : tiredK >= 4 ? 'text-rose-300' : 'text-amber-300'}`}>{tiredK < 1 ? 'nízká' : tiredK >= 4 ? 'vysoká' : 'střední'}</div></div>
               <div className="rounded-lg bg-black/30 px-1 py-1.5"><div className="text-slate-500">Riziko zranění</div><div className={`font-bold tabular-nums ${injK > 1.2 ? 'text-rose-300' : injK < 0.9 ? 'text-emerald-300' : 'text-slate-100'}`}>×{injK.toFixed(1)}</div></div>
             </div>
           </div>
         </div>
+        <TrainWeekPlan game={game} act={act} />
       </section>
 
       <section className={`${cardCls} flex min-h-0 flex-1 flex-col p-3`}>
@@ -12067,7 +12961,7 @@ function TrainingScreen({ game, act }) {
             {hasB && <div className="flex rounded-lg bg-black/30 p-0.5">{[['A', 'A-tým'], ['B', 'B-tým']].map(([k, l]) => <button key={k} type="button" aria-pressed={team === k} onClick={() => setTeam(k)} className={`rounded-md px-2.5 py-1 text-xs font-bold ${team === k ? 'fm-acc-bg' : 'text-slate-300 hover:bg-white/5'}`}>{l}</button>)}</div>}
           </div>
         </div>
-        <div className="fm-scroll min-h-0 flex-1 overflow-auto">
+        <div className="fm-scroll min-h-0 flex-1 overflow-auto max-h-[75vh]">
           <table className="w-full table-fixed text-sm" style={{ minWidth: 1120 }}>
             <thead className="fm-sticky-head sticky top-0 z-10 border-b border-white/10">
               <tr><th className={`${thCls} w-16`}>Poz.</th><th className={`${thCls} w-56`}>Hráč</th><th className={`${thCls} w-12 text-right`}>Věk</th><th className={`${thCls} w-36`}>CA / PA</th><th className={`${thCls} w-44`}>Individuální zaměření</th><th className={`${thCls} w-44`}>Progres k dalšímu CA</th><th className={`${thCls} w-56`}>Co roste</th><th className={`${thCls} w-20 text-right`}>Kondice</th></tr>
@@ -14291,6 +15185,83 @@ function SlowSwitch({ on }) {
   );
 }
 
+/* Rozhodnutí trenéra o standardce / penaltě během zápasu */
+function SpDecisionDialog({ match, onDecide }) {
+  const ask = match.spAsk;
+  const us = match.userSide;
+  const T = match.teams[ask.side]; const O = match.teams[other(ask.side)];
+  const U = match.teams[us];
+  const sp = setpOf(U);
+  const field = active(U).filter((e) => e.slot !== 'BR');
+  const attack = ask.side === us;
+  const [stop, setStop] = useState(false);
+  const isPen = ask.kind === 'pen';
+  const autoTaker = isPen ? (() => { const tk = active(T).filter((e) => e.slot !== 'BR'); const ch = tk.find((e) => e.id === setpOf(T).pk); return ch || tk.reduce((b, e) => ((SHOOT_W[e.slot] || 1) * effRating(e, e.slot) > (SHOOT_W[b.slot] || 1) * effRating(b, b.slot) ? e : b), tk[0]); })() : null;
+  const [pen, setPen] = useState({ dir: null, high: false, dive: null, taker: autoTaker && attack ? autoTaker.id : null });
+  const routines = (sp.routines || []).filter((r) => r.kind === ask.kind);
+  const [r, setR] = useState(() => ({ ...(routines[0] ? routines[0] : basicRoutine(sp, ask.kind)), kind: ask.kind, fkType: ask.kind === 'fk' ? ((routines[0] && routines[0].fkType) || 'strela') : undefined, aim: (routines[0] && routines[0].aim) || 'kolem', deliv: (routines[0] && routines[0].deliv) || basicRoutine(sp, ask.kind).deliv || 'vysoky', zone: (routines[0] && routines[0].zone) || basicRoutine(sp, ask.kind).zone || 'zadni', swing: (routines[0] && routines[0].swing) || 'ven' }));
+  const set = (patch) => setR((c) => ({ ...c, ...patch }));
+  const used = match.spUse || {};
+  const go = (choice) => onDecide({ ...choice, stop });
+  const title = isPen ? (attack ? `Penalta pro nás! (${match.minute}. min)` : `Penalta proti nám (${match.minute}. min)`) : ask.kind === 'fk' ? `Přímý kop pro nás (${match.minute}. min)` : `Rohový kop pro nás (${match.minute}. min)`;
+  const shooter = !attack && isPen ? autoTaker : null;
+  const ownGk = active(U).find((e) => e.slot === 'BR');
+  const pref = shooter ? penPref(shooter) : null;
+  const ukey = !isPen ? `${us}:${ask.kind}:${r.kind === 'fk' ? r.fkType || '' : ''}:${r.zone}:${r.deliv}:${r.aim || ''}` : null;
+  const seen = ukey ? used[ukey] || 0 : 0;
+  return (
+    <div className="fixed inset-0 z-[96] flex items-center justify-center bg-black/70 p-2 text-sm backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={title} data-spdecision>
+      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'rgba(11,15,23,.98)' }}>
+        <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-500/15 text-amber-300">{isPen ? <Target className="h-5 w-5" /> : <Flag className="h-5 w-5" />}</span>
+          <div className="min-w-0 flex-1 leading-tight"><div className="fm-display text-lg font-bold text-white">{title}</div><div className="text-xs text-slate-400">{T.nick} {match.score.home}:{match.score.away} {O.nick}, rozhodni, jak se to zahraje</div></div>
+        </header>
+        <div className="fm-scroll min-h-0 flex-1 overflow-y-auto p-4">
+          {isPen && attack && (
+            <div className="space-y-3">
+              <label className="block max-w-xs"><span className="mb-0.5 block text-xs font-semibold text-slate-400">Kdo kope</span>
+                <select value={pen.taker || ''} onChange={(e) => setPen((c) => ({ ...c, taker: e.target.value }))} className="w-full rounded-md border border-white/15 bg-slate-950 px-2 py-1.5 text-sm text-white">
+                  {field.map((e) => <option key={e.id} value={e.id}>{e.name} – {attr50(spPenScore(AT(e)))}{e.fitness < 50 ? ' (unavený)' : ''}</option>)}
+                </select>
+              </label>
+              <GoalPicker mode="shot" value={pen} onPick={(v) => setPen((c) => ({ ...c, ...v }))} />
+              <p className="text-xs text-slate-500">Po zemi k tyči je jistota, když brankář skočí jinam. Nahoru se hůř chytá, ale častěji letí vedle. Doprostřed vyjde, když brankář skočí, ale když zůstane stát, je to snadný zákrok.</p>
+            </div>
+          )}
+          {isPen && !attack && (
+            <div className="space-y-3">
+              <p className="text-slate-300">Kope <b className="text-white">{shooter ? shooter.name : 'soupeř'}</b>, chytá <b className="text-white">{ownGk ? ownGk.name : 'náš brankář'}</b>.{pref ? <> Podle videa nejčastěji kope <b className="text-amber-200">{pref === 'C' ? 'doprostřed' : pref === 'L' ? 'vlevo' : 'vpravo'}</b> (z jeho pohledu).</> : null}</p>
+              <GoalPicker mode="dive" value={pen} onPick={(v) => setPen((c) => ({ ...c, ...v }))} />
+            </div>
+          )}
+          {!isPen && (
+            <div className="space-y-3">
+              {routines.length > 0 && (
+                <div>
+                  <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Nacvičené varianty</div>
+                  <div className="flex flex-wrap gap-1">{routines.map((x) => <button key={x.id} type="button" onClick={() => setR({ ...x })} className={`rounded-md px-2 py-1 text-xs font-semibold ${r.id === x.id ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{x.name}</button>)}</div>
+                </div>
+              )}
+              <RoutineForm r={r} set={(patch) => set({ ...patch, id: null })} list={field} />
+              {seen > 0 && <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200"><Info className="h-3.5 w-3.5 shrink-0" />Tuhle variantu jsme dnes hráli už {seen}×, soupeř ji čeká a brání ji líp.</div>}
+            </div>
+          )}
+        </div>
+        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-2.5">
+          <label className="flex items-center gap-2 text-xs text-slate-400"><input type="checkbox" checked={stop} onChange={(e) => setStop(e.target.checked)} className="h-4 w-4 accent-emerald-500" />V tomto zápase se už neptat</label>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => go({})} className={btnGhost}>Nech to na hráčích</button>
+            {isPen ? (
+              <button type="button" disabled={attack ? !pen.dir : !pen.dive} onClick={() => go(attack ? { dir: pen.dir, high: pen.high, taker: pen.taker } : { dive: pen.dive })} className={btnPrimary}><Check className="h-4 w-4" />{attack ? 'Kopnout' : 'Chytat'}</button>
+            ) : (
+              <button type="button" onClick={() => go({ deliv: r.deliv, zone: r.zone, swing: r.swing, fkType: r.fkType, aim: r.aim, taker: r.taker, target: r.target, blocker: r.blocker, edge: r.edge })} className={btnPrimary}><Check className="h-4 w-4" />Zahrát</button>
+            )}
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}
 function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, onFinish, onPlay, setTab, visual, setVisual, vmode, setVmode, cam3d, setCam3d, slowCfg, setSlowCfg, autoSlow, setAutoSlow }) {
   const [showAll, setShowAll] = useState(true);
   const [note3d, setNote3d] = useState(null);
@@ -14551,6 +15522,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
           </div>
         </div>
         {drawer && <TacticalOverlay match={match} preset={drawer.presetOut} onCancel={closeDrawer} onConfirm={confirmPlan} game={game} act={act} />}
+        {match.spAsk && !drawer && <SpDecisionDialog match={match} onDecide={(c) => setMatch((m) => decideSetPiece(m, c))} />}
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-xs text-slate-400">
@@ -14730,10 +15702,81 @@ function ReserveRow({ p, toB, onMove, locked, onProfile }) {
   );
 }
 
+function AHelpScreen({ game, act, locked }) {
+  const [profile, setProfile] = useState(null);
+  const I = aHelpInfo(game);
+  const pc = CLUB_BY_ID[I.parent];
+  const sq = game.players[I.parent];
+  const rel = Math.round(I.rel);
+  const relTone = rel >= 65 ? 'bg-emerald-400' : rel >= 45 ? 'bg-amber-400' : 'bg-rose-400';
+  const opp = I.ev && I.ev.opp ? CLUB_BY_ID[I.ev.opp] : null;
+  const rows = sq ? [...sq].sort((a, b) => b.ovr - a.ovr) : [];
+  const prof = profile && [...rows, ...I.lent].find((p) => p.id === profile);
+  const will = (k) => (k >= 0.65 ? ['Ochotně', 'text-emerald-300'] : k >= 0.35 ? ['Možná', 'text-amber-300'] : ['Nerad', 'text-rose-300']);
+  return (
+    <div className="space-y-4" data-ahelp>
+      <section className={`${cardCls} flex flex-wrap items-center gap-4 p-4`}>
+        <ClubBadge club={pc} size="lg" />
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-bold uppercase tracking-wide text-slate-400">Náš A-tým</div>
+          <div className="fm-display text-2xl font-bold text-white">{pc.name}</div>
+          <div className="text-sm text-slate-400">{LEAGUE_BY_ID[game.clubs[I.parent].lg].full}, síla {Math.round(clubStrength(game, I.parent))}</div>
+        </div>
+        <div className="w-full sm:w-64">
+          <div className="flex justify-between text-xs"><span className="text-slate-400">Vztah s trenérem A-týmu</span><b className="tabular-nums text-white">{rel}/100</b></div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full ${relTone}`} style={{ width: `${rel}%` }} /></div>
+        </div>
+      </section>
+      <section className={`${cardCls} p-4`}>
+        <SectionTitle icon={Handshake}>Výpomoc z A-týmu na příští zápas</SectionTitle>
+        <p className="text-sm text-slate-300">{opp ? <>Příští zápas: <b className="text-white">{opp.name}</b>{I.ev.date ? `, ${fmtDateCz(I.ev.date)}` : ''}. </> : null}Trenéra A-týmu můžeš požádat až o {A_HELP_MAX} hráče na jeden zápas. Po zápase se vrátí zpátky.</p>
+        <p className="mt-1 text-xs text-slate-500">Nejochotněji pouští mladé hráče a ty, kdo v A-týmu nehrají. Když zapůjčené hráče necháš hrát a vrátíš je zdravé, vztah se zlepší a příště vyhoví snáz.</p>
+        {I.reason && <div className="mt-2 flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200"><Info className="h-4 w-4 shrink-0" />{I.reason}</div>}
+        {I.lent.length > 0 && (
+          <div className="mt-3">
+            <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">U nás na výpomoci</div>
+            <div className="flex flex-wrap gap-2">{I.lent.map((p) => <button key={p.id} type="button" onClick={() => setProfile(p.id)} className="rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-sm text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"><b>{p.name}</b> <span className="text-xs text-emerald-300">{POS_LABEL[p.pos]}, CA {p.ovr}, {game.lineup.includes(p.id) ? 'v sestavě' : game.bench.includes(p.id) ? 'na lavičce' : 'mimo nominaci'}</span></button>)}</div>
+          </div>
+        )}
+      </section>
+      <section className={`${cardCls} p-4`}>
+        <SectionTitle icon={Users}>Kádr A-týmu</SectionTitle>
+        {!sq ? (
+          <button type="button" onClick={() => act((g) => loadParentSquad(g))} className={btnGhost}><Users className="h-4 w-4" />Zobrazit kádr A-týmu</button>
+        ) : (
+          <div className="fm-scroll max-h-[70vh] overflow-auto">
+            <table className="w-full text-sm" style={{ minWidth: 640 }}>
+              <thead className="fm-sticky-head sticky top-0 border-b border-white/10"><tr><th className={thCls}>Poz.</th><th className={thCls}>Hráč</th><th className={`${thCls} text-right`}>Věk</th><th className={`${thCls} text-right`}>CA</th><th className={`${thCls} text-right`}>Kondice</th><th className={thCls}>Pustí ho?</th><th className={`${thCls} text-right`}><span className="sr-only">Akce</span></th></tr></thead>
+              <tbody className="divide-y divide-white/5">
+                {rows.map((p) => {
+                  const C = aHelpChance(game, I.parent, p); const [wl, wc] = will(C.k);
+                  const asked = !!I.asked[p.id]; const ok = isAvailable(p);
+                  return (
+                    <tr key={p.id} className="hover:bg-white/[0.03]">
+                      <td className={tdCls}><PosKeyCell p={p} /></td>
+                      <td className={tdCls}><button type="button" onClick={() => setProfile(p.id)} className="font-semibold text-white hover:text-sky-300">{p.name}</button>{C.rank < 11 && <span className="ml-1.5 rounded bg-white/10 px-1 text-xs text-slate-300">základ</span>}</td>
+                      <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
+                      <td className={`${tdCls} text-right font-bold tabular-nums ${ovrTone(p.ovr)}`}>{p.ovr}</td>
+                      <td className={`${tdCls} text-right text-xs font-bold tabular-nums`} style={{ color: fitHex(Math.round(p.fitness)) }}>{Math.round(p.fitness)} %</td>
+                      <td className={`${tdCls} text-xs`}>{ok ? <span className={`font-semibold ${wc}`} title={C.why}>{wl}</span> : <span className="text-rose-300">{p.injury > 0 ? 'zraněný' : 'trest'}</span>}</td>
+                      <td className={`${tdCls} text-right`}><button type="button" disabled={locked || !!I.reason || asked || !ok} onClick={() => act((g) => requestAPlayer(g, p.id))} className={`${btnGhost} px-2 py-1 text-xs`}>{asked ? 'Požádáno' : 'Požádat'}</button></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      {prof && <PlayerModal game={game} act={act} player={prof} onClose={() => setProfile(null)} />}
+    </div>
+  );
+}
 function ReserveScreen({ game, act, locked }) {
   const [profile, setProfile] = useState(null);
   const [onlyTalents, setOnlyTalents] = useState(false);
   const rid = game.reserveId;
+  if ((!rid || !game.players[rid]) && parentClubOf(game)) return <AHelpScreen game={game} act={act} locked={locked} />;
   if (!rid || !game.players[rid] || !game.clubs[rid]) {
     return (
       <section className={`${cardCls} p-8 text-center`}>

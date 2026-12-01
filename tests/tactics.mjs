@@ -1,0 +1,65 @@
+// Herní plány, uložené taktiky, standardky a tréninkové dny. Spuštění: bash tests/build-engine.sh && node tests/tactics.mjs
+import * as E from './engine.mjs';
+let err = 0;
+const ok = (c, msg) => { if (!c) { err += 1; console.log('CHYBA:', msg); } };
+
+const g = E.createGame('cze-001', 'T');
+// nová rozestavení
+['4-5-1', '4-4-1-1', '4-3-1-2', '4-3-2-1', '5-4-1', '3-4-1-2'].forEach((k) => ok(E.FORMATIONS[k] && E.FORMATIONS[k].length === 11, `rozestavení ${k}`));
+// herní plán
+ok(E.applyTacPlan(g, 'gegen').ok && g.style === 'att' && g.tac.press === 88, 'herní plán gegenpressing');
+ok(E.applyTacPlan(g, 'nic').error, 'neznámý plán');
+// standardky
+E.setSetp(g, { corner: 'predni', def: 'zona', back: 2 });
+ok(E.setpOfG(g).corner === 'predni' && E.setpOfG(g).back === 2, 'nastavení standardek');
+E.setSetp(g, { back: 7 }); ok(E.setpOfG(g).back === 3, 'neplatný počet vzadu → 3');
+// uložené taktiky
+E.applyTemplate(g, '5-4-1');
+const shape = JSON.stringify(g.custom);
+ok(E.saveTacSlot(g, 0, 'Venku').ok, 'uložení A');
+E.applyTacPlan(g, 'kombinace'); E.applyTemplate(g, '4-3-3'); E.setSetp(g, { corner: 'kratce' });
+ok(E.loadTacSlot(g, 0).ok, 'načtení A');
+ok(JSON.stringify(g.custom) === shape && g.style === 'att' && E.setpOfG(g).corner === 'predni', 'načtená taktika = uložená');
+ok(g.lineup.length === 11, 'sestava po načtení má 11 hráčů');
+ok(E.loadTacSlot(g, 2).error, 'prázdné místo nejde načíst');
+E.clearTacSlot(g, 0); ok(!E.tacSlotsOf(g)[0], 'smazání');
+
+// tréninkové dny
+ok(E.trainNorm(g) === 5 && E.trainSessions(g) === 5, 'profi klub: 5 tréninků výchozí');
+ok(Math.abs(E.trainLoadGrowth(g) - 1) < 1e-9, 'výchozí plán = beze změny růstu');
+E.setTrainDay(g, 5, 2); ok(E.trainSessions(g) === 7 && E.trainLoadGrowth(g) > 1, 'dvoufázová sobota zvyšuje růst');
+[0, 1, 2, 3, 4, 5, 6].forEach((i) => E.setTrainDay(g, i, 0)); ok(E.trainLoadGrowth(g) === 0, 'bez tréninku žádný růst');
+const sq = g.players[g.clubId];
+const tp0 = sq.map((p) => (p.tp || 0) + p.ovr);
+E.trainingWeek(g);
+ok(sq.every((p, i) => (p.tp || 0) + p.ovr === tp0[i]), 'týden bez tréninku: CA se nemění');
+E.setTrainDaysPreset(g, 'naplno'); ok(E.trainSessions(g) === 7, 'plán naplno');
+// únava ve dnech tréninku vs volno
+const fit = () => sq.reduce((s, p) => s + p.fitness, 0) / sq.length;
+sq.forEach((p) => { p.fitness = 90; });
+g.training.int = 'high';
+let d = '2026-09-01'; // úterý
+const a0 = fit(); E.processDay(Object.assign(g, { date: d }), true); const a1 = fit();
+ok(a1 < a0, `trénink unaví (${a0.toFixed(1)} → ${a1.toFixed(1)})`);
+sq.forEach((p) => { p.fitness = 90; });
+const b0 = fit(); E.processDay(Object.assign(g, { date: '2026-09-06' }), true); const b1 = fit(); // neděle = volno
+ok(b1 >= b0, `volný den neunavuje (${b0.toFixed(1)} → ${b1.toFixed(1)})`);
+// amatérský klub
+const h = E.createGame('hejnice-1945-b', 'T');
+ok(E.trainNorm(h) <= 3 && E.trainSessions(h) === E.trainNorm(h), `amatéři: ${E.trainSessions(h)} tréninky výchozí`);
+
+// zápasy: standardky padají a nastavení se projeví
+const g2 = E.createGame('cze-001', 'T');
+const lid = E.userLeague(g2); const opp = g2.leagues[lid].clubs.find((c) => c !== g2.clubId);
+let sp = 0, goals = 0;
+for (let i = 0; i < 150; i++) { const m = E.simulateToEnd(E.createMatch(g2, { home: g2.clubId, away: opp }, true)); goals += m.score.home + m.score.away; sp += m.goals.filter((x) => x.sp).length; }
+ok(sp > 0 && sp / goals > 0.06 && sp / goals < 0.35, `podíl gólů ze standardek ${(100 * sp / goals).toFixed(1)} %`);
+// vybraný exekutor penalty
+const pk = g2.players[g2.clubId].find((p) => p.id === g2.lineup[1]);
+E.setSetp(g2, { pk: pk.id });
+let pens = 0, pkOk = 0;
+for (let i = 0; i < 300 && pens < 5; i++) { const m = E.simulateToEnd(E.createMatch(g2, { home: g2.clubId, away: opp }, true)); m.goals.filter((x) => x.pen && x.side === 'home').forEach((x) => { pens += 1; if (x.playerId === pk.id) pkOk += 1; }); }
+ok(pens === 0 || pkOk === pens, `penaltu kope vybraný hráč (${pkOk}/${pens})`);
+
+console.log(err ? `${err} chyb` : 'OK – 0 chyb');
+process.exit(err ? 1 : 0);

@@ -1,0 +1,62 @@
+// Nacvičené varianty standardek, penalty se směrem a rozhodování během zápasu. Spuštění: bash tests/build-engine.sh && node tests/setpieces.mjs
+import * as E from './engine.mjs';
+let err = 0;
+const ok = (c, msg) => { if (!c) { err += 1; console.log('CHYBA:', msg); } };
+const g = E.createGame('cze-001', 'T');
+const lid = E.userLeague(g); const opp = g.leagues[lid].clubs.find((c) => c !== g.clubId);
+const xi = g.lineup.map((id) => g.players[g.clubId].find((p) => p.id === id)).filter((p) => p.pos !== 'BR');
+// varianty
+ok(E.saveRoutine(g, { kind: 'corner', name: 'Zadní tyč', deliv: 'vysoky', zone: 'zadni', swing: 'ven', target: xi[1].id, blocker: xi[2].id, edge: xi[5].id, w: 3 }).ok, 'uložení varianty rohu');
+ok(E.saveRoutine(g, { kind: 'fk', name: 'Přes zeď', fkType: 'strela', aim: 'pres', taker: xi[6].id }).ok, 'uložení varianty přímáku');
+ok(E.setpOfG(g).routines.length === 2, 'dvě varianty');
+for (let i = 0; i < 5; i++) E.saveRoutine(g, { kind: 'corner', name: `R${i}` });
+ok(E.saveRoutine(g, { kind: 'corner', name: 'navíc' }).error, 'max 6 variant rohů');
+const r0 = E.setpOfG(g).routines.find((r) => r.name === 'R0');
+E.saveRoutine(g, { ...r0, name: 'Přejmenováno' });
+ok(E.setpOfG(g).routines.some((r) => r.name === 'Přejmenováno') && !E.setpOfG(g).routines.some((r) => r.name === 'R0'), 'úprava varianty');
+E.deleteRoutine(g, r0.id); ok(!E.setpOfG(g).routines.some((r) => r.id === r0.id), 'smazání varianty');
+// zápasy s variantami: góly ze standardek s naší variantou
+let spg = 0; let hits = 0;
+for (let i = 0; i < 150; i++) { const m = E.simulateToEnd(E.createMatch(g, { home: g.clubId, away: opp }, true)); spg += m.goals.filter((x) => x.sp && x.side === 'home').length; }
+ok(spg > 0, `góly ze standardek s variantami: ${spg}`);
+// vynucená standardka: na zvoleného hráče
+const m0 = E.createMatch(g, { home: g.clubId, away: opp });
+m0.status = 'live';
+for (let i = 0; i < 400; i++) {
+  const m = JSON.parse(JSON.stringify(m0));
+  E.resolveSetPiece(m, 'home', { kind: 'corner', deliv: 'vysoky', zone: 'zadni', target: xi[1].id });
+  const ev = m.events.filter((e) => e.sp && ['goal', 'save', 'miss'].includes(e.kind));
+  if (ev.some((e) => e.p === xi[1].id)) hits += 1;
+}
+ok(hits > 120, `zvolený hráč zakončuje (${hits}/400)`);
+// penalta se směrem: brankář skočí správně častěji chytá
+const pen = (F) => { let goals = 0; for (let i = 0; i < 600; i++) { const m = JSON.parse(JSON.stringify(m0)); E.resolvePenalty(m, 'home', F); goals += m.score.home; } return goals / 600; };
+const same = pen({ dir: 'L', high: false, dive: 'L' }); const wrong = pen({ dir: 'L', high: false, dive: 'R' }); const mid = pen({ dir: 'C', dive: 'C' });
+ok(same < 0.6 && wrong > 0.85 && mid < 0.35, `penalty: stejná strana ${same.toFixed(2)}, jiná ${wrong.toFixed(2)}, střed/stát ${mid.toFixed(2)}`);
+const auto = pen({}); ok(auto > 0.6 && auto < 0.9, `penalta bez volby ${auto.toFixed(2)}`);
+// rozhodování během zápasu: zastaví se a po volbě pokračuje
+E.setSetp(g, { penAsk: true, spAsk: 'all' });
+let m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live';
+let asked = 0; let n = 0;
+while (m.status !== 'finished' && n < 400) {
+  n += 1;
+  const before = m.minute;
+  m = E.simulateMinute(m);
+  if (m.spAsk) {
+    asked += 1;
+    ok(m.minute === before && m.paused, 'při dotazu se minuta neodehraje');
+    const k = m.spAsk.kind;
+    const evs = m.events.length;
+    m = E.decideSetPiece(m, k === 'pen' ? (m.spAsk.side === m.userSide ? { dir: 'R', high: true } : { dive: 'L' }) : { zone: 'predni', deliv: 'prudky' });
+    ok(!m.spAsk && !m.paused && m.events.length > evs, `rozhodnutí odehraje standardku (${k})`);
+  }
+  if (m.status === 'halftime') m.status = 'live';
+}
+ok(m.status === 'finished' && asked > 0, `zápas doběhl, dotazů ${asked}`);
+// „už se neptat"
+E.setSetp(g, { penAsk: false, spAsk: 'all' });
+m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live'; let after = 0; let stopped = false; n = 0;
+while (m.status !== 'finished' && n < 400) { n += 1; m = E.simulateMinute(m); if (m.spAsk) { if (stopped) after += 1; m = E.decideSetPiece(m, { stop: true }); stopped = true; } if (m.status === 'halftime') m.status = 'live'; }
+ok(stopped && after === 0, `po „neptat se" už žádný dotaz (${after})`);
+console.log(err ? `${err} chyb` : 'OK – 0 chyb');
+process.exit(err ? 1 : 0);
