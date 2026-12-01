@@ -145,7 +145,7 @@ export function buildStadium(scene, renderer, { match, kitsAll, clubs = {}, cres
     stands.push({ ...S, spec });
   });
   // menší hřiště: okolí (zábradlí, kabiny, stromy…) a diváci u zábradlí
-  const V = big ? null : buildVenue(scene, { level: venue, night, lowQ, homeName: hc.name, homeColor: hc.color, fill: clamp((baseStr - 30) / 60, 0, 1), seed: (match.homeId || 'x').length * 977 + 13 });
+  const V = big ? null : buildVenue(scene, { level: venue, night, lowQ, homeName: hc.name, homeColor: hc.color, fill: clamp((baseStr - 30) / 60, 0, 1), seed: (() => { let h = 2166136261; for (const ch of String(match.homeId || 'x')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 2147483646) + 1; })() });
   const standFill = big ? fill : venue === 'town' ? clamp(0.22 + (baseStr - 40) * 0.006, 0.15, 0.5) : 0.3;
   const crowd = buildCrowd(scene, stands, { home: homePal, away: awayPal }, standFill, { lowQ, night, spots: V ? V.spots : [] });
   // LED mantinely (přední strana svítí, zadní je tmavá)

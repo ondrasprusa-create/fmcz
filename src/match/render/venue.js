@@ -34,16 +34,29 @@ export function buildVenue(scene, o) {
   const keep = (x) => { disposables.push(x); return x; };
   let seed = o.seed || 7; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const lam = (c) => keep(new THREE.MeshLambertMaterial({ color: c }));
+  const pick = (a) => a[Math.floor(R() * a.length)];
+  // každé hřiště trochu jinak (podle klubu): okolí, barvy, stromy, doplňky
+  const VAR = {
+    rail: pick([0x4f7d5a, 0x2f5d8a, 0xe5e7eb, 0x7a4a2a, 0x9a3412, 0x374151, 0x15803d]),
+    side: R() < 0.5 ? -1 : 1,
+    wall: pick([0xd8cdb8, 0xe9e1cf, 0xc9b79c, 0xf1ead8, 0xb9c2c9, 0xd7c49e]),
+    roof: pick([0x7c2d12, 0x5b3a1e, 0x374151, 0x6b2a1a, 0x1f3a5f]),
+    forest: pick(['listnaty', 'smrky', 'smiseny', 'smiseny', 'topoly', 'sad', 'brizy']),
+    dense: 0.7 + R() * 0.7,
+    church: R() < 0.45, scoreboard: R() < 0.65, nets: R() < 0.7, field: R() < 0.55, flag: R() < 0.55, shelter: R() < 0.4,
+    houses: 3 + Math.floor(R() * 8),
+  };
 
   // ——— zábradlí (sloupky instancované, madla jako dlouhé tenké hranoly) ———
-  const railCol = level === 'village' ? 0x4f7d5a : 0x8d97a3;
+  const railCol = level === 'village' ? VAR.rail : 0x8d97a3;
   const railMat = lam(railCol);
   const postGeo = keep(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 6)); postGeo.translate(0, 0.55, 0);
   const posts = [];
   const sides = [ // [x0, z0, x1, z1]
     [-RAIL_X, -RAIL_Z, RAIL_X, -RAIL_Z], [-RAIL_X, RAIL_Z, RAIL_X, RAIL_Z], [-RAIL_X, -RAIL_Z, -RAIL_X, RAIL_Z], [RAIL_X, -RAIL_Z, RAIL_X, RAIL_Z],
   ];
-  const gapFar = [-24, -20]; // průchod ke kabinám
+  const CX = level === 'town' ? -46 : VAR.side < 0 ? -24 - Math.floor(R() * 10) : 14 + Math.floor(R() * 12); // poloha kabin podle hřiště
+  const gapFar = level === 'town' ? [-24, -20] : [CX, CX + 4]; // průchod ke kabinám
   const railOn = level !== 'town'; // menší stadion má reklamní mantinely
   (railOn ? sides : []).forEach(([x0, z0, x1, z1], si) => {
     const len = Math.hypot(x1 - x0, z1 - z0); const n = Math.round(len / 2.5);
@@ -95,9 +108,9 @@ export function buildVenue(scene, o) {
     const r = new THREE.Mesh(rg, lam(roof)); r.position.y = h + d * 0.3; r.scale.y = 0.7; g.add(r);
     g.position.set(x, 0, z); g.rotation.y = ry; group.add(g); return g;
   };
-  const club = house(16, 3.4, 7, 0xd8cdb8, 0x7c2d12, level === 'town' ? -46 : -24, level === 'town' ? -47 : -45.5); // u menšího stadionu vedle tribuny
+  const club = house(16, 3.4, 7, VAR.wall, VAR.roof, CX, level === 'town' ? -47 : -45.5); // u menšího stadionu vedle tribuny
   const frontTex = keep(canvasTex(1024, 220, (g, w, h) => {
-    g.fillStyle = '#d8cdb8'; g.fillRect(0, 0, w, h);
+    g.fillStyle = `#${VAR.wall.toString(16).padStart(6, '0')}`; g.fillRect(0, 0, w, h);
     g.fillStyle = '#334155';
     [70, 260, 690, 880].forEach((x) => { g.fillRect(x, 70, 110, 80); g.fillStyle = '#9ca3af'; g.fillRect(x + 52, 70, 6, 80); g.fillStyle = '#334155'; });
     g.fillStyle = '#5b3a1e'; g.fillRect(470, 60, 84, 160);
@@ -126,24 +139,100 @@ export function buildVenue(scene, o) {
     [-1.3, 1.3].forEach((dx) => { const l = new THREE.Mesh(keep(new THREE.BoxGeometry(0.08, 0.45, 0.3)), woodMat); l.position.set(b.position.x + dx, 0.22, b.position.z); group.add(l); });
   }
 
-  // ——— stromy (instancované) a domky v pozadí ———
-  const nTrees = lowQ ? 70 : level === 'town' ? 90 : 150;
-  const trunkGeo = keep(new THREE.CylinderGeometry(0.22, 0.32, 3, 5)); trunkGeo.translate(0, 1.5, 0);
-  const crownGeo = keep(new THREE.IcosahedronGeometry(1, 0)); crownGeo.translate(0, 0, 0);
-  const trunks = new THREE.InstancedMesh(trunkGeo, lam(0x5b4030), nTrees);
-  const crowns = new THREE.InstancedMesh(crownGeo, keep(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })), nTrees);
-  const q = new THREE.Quaternion(); const sc = new THREE.Vector3(); const p = new THREE.Vector3(); const col = new THREE.Color();
+  // ——— stromy: listnaté (shluk nepravidelných korun), smrky (patra kuželů), topoly, břízy, ovocný sad ———
+  const lowCount = lowQ ? 0.5 : 1;
+  const nTrees = Math.round((level === 'town' ? 90 : 150) * VAR.dense * lowCount);
+  const noiseGeo = (base, amt) => { const pos = base.attributes.position; const v = new THREE.Vector3(); for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k); const n = 1 + (Math.sin(v.x * 5.1 + v.y * 3.7) * 0.5 + Math.sin(v.z * 4.3 - v.y * 6.1) * 0.5) * amt; pos.setXYZ(k, v.x * n, v.y * n, v.z * n); } base.computeVertexNormals(); return base; };
+  const trunkGeo = keep(new THREE.CylinderGeometry(0.14, 0.3, 1, 6)); trunkGeo.translate(0, 0.5, 0);
+  const lumpGeo = keep(noiseGeo(new THREE.IcosahedronGeometry(1, 1), 0.22));
+  const coneGeo = keep(new THREE.ConeGeometry(1, 1.6, 7)); coneGeo.translate(0, 0.8, 0);
+  const T = []; const L = []; const C = []; // trup, koruna (shluk), kužel smrku
+  const green = (h, s, l) => col.setHSL(h, s, (night ? l * 0.55 : l)).clone();
+  const col = new THREE.Color();
+  const addDecid = (x, z, s, kind) => {
+    const birch = kind === 'briza'; const poplar = kind === 'topol'; const fruit = kind === 'sad';
+    const th = (poplar ? 4.2 : birch ? 3.4 : fruit ? 1.2 : 2.4) * s;
+    T.push({ x, z, sx: (birch ? 0.55 : fruit ? 0.8 : 1) * s, sy: th, c: birch ? green(0.1, 0.05, 0.85) : green(0.07, 0.35, 0.22) });
+    const n = poplar ? 5 : fruit ? 4 : 6 + Math.floor(R() * 4);
+    const baseH = th * (poplar ? 0.55 : 0.95);
+    const hue = birch ? 0.21 + R() * 0.04 : fruit ? 0.24 + R() * 0.04 : 0.24 + R() * 0.07;
+    for (let k = 0; k < n; k++) {
+      const a = R() * Math.PI * 2; const rr = (poplar ? 0.4 : fruit ? 0.9 : birch ? 1.2 : 2.0) * s * Math.sqrt(R());
+      const yy = poplar ? baseH + k * 1.45 * s : baseH + (fruit ? 0.6 + R() * 0.8 : 1.2 + R() * 2.6) * s;
+      const r0 = (poplar ? 1.15 : fruit ? 1.3 : birch ? 1.4 + R() * 0.5 : 1.9 + R() * 0.9) * s;
+      L.push({ x: x + Math.cos(a) * rr, y: yy, z: z + Math.sin(a) * rr, sx: r0 * (0.85 + R() * 0.3), sy: r0 * (poplar ? 1.5 : 0.8 + R() * 0.3), sz: r0 * (0.85 + R() * 0.3), ry: R() * 6, c: green(hue, 0.4 + R() * 0.25, 0.14 + R() * 0.1) });
+    }
+  };
+  const addSpruce = (x, z, s) => {
+    const H = (6 + R() * 4) * s;
+    T.push({ x, z, sx: 0.6 * s, sy: H * 0.3, c: green(0.07, 0.3, 0.18) });
+    const tiers = 4;
+    for (let k = 0; k < tiers; k++) {
+      const f = 1 - k / tiers; const r0 = (1.9 * f + 0.4) * s;
+      C.push({ x, y: H * 0.18 + k * H * 0.2, z, sx: r0, sy: H * 0.2 / 1.6 * 1.6 + 0.5 * s, sz: r0, ry: R() * 6, c: green(0.33 + R() * 0.04, 0.35 + R() * 0.15, 0.12 + R() * 0.06) });
+    }
+  };
+  const kindFor = () => {
+    const f = VAR.forest;
+    if (f === 'smrky') return R() < 0.8 ? 'smrk' : 'list';
+    if (f === 'topoly') return R() < 0.55 ? 'topol' : 'list';
+    if (f === 'brizy') return R() < 0.55 ? 'briza' : 'list';
+    if (f === 'smiseny') return R() < 0.4 ? 'smrk' : R() < 0.15 ? 'briza' : 'list';
+    return R() < 0.15 ? 'smrk' : 'list';
+  };
+  const place = (x, z, kind) => { const s = 0.75 + R() * 0.65; if (kind === 'smrk') addSpruce(x, z, s); else addDecid(x, z, s, kind); };
   for (let i = 0; i < nTrees; i++) {
     let x; let z;
     const side = R();
-    if (side < 0.35) { const a = Math.PI * (1.02 + R() * 0.96); const rr = 150 + R() * 110; x = Math.cos(a) * rr; z = Math.sin(a) * rr * 0.8 - 20; } // vzdálená linie stromů
-    else if (side < 0.6) { x = -130 + R() * 260; z = -52 - R() * 70; } else if (side < 0.8) { x = -80 - R() * 50; z = -60 + R() * 100; } else { x = 80 + R() * 50; z = -60 + R() * 100; }
-    const poplar = R() < 0.25; const s = 0.8 + R() * 0.7;
-    trunks.setMatrixAt(i, M4.compose(p.set(x, 0, z), q.identity(), sc.set(s, s * (poplar ? 1.6 : 1), s)));
-    crowns.setMatrixAt(i, M4.compose(p.set(x, (poplar ? 7.5 : 5.2) * s, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6), sc.set(2.6 * s * (poplar ? 0.6 : 1), 3.2 * s * (poplar ? 2.2 : 1), 2.6 * s * (poplar ? 0.6 : 1))));
-    crowns.setColorAt(i, col.setHSL(0.27 + R() * 0.08, 0.45 + R() * 0.2, (night ? 0.12 : 0.2) + R() * 0.1));
+    if (side < 0.35) { const a = Math.PI * (1.02 + R() * 0.96); const rr = 150 + R() * 110; x = Math.cos(a) * rr; z = Math.sin(a) * rr * 0.8 - 20; } // vzdálený les
+    else if (side < 0.6) { x = -130 + R() * 260; z = -56 - R() * 70; } else if (side < 0.8) { x = -80 - R() * 50; z = -60 + R() * 100; } else { x = 80 + R() * 50; z = -60 + R() * 100; }
+    if (Math.abs(x - CX) < 14 && z > -60 && z < -38) continue; // u kabin ne
+    place(x, z, kindFor());
   }
-  group.add(trunks); group.add(crowns);
+  // stromořadí podél cesty za hřištěm (každé hřiště jinak natočené)
+  const rowZ = -62 - R() * 18; const rowKind = pick(['list', 'topol', 'briza', 'list']);
+  for (let x = -100; x <= 100; x += 7 + R() * 3) place(x + (R() - 0.5) * 2, rowZ + (R() - 0.5) * 2, rowKind);
+  if (VAR.forest === 'sad') for (let gx = 0; gx < 6; gx++) for (let gz = 0; gz < 4; gz++) place(VAR.side * (78 + gx * 7), -40 + gz * 8, 'sad');
+  const inst = (geo, mat, arr, fn) => { if (!arr.length) return; const m = new THREE.InstancedMesh(geo, mat, arr.length); arr.forEach((t, k) => { fn(t, k, m); m.setColorAt(k, t.c); }); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; group.add(m); };
+  const q = new THREE.Quaternion(); const sc = new THREE.Vector3(); const p = new THREE.Vector3(); const UP = new THREE.Vector3(0, 1, 0);
+  inst(trunkGeo, keep(new THREE.MeshLambertMaterial({ color: 0xffffff })), T, (t, k, m) => m.setMatrixAt(k, M4.compose(p.set(t.x, 0, t.z), q.identity(), sc.set(t.sx, t.sy, t.sx))));
+  inst(lumpGeo, keep(new THREE.MeshLambertMaterial({ color: 0xffffff })), L, (t, k, m) => m.setMatrixAt(k, M4.compose(p.set(t.x, t.y, t.z), q.setFromAxisAngle(UP, t.ry), sc.set(t.sx, t.sy, t.sz))));
+  inst(coneGeo, keep(new THREE.MeshLambertMaterial({ color: 0xffffff })), C, (t, k, m) => m.setMatrixAt(k, M4.compose(p.set(t.x, t.y, t.z), q.setFromAxisAngle(UP, t.ry), sc.set(t.sx, t.sy, t.sz))));
+
+  // ——— doplňky podle hřiště ———
+  if (level !== 'town') {
+    if (VAR.field) { // pole za hřištěm (obilí / řepka)
+      const fm = new THREE.Mesh(keep(new THREE.PlaneGeometry(160, 60)), lam(night ? 0x3a3518 : pick([0xc9a94a, 0xd9c24a, 0x8aa040, 0xe0d050])));
+      fm.rotation.x = -Math.PI / 2; fm.position.set(VAR.side * 40, 0.03, -150); group.add(fm);
+    }
+    if (VAR.church) { // kostelní věž v obci
+      const cx = -VAR.side * (60 + R() * 60); const cz = -120 - R() * 30;
+      const nave = new THREE.Mesh(keep(new THREE.BoxGeometry(9, 7, 16)), lam(0xefe8d8)); nave.position.set(cx, 3.5, cz); group.add(nave);
+      const tower = new THREE.Mesh(keep(new THREE.BoxGeometry(4.5, 16, 4.5)), lam(0xefe8d8)); tower.position.set(cx, 8, cz + 9); group.add(tower);
+      const spire = new THREE.Mesh(keep(new THREE.ConeGeometry(3.4, 8, 4)), lam(pick([0x2f6f4f, 0x7c2d12, 0x374151]))); spire.position.set(cx, 20, cz + 9); spire.rotation.y = Math.PI / 4; group.add(spire);
+    }
+    if (VAR.scoreboard) { // ručně otáčená tabule skóre
+      const sbTex = keep(canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#14532d'; g.fillRect(0, 0, w, h); g.fillStyle = '#f8fafc'; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText('DOMÁCÍ', 64, 30); g.fillText('HOSTÉ', 192, 30); g.fillStyle = '#111827'; g.fillRect(34, 46, 60, 64); g.fillRect(162, 46, 60, 64); g.fillStyle = '#f8fafc'; g.font = 'bold 52px Arial'; g.fillText('0', 64, 96); g.fillText('0', 192, 96); }));
+      const sb = new THREE.Mesh(keep(new THREE.PlaneGeometry(4, 2)), keep(new THREE.MeshLambertMaterial({ map: sbTex })));
+      sb.position.set(CX < 0 ? 16 : -14, 3.2, -RAIL_Z - 3.5); group.add(sb);
+      [-1.6, 1.6].forEach((dx) => { const l = new THREE.Mesh(keep(new THREE.BoxGeometry(0.15, 2.2, 0.15)), lam(0x5b4030)); l.position.set(sb.position.x + dx, 1.1, sb.position.z - 0.05); group.add(l); });
+    }
+    if (VAR.nets) { // sítě za brankami proti zakopnutým míčům
+      const netMat = keep(new THREE.MeshBasicMaterial({ color: 0x1f2937, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+      [-1, 1].forEach((sx) => { const n = new THREE.Mesh(keep(new THREE.PlaneGeometry(40, 7)), netMat); n.position.set(sx * (RAIL_X + 3), 3.5, 0); n.rotation.y = Math.PI / 2; group.add(n); });
+    }
+    if (VAR.flag) { // stožár s vlajkou v barvách klubu
+      const pole = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.06, 0.08, 9, 6)), lam(0xd1d5db)); pole.position.set(CX - VAR.side * 11, 4.5, -44); group.add(pole);
+      const fl = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.4, 1.4)), keep(new THREE.MeshLambertMaterial({ color: o.homeColor || 0x1d4ed8, side: THREE.DoubleSide }))); fl.position.set(pole.position.x + 1.2, 8.2, -44); group.add(fl);
+    }
+    if (VAR.shelter) { // dřevěná krytá tribunka na lavičky
+      const sx = CX < 0 ? 38 : -38; const sz = -RAIL_Z - 4.5;
+      const wood = lam(0x7a4a2a);
+      const roof = new THREE.Mesh(keep(new THREE.BoxGeometry(12, 0.15, 3.4)), lam(VAR.roof)); roof.position.set(sx, 2.8, sz); roof.rotation.x = -0.12; group.add(roof);
+      [-5.8, 5.8].forEach((dx) => [-1.5, 1.5].forEach((dz) => { const c = new THREE.Mesh(keep(new THREE.BoxGeometry(0.15, 2.8, 0.15)), wood); c.position.set(sx + dx, 1.4, sz + dz); group.add(c); }));
+      for (let r = 0; r < 2; r++) { const b = new THREE.Mesh(keep(new THREE.BoxGeometry(11, 0.1, 0.4)), wood); b.position.set(sx, 0.45 + r * 0.45, sz - 0.6 + r * 0.9); group.add(b); }
+    }
+  }
   // mírné kopce na obzoru (zjemní přechod louka / obloha)
   const hillMat = lam(night ? 0x1a2c1a : 0x557a3e);
   [[-260, -340, 260, 34], [40, -380, 300, 46], [300, -320, 220, 30], [-420, -60, 200, 28], [430, 40, 220, 32]].forEach(([x, z, w, h]) => {
@@ -151,7 +240,7 @@ export function buildVenue(scene, o) {
     hm.scale.set(w, h, w * 0.45); hm.position.set(x, -2, z); group.add(hm);
   });
   if (level !== 'town') {
-    for (let i = 0; i < (lowQ ? 4 : 8); i++) {
+    for (let i = 0; i < (lowQ ? Math.min(4, VAR.houses) : VAR.houses); i++) {
       house(7 + R() * 4, 4.5 + R() * 2, 6 + R() * 2, [0xf1ead8, 0xe8d9b5, 0xd6d3c9, 0xf3e3c3][Math.floor(R() * 4)], [0x8b2e1a, 0x6b2a1a, 0x4b3b36][Math.floor(R() * 3)], -110 + i * 30 + R() * 10, -95 - R() * 40, R() * 0.6 - 0.3);
     }
   }

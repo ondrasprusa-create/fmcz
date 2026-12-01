@@ -316,3 +316,15 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Ostré hrany všude: --r-* = 0 a rounded-* (kromě rounded-full) → 0.
 - Navigace: boční menu zrušeno. Nahoře SectionNav (klub + sekce Přehled, Zprávy, Tým, Soutěže, Trh, Klub; pod tím podstránky .fm-subtabs). Zprávy = Pošta (schránka, filtry Vedení / Hráči a kabina / Přestupy / Skauting …), Novinky (bez duplicit se schránkou), Fanoušci (sociální síť). Tým = Soupiska, Sestava a taktika, Trénink, A-tým a rezerva, Mládež. Soutěže = Tabulky a rozpis, MOL Cup, Evropa, Program. CompSwitch odstraněn.
 - Spodní panel (.fm-dock, komponenta TopBar): datum a fáze sezóny vlevo, další událost se znakem soupeře, pokladna a vedení, vpravo šikmé .fm-go POKRAČOVAT.
+
+## Kolo 38 – sociální síť do hloubky, nová sestava (2026-12-01)
+- Síť: sledující (S.followers, rostou s náladou), konec sezóny (titul / postup / sestup), rozhovory s hráči (socialTalk – nespokojený hráč píše a média spekulují), návrat po zranění, odchovanec v A-týmu, zázračné dítě v akademii, únik informace o skautování (25 %), spekulace o odchodu hvězdy (socialRumour, −2 morálky), příspěvek střelce, tlak na trenéra při důvěře vedení pod 30 %.
+- Příspěvky klubu (CLUB_POSTS: poděkovat, pozvat na domácí zápas (+5 % vstupného), uklidnit, pochválit mládež, přivítat posilu), jednou za 3 dny; odpověď na kritiku (replyPost klidně +2 nálady / ohradit se −2,5 nálady, +1 morálky týmu).
+- Sestava (TacticsScreen): vlevo záložky Sestava | Rozestavení a pokyny; hřiště .fm-pitch-ui s dresy v barvách klubu (KitMark), rating na pozici, ± proti CA, tečka nálady, kondice pod jménem; náhradníci a mimo nominaci jako karty (BenchCard, drag & drop zůstal); vpravo PlayerInfoPanel (velké CA, pozice, kondice, morálka, 7 atributů s barevnými pruhy, porovnání s hráčem pod myší, AttrRadar).
+
+## Kolo 39 – vesnická hřiště, ikona trenéra (2026-12-01)
+- venue.js: VAR (podle seedu klubu) = barva zábradlí, zdi a střechy kabin, poloha kabin (CX vlevo/vpravo, průchod v zábradlí se posune), druh okolního lesa (listnatý, smrky, smíšený, topoly, sad, břízy), hustota, kostel s věží, ručně otáčená tabule skóre, sítě za brankami, pole za hřištěm, vlajka v barvách klubu, krytá dřevěná tribunka, počet domků.
+- Stromy: listnaté = kmen + shluk 6–9 nepravidelných koulí (zvlněný ikosaedr), smrky = kmen + 4 patra kuželů, topoly, břízy (bílý kmen), ovocný sad v řadách, stromořadí podél cesty. Vše instancované (3 InstancedMesh).
+- stadium.js: seed = FNV hash id domácího klubu (dřív délka id → mnoho stejných hřišť).
+- Nová vývojová stránka ?venue=1 (src/match/dev/VenueLab.jsx): náhled hřišť pro různé kluby, úroveň village/small, kamery tv/behind/far.
+- Domů: ikona trenéra = černobílá silueta s kravatou (CoachIcon), pověst jako 1–5 hvězd.
