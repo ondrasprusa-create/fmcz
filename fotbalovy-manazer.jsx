@@ -1332,7 +1332,7 @@ function youthCatsFor(g, id) {
   return [['U11'], ['U13', 'U9'], ['U15', 'U11'], ['U11']][h % 4];
 }
 // aktivní kategorie klubu (od nejstarší); staré uložené hry bez seznamu mají všechny
-const ycats = (g) => (g.academy && g.academy.cats) || YCATS;
+const ycats = (g) => (g && g.academy && g.academy.cats) || YCATS;
 const ycatFor = (g, age) => { const cs = ycats(g).filter((c) => YAGE[c] >= age); return cs.length ? cs[cs.length - 1] : null; };
 const yMinAge = (g, c) => { const cs = ycats(g); const nx = cs[cs.indexOf(c) + 1]; return nx ? YAGE[nx] + 1 : Math.min(YAGE[c], 6); };
 const yTopAge = (g) => YAGE[ycats(g)[0]] || 19;
