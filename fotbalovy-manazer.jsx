@@ -8141,7 +8141,7 @@ function RetrainDialog({ game, act, pid, preset, onClose }) {
           <div className="min-w-0">
             <PosKnowMap p={p} target={pick || null} onPick={(x) => setPick(x)} height={268} />
             <PosLegend className="mt-1.5" />
-            <p className="mt-1 text-[11px] text-slate-500">Klikni na pozici na hřišti. Číslo udává znalost v %, bílý rámeček je přirozená pozice, fialový cíl přeučování.</p>
+            <p className="mt-1 text-[11px] text-slate-500">Klikni na pozici na hřišti.</p>
           </div>
           <div className="min-w-0 space-y-2.5">
             {pick ? (
@@ -8162,7 +8162,7 @@ function RetrainDialog({ game, act, pid, preset, onClose }) {
                         <div key={Lv.label} className="flex items-center justify-between text-xs"><span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: Lv.c }} />{Lv.label}</span><b className="tabular-nums text-slate-200">≈ {rtWeeksLabel(w)}</b></div>
                       ))}
                     </div>
-                    <p className="mt-1.5 text-[11px] text-slate-500">Každý celý zápas na této pozici urychlí učení: soutěžní zápas zhruba o ¾ týdne tréninku, B-tým a mládež o ⅔, přípravný zápas o ½.</p>
+                    <p className="mt-1.5 text-[11px] text-slate-500">Zápasy na této pozici učení urychlí.</p>
                   </div>
                 )}
               </div>
@@ -8540,12 +8540,10 @@ function StartScreen({ onStart, onImport, cloud }) {
     <div className="fm-bg min-h-screen" style={theme}>
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
       <h1><img src="/brand/svg/logo-barevne-pruhledne.svg" alt="PRO POSTUP! – fotbalový manažer od okresu po ligu" className="w-full" /></h1>
-      <div className="mt-2 text-sm font-medium tabular-nums text-slate-400">Kariéra 2026/27, {COUNTRY_LIST.length} zemí, {LEAGUE_DEFS.length} soutěží, {CLUB_LIST.length.toLocaleString('cs-CZ')} klubů</div>
       <section className="fm-card-hero mt-6 space-y-4 p-5">
-        <p className="text-base text-slate-300">Přihlas se a vyber si klub – od nejvyšších evropských lig přes českou 1. ligu až po krajské přebory. Kariéra se ukládá na server, takže ji rozehraješ na jakémkoli počítači.</p>
+        <p className="text-base text-slate-300">Přihlas se a hraj odkudkoli.</p>
         <button type="button" onClick={cloud.signIn} className={`${btnPrimary} w-full justify-center`}><UserRound className="h-4 w-4" />Přihlásit se přes Google</button>
         <button type="button" onClick={cloud.signIn} className={`${btnGhost} w-full justify-center`}><UserPlus className="h-4 w-4" />Zaregistrovat se přes Google</button>
-        <p className="text-xs text-slate-500">Nový účet se založí automaticky při prvním přihlášení Google účtem. Žádné další heslo nepotřebuješ.</p>
       </section>
     </div>
     </div>
@@ -8670,7 +8668,6 @@ function StartScreen({ onStart, onImport, cloud }) {
           );
         })}
       </div>
-      <InfoNote className="mt-4">Kádr „skutečný“ = celá soupiska podle reality, „hvězdy“ = skutečné klíčové hráče doplňují generovaní hráči odpovídající národnosti, „generovaný“ = celý kádr je vytvořený hrou. Mzdy, rozpočty a příjmy odpovídají úrovni dané země a soutěže, peníze se počítají v Kč.</InfoNote>
         </>
       )}
 
@@ -8813,14 +8810,14 @@ function SettingsModal({ game, currency, onCurrency, onExport, onImport, storage
         <section>
           <h4 className="mb-2 text-sm font-semibold text-white">Měna</h4>
           <Segmented options={Object.entries(CURRENCIES).map(([k, c]) => ({ value: k, label: `${c.label} (${c.sym})` }))} value={currency} onChange={onCurrency} />
-          <InfoNote className="mt-2">Hra počítá v korunách, ostatní měny jsou přepočet pro zobrazení: 1 € = {CURRENCIES.EUR.rate.toLocaleString('cs-CZ')} Kč, 1 $ = {CURRENCIES.USD.rate.toLocaleString('cs-CZ')} Kč. Zprávy, které už ve schránce jsou, zůstanou v měně, ve které přišly.</InfoNote>
+          <InfoNote className="mt-2">1 € = {CURRENCIES.EUR.rate.toLocaleString('cs-CZ')} Kč, 1 $ = {CURRENCIES.USD.rate.toLocaleString('cs-CZ')} Kč. Zprávy, které už ve schránce jsou, zůstanou v měně, ve které přišly.</InfoNote>
         </section>
         <section className="border-t border-white/10 pt-4">
           <h4 className="mb-2 text-sm font-semibold text-white">Uložená hra</h4>
           <CloudBox cloud={cloud} />
           <InfoNote className="mt-2">
-            Hra se po každé změně ukládá do tohoto prohlížeče (jedna pozice{size ? `, ${(size / 1048576).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} MB` : ''}).
-            {storageOk ? '' : ' Poslední uložení se nezdařilo – úložiště prohlížeče je plné nebo zakázané.'} Smazáním dat prohlížeče se kariéra ztratí, proto si ji občas zálohuj do souboru. Soubor jde načíst i v jiném prohlížeči nebo počítači.
+            Ukládá se automaticky (jedna pozice{size ? `, ${(size / 1048576).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} MB` : ''}).
+            {storageOk ? '' : ' Poslední uložení se nezdařilo – úložiště prohlížeče je plné nebo zakázané.'}
           </InfoNote>
           <div className="mt-3 flex flex-wrap gap-2">
             {game && <button type="button" onClick={onExport} className={btnGhost}><Download className="h-4 w-4" />Uložit do souboru</button>}
@@ -9083,7 +9080,7 @@ function NextMatchCard({ game, match, onPlay, onFixLineup, onNewSeason, setTab, 
             {last && <div className="mt-1 text-sm text-white/80">{last.league}{last.move === 'up' ? ', POSTUP!' : last.move === 'down' ? ', sestup' : ''}</div>}
           </div>
         </div>
-        <p className="max-w-xl text-sm text-white/75">Vedení vyhodnotilo sezónu. Před startem nové sezóny proběhnou postupy a sestupy, hráči zestárnou a mladí se zlepší. Novou sezónu spustíš i tlačítkem POKRAČOVAT vpravo nahoře.</p>
+        <p className="max-w-xl text-sm text-white/75">Vedení vyhodnotilo sezónu.</p>
         <div><button type="button" onClick={onNewSeason} className={btnPrimary}><Sparkles className="h-4 w-4" />Zahájit sezónu {seasonLabel(game.season + 1)}</button></div>
       </section>
     );
@@ -10016,7 +10013,7 @@ function BudgetCard({ game, act, className }) {
           ))}
         </div>
       </div>
-      <InfoNote className="mt-3">Převodní poměr: 1 {curSym()} týdenní mzdy = {weeks} {curSym()} přestupového rozpočtu (zbývá {weeks} týdnů sezóny). {tw.text} Z prodejů hráčů se do přestupového rozpočtu vrací 75 %.</InfoNote>
+      <InfoNote className="mt-3">1 {curSym()} týdenní mzdy = {weeks} {curSym()} přestupového rozpočtu. {tw.text}</InfoNote>
     </DashCard>
   );
 }
@@ -10042,7 +10039,6 @@ function ManagerCard({ game, act, className }) {
               <div><div className="text-slate-400">Prestiž klubu</div><div className="font-semibold text-white">{clubPrestige(game, game.clubId)} / 100</div></div>
             </div>
             {game.jobMove && CLUB_BY_ID[game.jobMove.clubId] && <div className="mt-2 rounded-lg bg-amber-500/15 px-2 py-1.5 text-xs text-amber-100">Po sezóně přebíráš klub {CLUB_BY_ID[game.jobMove.clubId].name}.</div>}
-            <InfoNote className="mt-1.5">Reputace roste s úspěchy – umístění vůči očekávání, postupy, tituly, poháry a průměrná známka týmu. S vyšší reputací přicházejí nabídky z vyšších soutěží.</InfoNote>
           </div>
         );
       })()}
@@ -10059,7 +10055,6 @@ function ManagerCard({ game, act, className }) {
       <div className="mt-3">
         <div className="flex justify-between text-xs"><span className="text-slate-400">Taktická souhra týmu</span><span className="font-semibold text-slate-200">{ci.label}, {coh} %</span></div>
         <div className="mt-1"><Bar value={coh} cls={ci.bar} /></div>
-        <InfoNote className="mt-1.5">Souhra roste tréninkem a odehranými zápasy. Klesá po změně rozestavení a s každou novou posilou. Vyšší souhra znamená lepší výkon na hřišti.</InfoNote>
       </div>
     </DashCard>
   );
@@ -10106,14 +10101,13 @@ function ClubScreen({ game, setTab, act, onSettings }) {
           <StatTile label="Mzdy" value={sf.wages ? `−${fmtMoney(sf.wages)}` : fmtMoney(0)} tone="text-rose-300" />
           <StatTile label="Přestupy (saldo)" value={fmtMoney(net)} tone={net < 0 ? 'text-rose-300' : 'text-emerald-300'} />
         </div>
-        <InfoNote className="mt-2">Mzdy se vyplácejí každé pondělí, sponzoři a TV platí vždy 1. dne v měsíci, vstupné přichází po každém domácím zápase. Prémie za umístění se vyplácí po sezóně.</InfoNote>
       </DashCard>
       <ManagerCard game={game} act={act} className="xl:col-span-4" />
       <DashCard className="xl:col-span-4" title="Vedení klubu" icon={Landmark}>
         <div className="flex items-center justify-between text-sm"><span className="text-slate-400">Důvěra</span><span className={`font-bold ${bi.cls}`}>{bi.label}, {Math.round(game.board)} %</span></div>
         <div className="mt-2"><Bar value={game.board} cls={bi.bar} h="h-3" /></div>
         <div className={`mt-3 inline-flex w-fit items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold ${exp.tone}`}><Flag className="h-3 w-3" />Očekávání: {exp.label}</div>
-        <InfoNote className="mt-3">Při poklesu důvěry na nulu tě vedení odvolá. Důvěru ovlivňují výsledky vůči síle soupeře, pozice v tabulce, poháry, stav financí i tvoje slova na tiskových konferencích.</InfoNote>
+        <InfoNote className="mt-3">Při nulové důvěře tě vedení odvolá.</InfoNote>
       </DashCard>
       <DashCard className="md:col-span-2 xl:col-span-4" title="Historie kariéry" icon={Crown}>
         {!game.history.length && <p className="text-sm text-slate-500">První sezóna právě probíhá.</p>}
@@ -10393,7 +10387,6 @@ function SquadTactics({ game, act, locked, notify, view = 'tactics' }) {
           <SectionTitle icon={Target}>Taktika</SectionTitle>
           <div className="flex items-center justify-between"><div className="text-xs font-semibold text-slate-400">Rozestavení</div><span className="fm-display text-lg font-bold text-white">{shapeName(fslots(game.formation))}{game.formation === 'vlastní' && <span className="ml-1.5 text-xs font-semibold text-emerald-300">vlastní</span>}</span></div>
           <div className="mt-1.5 flex flex-wrap gap-1">{PRESET_KEYS.map((k) => <button key={k} type="button" disabled={locked} onClick={() => { setSelSlot(null); act((g) => applyTemplate(g, k)); }} className="rounded-md bg-slate-800 px-2 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-700 disabled:opacity-40">{k}</button>)}</div>
-          <InfoNote className="mt-1.5">Šablony jsou jen začátek: hráče na hřišti přetáhni myší nebo prstem kamkoli (nebo vyber pozici a klikni na místo na trávníku). Role (SO, LO/PO, DZ, SZ, OZ, LK/PK, ÚT) se určí podle polohy.</InfoNote>
           <div className="mt-3 text-xs font-semibold text-slate-400">Mentalita</div>
           <div className="mt-1.5"><Segmented disabled={locked} value={game.style} onChange={(s) => act((g) => { g.style = s; })} options={Object.entries(STYLES).map(([k, v]) => ({ value: k, label: v.label }))} /></div>
           <p className="mt-1.5 text-xs text-slate-500">{STYLES[game.style].desc}</p>
@@ -10403,7 +10396,7 @@ function SquadTactics({ game, act, locked, notify, view = 'tactics' }) {
 
         <section className={`${cardCls} p-4`}>
           <SectionTitle icon={Shirt} right={<button type="button" disabled={locked} onClick={() => { setSelSlot(null); act((g) => { const r = autoLineup(g.players[g.clubId], g.formation); g.lineup = r.lineup; g.bench = r.bench; return { ok: 'Asistent postavil nejsilnější dostupnou jedenáctku a lavičku.' }; }); }} className={btnGhost}><Sparkles className="h-4 w-4" />Auto sestava</button>}>Základní jedenáctka</SectionTitle>
-          <InfoNote className="mb-3">{selSlot !== null ? <span className="font-semibold text-emerald-300">Vybraná pozice: {ROLE_LABEL[slots[selSlot].role]}. Klikni na hráče v seznamu nebo na jinou pozici pro prohození.</span> : 'Klikni na pozici a pak na hráče v seznamu. Číslo v kruhu je skutečný výkon po započtení pozice, kondice a morálky.'}</InfoNote>
+          <InfoNote className="mb-3">{selSlot !== null ? <span className="font-semibold text-emerald-300">Vybraná pozice: {ROLE_LABEL[slots[selSlot].role]}. Klikni na hráče.</span> : 'Klikni na pozici a pak na hráče.'}</InfoNote>
           <FormationEditor game={game} act={act} locked={locked} selSlot={selSlot} onSlotClick={onSlotClick} byId={byId} />
           {selSlot !== null && game.lineup[selSlot] && byId[game.lineup[selSlot]] && (() => {
             const s = slots[selSlot]; const p = byId[game.lineup[selSlot]]; const ff = footFit(s.role, p.ft); const sk = slotKey(s); const skn = knowOf(p, sk); const skl = pkLvl(skn);
@@ -11495,7 +11488,7 @@ function TrainingScreen({ game, act }) {
         <div className="mb-2.5 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="fm-display flex items-center gap-2 text-lg font-bold text-white"><Dumbbell className="fm-acc h-5 w-5" />Týmový trénink – tento týden</h2>
-            <InfoNote className="mt-2">Týden od {fmtDateCz(weekStart(iso))}, vyhodnocuje se každé pondělí, plán platí, dokud ho nezměníš</InfoNote>
+            <InfoNote className="mt-2">Týden od {fmtDateCz(weekStart(iso))}</InfoNote>
           </div>
           <div className="text-xs text-slate-400">Zaměření: <b className="text-white">{F.label}</b>, intenzita <b className="text-white">{I.label.toLowerCase()}</b></div>
         </div>
@@ -11668,7 +11661,7 @@ function RecruitDialog({ game, act, onClose }) {
                 <StatTile label="Šance na talent" value={`${Math.round(pv.talent * 100)} %`} tone="text-fuchsia-300" sub="potenciál 75+" />
                 <StatTile label="Zázračné dítě" value={`${(pv.wk * 100).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} %`} tone="text-amber-300" sub="na každé dítě" />
               </div>
-              <InfoNote className="mt-2">Vyšší investice znamená víc dětí a větší šanci na talent. Kvalita akademie zvedá potenciál. Pokladna po náboru: <b className={game.balance - bud < 0 ? 'text-rose-300' : 'text-slate-300'}>{fmtMoney(game.balance - bud)}</b>.</InfoNote>
+              <InfoNote className="mt-2">Pokladna po náboru: <b className={game.balance - bud < 0 ? 'text-rose-300' : 'text-slate-300'}>{fmtMoney(game.balance - bud)}</b>.</InfoNote>
             </>
           )}
         </div>
@@ -12391,7 +12384,7 @@ function PackEditor({ notify }) {
   return (
     <div className="fm-scroll grid min-h-0 gap-3 overflow-y-auto lg:grid-cols-2" data-pack="">
       <section className={`${cardCls} p-4 lg:col-span-2`}>
-        <SectionTitle icon={Palette} info={<>Balíček je jen pro tvoje osobní použití a ukládá se jen v tomto prohlížeči. Hra sama žádná oficiální loga, fotky ani grafiku soutěží neobsahuje – bez balíčku používá vlastní neutrální vzhled.</>} right={<span className="text-xs text-slate-400">{st.comps} soutěží, {st.leagues} lig, {st.clubs} log, {st.players} fotek</span>}>Neoficiální grafický balíček</SectionTitle>
+        <SectionTitle icon={Palette} info={<>Jen pro osobní použití, ukládá se v tomto prohlížeči.</>} right={<span className="text-xs text-slate-400">{st.comps} soutěží, {st.leagues} lig, {st.clubs} log, {st.players} fotek</span>}>Neoficiální grafický balíček</SectionTitle>
         <div className="flex flex-wrap gap-2">
           <FileButton label="Načíst balíček" accept=".json,application/json" onFile={importPack} className={btnGhost} />
           <button type="button" onClick={exportPack} className={btnGhost}><Download className="h-4 w-4" />Uložit balíček do souboru</button>
@@ -12897,7 +12890,7 @@ function ClubEditor({ game, act, notify, S, set, byC, countries }) {
           <div className="min-w-0 flex-1 space-y-1.5">
             <FileButton label="Nahrát vlastní logo klubu" accept="image/png,image/jpeg,image/webp" onFile={onLogo} className="w-full gap-1 rounded-lg bg-sky-500 px-2 py-1.5 text-[11px] font-bold text-slate-950 transition-colors hover:bg-sky-400" />
             {club.logo && <button type="button" onClick={() => act((g) => { const r = setClubEdit(g, cid, { logo: null }); return r.error ? r : { ok: 'Vlastní logo odstraněno – zobrazuje se erb.' }; })} className={`${btnSm} w-full bg-white/5 text-slate-200 ring-1 ring-white/10 hover:bg-white/10`}><Trash2 className="h-3.5 w-3.5" />Odstranit vlastní logo</button>}
-            <p className="text-[11px] leading-snug text-slate-500">PNG nebo JPG z počítače se zmenší na 128×128 px. Logo se zobrazí v hlavičce, tabulkách, rozpisu i na ukazateli skóre ve 3D zápase.</p>
+            <p className="text-[11px] leading-snug text-slate-500">PNG nebo JPG, zmenší se na 128×128 px.</p>
           </div>
         </div>
         <div className={`${panel} ${club.logo ? 'opacity-60' : ''}`}>
@@ -14240,7 +14233,6 @@ function ReserveScreen({ game, act, locked }) {
         </div>
         <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={onlyTalents} onChange={(e) => setOnlyTalents(e.target.checked)} className="h-4 w-4 accent-fuchsia-500" />Jen talenty s vysokým potenciálem</label>
       </section>
-      <InfoNote className="mt-2">B-tým hraje svou soutěž automaticky na pozadí. Hráči, kteří v něm nastupují, sbírají starty, udržují si morálku a mladí talenty (<Star className="inline h-3.5 w-3.5 text-fuchsia-300" />) rychleji naplňují potenciál. Hodí se i k rozehrání po zranění. Platy B-týmu jdou z klubové pokladny.</InfoNote>
       <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
         <section className={`${cardCls} p-4`}>
           <SectionTitle icon={Shield} right={<span className="text-xs text-slate-400">{game.players[game.clubId].length} hráčů (min. {MIN_SQUAD}, max. {MAX_SQUAD})</span>}>A-tým</SectionTitle>
@@ -14306,7 +14298,6 @@ function PreseasonCard({ game, onPre }) {
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
           {P.prize.map((v, i) => <span key={i} className="rounded-md bg-slate-800/80 px-2 py-1 text-slate-300">{i + 1}. místo <b className="text-emerald-300">{fmtMoney(v)}</b></span>)}
         </div>
-        <InfoNote className="mt-3">Dva zápasy před 1. ligovým kolem (semifinále a potom finále, nebo zápas o 3. místo). Hráči v nich nabírají zápasovou kondici zhruba dvakrát rychleji než v lize. Výsledky se nezapočítávají do statistik a střídat můžeš až 9 hráčů.</InfoNote>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/40 px-5 py-3">
         <span className="text-sm text-slate-400">Zápasová kondice základní sestavy: <b className={sharpInfo(xiSharp(game)).cls}>{xiSharp(game)} %</b></span>
@@ -14431,7 +14422,7 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <section className={`${cardCls} min-w-0 p-4 lg:col-span-2`}>
         <SectionTitle icon={CalendarDays} right={<button type="button" disabled={!freeGaps.length || locked} onClick={() => setModal({ gap: freeGaps[0] })} className={btnPrimary}><CalendarPlus className="h-4 w-4" /><span className="hidden sm:inline">Domluvit přátelské utkání</span><span className="sm:hidden">Přátelák</span></button>}>Kalendář {seasonLabel(game.season)}</SectionTitle>
-        <InfoNote className="mb-3">{LEAGUE_BY_ID[lg].full}, {R} kol. Mezi ligovými koly jsou termíny pro poháry, přípravu a přátelská utkání. Ve volném termínu můžeš kdykoli vyzvat domácí nebo zahraniční klub.</InfoNote>
+        <InfoNote className="mb-3">{LEAGUE_BY_ID[lg].full}, {R} kol.</InfoNote>
         <div className="space-y-1">
           {rows.map((row) => {
             if (row.kind === 'round') {
@@ -14540,7 +14531,6 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
         )}
         <section className={`${cardCls} p-4`}>
           <SectionTitle icon={Activity}>Zápasová kondice</SectionTitle>
-          <InfoNote className="mb-3">Zápasová kondice (rozehranost) zvyšuje výkon až o 12 % a zpomaluje únavu. Roste odehranými minutami: v přípravném turnaji asi +22 za zápas, v přáteláku +16, v lize a pohárech +10, v B-týmu +8. Hráči bez zápasů ztrácejí zhruba 3 body za kolo.</InfoNote>
           <div className="mb-2 flex items-center justify-between text-sm"><span className="text-slate-400">Základní sestava</span><b className={sharpInfo(xiSharp(game)).cls}>{xiSharp(game)} %</b></div>
           <div className="space-y-1">
             {sorted.slice(0, 6).map((p) => (
@@ -14577,7 +14567,7 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
                 </div>
               ))}
             </div>
-          ) : <p className="text-sm text-slate-500">Zatím žádné. Přátelák je ideální na otestování taktiky a rozehrání náhradníků bez rizika ztráty ligových bodů.</p>}
+          ) : <p className="text-sm text-slate-500">Zatím žádné.</p>}
           <button type="button" disabled={!freeGaps.length || locked} onClick={() => setModal({ gap: freeGaps[0] })} className={`${btnGhost} mt-3 w-full`}><CalendarPlus className="h-4 w-4" />Domluvit přátelské utkání</button>
         </section>
       </div>
@@ -14653,7 +14643,7 @@ function FriendlyModal({ game, gaps, initialGap, onClose, onConfirm }) {
             </div>
           )}
         </div>
-        <InfoNote className="mt-2">Číslo vpravo je síla týmu (naše {Math.round(our)}). Přátelák se nezapočítává do tabulky ani statistik, karty nemají dohru, riziko zranění je poloviční a střídat můžeš až 9 hráčů. Silní soupeři si za příjezd řeknou o startovné.</InfoNote>
+        <InfoNote className="mt-2">Číslo vpravo je síla týmu (naše {Math.round(our)}).</InfoNote>
       </div>
     </Modal>
   );
@@ -14930,13 +14920,11 @@ function EuroScreen({ game, act }) {
                   {(ACCESS[accessOf(userNation(game))] || []).map((s, i) => <div key={i} className="flex gap-2"><b className="w-16 shrink-0 text-white">{i + 1}. místo</b><span>{stepLabel(s)}</span></div>)}
                   {!(ACCESS[accessOf(userNation(game))] || []).length && <div>Země nepatří do UEFA – kluby hrají jen domácí soutěže.</div>}
                 </div>
-                <InfoNote className="mt-3">Zjednodušený přístupový klíč podle síly asociace. Ročník 2026/27 začíná skutečným složením ligových fází, od další sezóny rozhoduje konečné pořadí v nejvyšší lize. Los ligové fáze proběhne po {CUP_DRAW_AFTER}. ligovém kole.</InfoNote>
               </>
             ) : (<>
             <div className="space-y-1.5 text-sm text-slate-300">
               {[['1. místo', 'Pohár mistrů – přímo ligová fáze'], ['2. místo', '3. předkolo LM (nemistrovská cesta), jistota ligové fáze EL'], ['3. místo', 'play-off Evropské ligy, jistota ligové fáze KL'], ['4. místo', '2. předkolo Evropské ligy'], ['5. místo', '2. předkolo Poháru konference'], ['Národní pohár', 'vítěz poháru bere play-off EL; pokud má z ligy 1. nebo 2. místo, místo propadá dál. Jinak se 3.–4. tým posouvá do 2. předkola EL a KL']].map(([a, b]) => <div key={a} className="flex gap-2"><b className="w-16 shrink-0 text-white">{a}</b><span>{b}</span></div>)}
             </div>
-            <InfoNote className="mt-3">Česko je v evropském žebříčku na 9. místě. Ročník 2026/27 začíná nasazením podle evropských koeficientů a skutečnými koši ligových fází. Neúspěšné týmy padají do nižší soutěže stejně jako ve skutečnosti. Los ligové fáze proběhne po {CUP_DRAW_AFTER}. ligovém kole.</InfoNote>
             </>)}
           </section>
         </div>
@@ -14995,7 +14983,6 @@ function EuroScreen({ game, act }) {
           </div>
           <section className={`${cardCls} p-4`}>
             <SectionTitle icon={Swords} right={E.champion ? <span className="flex items-center gap-1 rounded-lg bg-amber-400/15 px-2 py-1 text-sm font-bold text-amber-200"><Crown className="h-4 w-4" />{CLUB_BY_ID[E.champion].name}</span> : null}>Vyřazovací fáze, pavouk</SectionTitle>
-            {E.ko ? <CupBracket game={game} k={sel} onClub={setClubOpen} /> : <InfoNote className="mt-2">Pavouk se sestaví po skončení ligové fáze: týmy na 1.–8. místě jdou přímo do osmifinále, 9.–24. místo hraje play-off (9.–10. proti 23.–24., 11.–12. proti 21.–22. atd.). Výše postavený tým hraje odvetu doma a nejlepší dva týmy se mohou potkat až ve finále.</InfoNote>}
           </section>
         </>
       )}
@@ -15121,9 +15108,9 @@ function LeagueScreen({ game, table: userTable, act }) {
           <SectionTitle icon={Crown}>Nejlepší střelci</SectionTitle>
           {!detailed && (
             <div className="space-y-2 text-sm text-slate-400" data-watch="">
-              <p>Statistiky hráčů se v této soutěži zatím nesledují. Zapni sledování: načtou se soupisky a od dalšího kola se budou počítat góly, asistence a známky.</p>
+              <p>Statistiky se zatím nesledují. Zapni sledování.</p>
               {act && <button type="button" onClick={() => act((g) => watchLeague(g, lg, true))} className={btnGhost}><Search className="h-4 w-4" />Sledovat soutěž</button>}
-              <InfoNote className="mt-2">Sledovat jde nejvýš {WATCH_MAX} soutěží{game.watch && game.watch.length ? ` (teď ${game.watch.length})` : ''}. Hráče ze sledovaných soutěží najdeš i ve vyhledávání v Přestupech.</InfoNote>
+              <InfoNote className="mt-2">Sledovat jde nejvýš {WATCH_MAX} soutěží{game.watch && game.watch.length ? ` (teď ${game.watch.length})` : ''}. </InfoNote>
             </div>
           )}
           {watched && <div className="mb-2 flex items-center justify-between gap-2 text-xs text-slate-400"><span>Sledovaná soutěž – statistiky od zapnutí sledování.</span>{act && <button type="button" onClick={() => act((g) => watchLeague(g, lg, false))} className="rounded-md px-2 py-1 hover:bg-white/10">Nesledovat</button>}</div>}
@@ -15258,7 +15245,7 @@ function ScoutingPanel({ game, act, locked }) {
             <button type="button" disabled={(S.extra || 0) >= 2} onClick={() => act((g) => hireScout(g, true))} className={btnGhost}><UserPlus className="h-4 w-4" />Najmout skauta ({fmtMoney(wageS)}/týden)</button>
             {(S.extra || 0) > 0 && <button type="button" onClick={() => act((g) => hireScout(g, false))} className={btnGhost}><UserMinus className="h-4 w-4" />Propustit</button>}
           </div>
-          <InfoNote className="mt-2">Klub platí {base} {plural(base, 'skauta', 'skauty', 'skautů')} podle úrovně soutěže, další dva můžeš najmout. Každý skaut zvládne jedno zadání a zhruba jednou za 1–2 týdny pošle report do Schránky.</InfoNote>
+          <InfoNote className="mt-2">Klub platí {base} {plural(base, 'skauta', 'skauty', 'skautů')}, další dva můžeš najmout.</InfoNote>
         </section>
         <section className={`${cardCls} p-4`} aria-label="Nové skautské zadání">
           <SectionTitle icon={Target}>Nové zadání</SectionTitle>
@@ -15329,7 +15316,7 @@ function ScoutingPanel({ game, act, locked }) {
               </tbody>
             </table>
           </div>
-          <InfoNote className="mt-2">Atributy jsou na škále 0–50 a jde o odhad – čím lepší skaut a starší hráč, tím přesnější. Reporty platí asi 2,5 měsíce.</InfoNote>
+          <InfoNote className="mt-2">Atributy 0–50 jsou odhad skauta.</InfoNote>
         </section>
       </div>
       {cur && (
@@ -15389,7 +15376,6 @@ function ContractDialog({ game, p, act, onClose }) {
           <div className="mt-1 flex items-center justify-between text-sm"><b className="fm-display text-2xl text-white">{fmtFull(wage)}</b><span className={wage > room ? 'text-rose-300' : 'text-slate-400'}>{Number.isFinite(room) ? `volno ve mzdách ${fmtFull(Math.max(0, room))}` : ''}</span></div>
         </div>
         {p.cneg && p.cneg.n > 0 && <p className="text-xs text-amber-300">Už jsi mu {p.cneg.n}× nabídl málo. Po třetím odmítnutí se na měsíc urazí.</p>}
-        <InfoNote className="mt-2">Hráč chce víc, když je opora, daří se mu nebo má na víc než náš klub. Méně, když je starší, málo hraje nebo přijme klauzuli. Mladí chtějí delší smlouvy, starší jistotu.</InfoNote>
       </div>
     </Modal>
   );
@@ -15398,7 +15384,7 @@ function ContractDialog({ game, p, act, onClose }) {
 function ContractsPanel({ game, act, locked, askConfirm }) {
   const [sel, setSel] = useState(null);
   const pro = proClub(game, game.clubId);
-  if (!pro) return <section className={`${cardCls} p-5 text-sm text-slate-300`}>Hrajeme amatérskou soutěž – hráči nemají profesionální smlouvy, za klub hrají na registraci. Smlouvy se uzavírají od 3. ligy výš.</section>;
+  if (!pro) return <section className={`${cardCls} p-5 text-sm text-slate-300`}>Amatérská soutěž, smlouvy jsou až od 3. ligy.</section>;
   const list = [...userContractSquad(game)].sort((a, b) => ceOf(game, a) - ceOf(game, b) || b.ovr - a.ovr);
   const exp = list.filter((p) => yearsLeft(game, p) <= 0).length;
   const cur = sel && list.find((p) => p.id === sel);
@@ -15592,13 +15578,12 @@ function ListDialog({ game, p, act, onClose }) {
       </>
     )}>
       <div className="space-y-4" data-list-dialog="">
-        <InfoNote className="mt-2">Hráč půjde na přestupovou listinu a kluby budou posílat nabídky do schránky. Prodat ho můžeš, až přijde nabídka, kterou přijmeš. Tržní hodnota: <b className="text-white">{fmtFull(p.value)}</b>.</InfoNote>
+        <InfoNote className="mt-2">Tržní hodnota: <b className="text-white">{fmtFull(p.value)}</b>.</InfoNote>
         <div>
           <div className="mb-1.5 text-xs font-semibold text-slate-300">Požadovaná cena</div>
           <MoneySlider value={ask} onChange={setAsk} lo={roundMoney(p.value * 0.4)} hi={roundMoney(p.value * 3)} label="Požadovaná cena" />
           <p className={`mt-1 text-xs ${k > 1.6 ? 'text-rose-300' : k > 1.2 ? 'text-amber-300' : 'text-emerald-300'}`}>{k > 1.6 ? 'Hodně vysoko – zájemců bude málo.' : k > 1.2 ? 'Nad hodnotou – nabídky přijdou pomaleji.' : 'Rozumná cena – zájemci se ozvou brzy.'}</p>
         </div>
-        <InfoNote className="mt-2">Hráč na listině je o něco méně spokojený. Nabídky chodí jen v otevřeném přestupním okně.</InfoNote>
       </div>
     </Modal>
   );
@@ -15731,7 +15716,6 @@ function PlayerSearchPanel({ game, act, locked, onOffer, onProfile, onLoad }) {
         </table>
       </div>
       {rows.length > 80 && <p className="mt-2 text-xs text-slate-500">Zobrazeno 80 z {rows.length} hráčů – zpřesni filtr.</p>}
-      <InfoNote className="mt-2">Hledá se mezi hráči všech klubů ve hře a volnými hráči. Zápasy, góly a známky mají hráči tvé soutěže, 1. a 2. ligy tvé země a sledovaných soutěží (Soutěže → Sledovat soutěž); u ostatních se statistiky nepočítají.</InfoNote>
     </section>
   );
 }
@@ -16210,7 +16194,6 @@ export default function FotbalovyManazer() {
             {tab === 'liga' && <LeagueScreen game={game} table={table} act={act} />}
             {tab === 'prestupy' && <TransfersScreen game={game} act={act} locked={locked} askConfirm={askConfirm} />}
           </div>
-          {!FILL_TABS.has(tab) && <footer className="mx-auto max-w-screen-2xl px-1 pb-1 pt-5 text-xs text-slate-500">Kluby a soutěže podle ročníku 2026/27 (složení nižších soutěží v zahraničí je orientační). Celé skutečné soupisky mají kluby české 1. a 2. ligy a vybrané evropské kluby, u dalších klubů jsou skuteční klíčoví hráči a zbytek kádru je generovaný; hodnocení hráčů (CA) je herní odhad. Hráče i kluby (jména, atributy, vzhled, loga) lze upravit v Editoru. Postup se automaticky ukládá do tohoto prohlížeče.</footer>}
           </main>
           <TopBar game={game} tab={tab} setTab={setTab} match={match} shownDate={shownDate} onContinue={() => onContinue(false)} advancing={advancing} />
           </div>
