@@ -1,4 +1,4 @@
-# Fotbalový manažer – pokyny pro Clauda
+# PRO POSTUP! – pokyny pro Clauda
 
 Česká fotbalová manažerská hra. Celé UI je česky a s uživatelem se mluví česky. Na projektu pracují dva lidé, kteří moc neumí s gitem, takže git obsluhuješ ty (viz níže).
 

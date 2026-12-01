@@ -118,7 +118,7 @@ export function buildStadium(scene, renderer, { match, kitsAll, clubs = {}, cres
   const crowdTexH = keepTex(crowdTexture(homePal, seatHex, 0)); crowdTexH.wrapS = THREE.RepeatWrapping;
   const crowdTexA = keepTex(crowdTexture(awayPal, mixHex(kitsAll.away[0], '#0f172a', 0.5), 0)); crowdTexA.wrapS = THREE.RepeatWrapping;
   const vipTex = keepTex(vipTexture()); vipTex.wrapS = THREE.RepeatWrapping;
-  const boardTex = keepTex(boardTexture([hc.name.toUpperCase(), 'FOTBALOVÝ MANAŽER', ac.name.toUpperCase(), 'FAIR PLAY'], hc.color === '#f8fafc' ? '#38bdf8' : hc.color));
+  const boardTex = keepTex(boardTexture([hc.name.toUpperCase(), 'PRO POSTUP!', ac.name.toUpperCase(), 'FAIR PLAY'], hc.color === '#f8fafc' ? '#38bdf8' : hc.color));
   boardTex.wrapS = THREE.RepeatWrapping;
   const ribbonTex = boardTex.clone(); ribbonTex.needsUpdate = true; ribbonTex.wrapS = THREE.RepeatWrapping; textures.push(ribbonTex);
   const SM = {

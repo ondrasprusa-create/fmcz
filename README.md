@@ -1,4 +1,4 @@
-# Fotbalový manažer
+# PRO POSTUP! – fotbalový manažer
 
 Česká fotbalová manažerská hra: od okresu po Ligu mistrů. Hraje se v prohlížeči.
 

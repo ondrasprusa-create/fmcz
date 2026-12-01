@@ -1,0 +1,14 @@
+{
+  "name": "PRO POSTUP! – fotbalový manažer",
+  "short_name": "PRO POSTUP!",
+  "start_url": "/",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "display": "standalone",
+  "icons": [
+    { "src": "/brand/png/ikona-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/png/ikona-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/brand/png/ikona-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/brand/png/ikona-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

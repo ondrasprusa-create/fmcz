@@ -8527,7 +8527,7 @@ function StartScreen({ onStart, onImport, cloud }) {
   // se serverem je první obrazovka přihlášení / registrace, výběr kariéry až potom
   if (cloud && !u) return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
-      <h1 className="fm-display text-5xl font-bold leading-none text-white">Fotbalový manažer</h1>
+      <h1><img src="/brand/svg/logo-barevne-pruhledne.svg" alt="PRO POSTUP! – fotbalový manažer od okresu po ligu" className="w-full" /></h1>
       <div className="mt-2 text-sm font-medium tabular-nums text-slate-400">Kariéra 2026/27 · {COUNTRY_LIST.length} zemí · {LEAGUE_DEFS.length} soutěží · {CLUB_LIST.length.toLocaleString('cs-CZ')} klubů</div>
       <section className={`${cardCls} mt-6 space-y-4 p-5`}>
         <p className="text-base text-slate-300">Přihlas se a vyber si klub – od nejvyšších evropských lig přes českou 1. ligu až po krajské přebory. Kariéra se ukládá na server, takže ji rozehraješ na jakémkoli počítači.</p>
@@ -8542,7 +8542,7 @@ function StartScreen({ onStart, onImport, cloud }) {
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 sm:px-6">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="fm-display text-4xl font-bold leading-none text-white sm:text-5xl">Fotbalový manažer</h1>
+          <h1><img src="/brand/svg/logo-barevne-pruhledne.svg" alt="PRO POSTUP! – fotbalový manažer od okresu po ligu" className="h-14 w-auto sm:h-16" /></h1>
           <div className="mt-2 text-sm font-medium tabular-nums text-slate-400">Kariéra 2026/27 · {COUNTRY_LIST.length} zemí · {LEAGUE_DEFS.length} soutěží · {CLUB_LIST.length.toLocaleString('cs-CZ')} klubů</div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-400">
             {u && <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-emerald-400" />Přihlášen: <span className="font-semibold text-slate-200">{uName}</span><button type="button" onClick={cloud.signOut} className="ml-1 underline hover:text-white">Odhlásit</button></span>}
@@ -8752,7 +8752,7 @@ function exportSave(game, match) {
   const a = document.createElement('a');
   const slug = String((club && club.nick) || 'kariera').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
   a.href = url;
-  a.download = `fotbalovy-manazer_${slug}_${seasonLabel(game.season).replace('/', '-')}_${game.date || 'hra'}.json`;
+  a.download = `pro-postup_${slug}_${seasonLabel(game.season).replace('/', '-')}_${game.date || 'hra'}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -12368,7 +12368,7 @@ function PackEditor({ notify }) {
   };
   const exportPack = () => {
     const blob = new Blob([JSON.stringify({ format: 'fotbalovy-manazer-pack', v: 1, ...PACK })], { type: 'application/json' });
-    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'fotbalovy-manazer-balicek.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'pro-postup-balicek.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
   const importPack = (file) => { const rd = new FileReader(); rd.onload = () => { try { const v = JSON.parse(String(rd.result)); if (!v || (!v.comps && !v.leagues && !v.clubs && !v.players)) throw new Error('x'); save(mergePack(PACK, v), `Balíček „${(v.meta && v.meta.name) || 'bez názvu'}“ přidán k tvému balíčku.`); } catch (e) { notify('Tento soubor není grafický balíček.', 'error'); } }; rd.readAsText(file); };
   const [arm, setArm] = useState(null);
