@@ -45,8 +45,8 @@ const byCountry = {};
 ids.forEach((id) => { const cc = E.clubNation(id); (byCountry[cc] = byCountry[cc] || []).push(id); });
 for (const [cc, list] of Object.entries(byCountry)) {
   const qc = COUNTRY_Q[cc];
-  if (!qc || !list.some((id) => !(id in cache.club))) continue;
-  const res = await sparql(`SELECT ?c ?cs ?en ?logo WHERE { ?c wdt:P31 wd:Q476028; wdt:P17 wd:${qc}. OPTIONAL { ?c rdfs:label ?cs FILTER(lang(?cs)="cs") } OPTIONAL { ?c rdfs:label ?en FILTER(lang(?en)="en") } OPTIONAL { ?c wdt:P154 ?logo } }`);
+  if (!qc || (cache.v2 && !list.some((id) => !(id in cache.club)))) continue;
+  const res = await sparql(`SELECT ?c ?cs ?en ?logo ?cat ?links WHERE { ?c wdt:P31 wd:Q476028; wdt:P17 wd:${qc}; wikibase:sitelinks ?links. OPTIONAL { ?c rdfs:label ?cs FILTER(lang(?cs)="cs") } OPTIONAL { ?c rdfs:label ?en FILTER(lang(?en)="en") } OPTIONAL { ?c wdt:P154 ?logo } OPTIONAL { ?c wdt:P373 ?cat } }`);
   const rows = (res && res.results && res.results.bindings) || [];
   const idx = new Map(); const idxCore = new Map();
   rows.forEach((r) => {
@@ -54,25 +54,54 @@ for (const [cc, list] of Object.entries(byCountry)) {
     const logo = r.logo ? decodeURIComponent(r.logo.value.split('/').pop()) : null;
     [r.cs && r.cs.value, r.en && r.en.value].filter(Boolean).forEach((lab) => {
       if (/women|ženy|\bB$|reserve|U-?\d\d/i.test(lab)) return;
-      const rec = { q, logo };
-      if (!idx.has(norm(lab)) || (logo && !idx.get(norm(lab)).logo)) idx.set(norm(lab), rec);
-      const k = core(lab); if (k && (!idxCore.has(k) || (logo && !idxCore.get(k).logo))) idxCore.set(k, rec);
+      const rec = { q, logo, cat: r.cat ? r.cat.value : null, links: +(r.links ? r.links.value : 0) };
+      const better = (o) => !o || rec.links > o.links || (rec.links === o.links && logo && !o.logo);
+      if (better(idx.get(norm(lab)))) idx.set(norm(lab), rec);
+      const k = core(lab); if (k && better(idxCore.get(k))) idxCore.set(k, rec);
     });
   });
   let hit = 0;
   list.forEach((id) => {
     const c = E.CLUB_BY_ID[id];
     const rec = idx.get(norm(c.name)) || idx.get(norm(c.nick)) || idxCore.get(core(c.name)) || idxCore.get(core(c.nick));
-    cache.club[id] = rec ? rec.q : null;
-    cache.logo = cache.logo || {};
-    if (rec && rec.logo) cache.logo[id] = rec.logo;
+    const q = rec ? rec.q : null;
+    if (cache.club[id] !== q) delete cache.players[id]; // jiná položka → hráče načíst znovu
+    cache.club[id] = q;
+    cache.logo = cache.logo || {}; cache.cat = cache.cat || {};
+    if (rec && rec.logo) cache.logo[id] = rec.logo; else if (cache.logo[id] && !String(cache.logo[id]).startsWith('cat:')) delete cache.logo[id];
+    if (rec && rec.cat) cache.cat[id] = rec.cat;
     if (rec) hit++;
   });
   console.log(`  ${cc}: ${rows.length} klubů na Wikidatech, spárováno ${hit}/${list.length}`);
   saveCache();
   await sleep(1200);
 }
+cache.v2 = true; saveCache();
 const found = ids.filter((id) => cache.club[id]);
+
+/* 2b) chybí logo na Wikidatech → hledat znak v kategorii klubu na Commons (Commons má jen volné licence) */
+const LOGO_RE = /(logo|crest|escudo|badge|emblem|wappen|stemma|blason|embl[eé]ma|herb|znak|simbolo|écusson)/i;
+const BAD_RE = /(women|femen|feminin|frauen|ladies|kit|shirt|jersey|stadium|estadio|map|flag|\d{4}[-–]\d{2,4}|old|former|antiguo|historic|vintage|19\d\d|18\d\d)/i;
+cache.catLogo = cache.catLogo || {};
+const needLogo = found.filter((id) => !(cache.logo && cache.logo[id]) && cache.cat && cache.cat[id] && !(id in cache.catLogo));
+console.log(`Loga z kategorií Commons: ${needLogo.length} klubů`);
+let nl = 0;
+await pool(needLogo, 2, async (id) => {
+  const cats = [`Category:${cache.cat[id]}`];
+  const pick = [];
+  for (let d = 0; d < cats.length && d < 6; d++) {
+    const j = await get(`https://commons.wikimedia.org/w/api.php?action=query&format=json&list=categorymembers&cmlimit=200&cmtype=file|subcat&cmtitle=${encodeURIComponent(cats[d])}`);
+    ((j && j.query && j.query.categorymembers) || []).forEach((m) => {
+      if (m.ns === 14) { if (d === 0 && LOGO_RE.test(m.title) && !BAD_RE.test(m.title)) cats.push(m.title); }
+      else if (m.ns === 6) { const f = m.title.replace(/^File:/, ''); if ((LOGO_RE.test(f) || d > 0) && !BAD_RE.test(f) && /\.(svg|png)$/i.test(f)) pick.push({ f, d }); }
+    });
+    await sleep(150);
+  }
+  pick.sort((a, b) => (/\.svg$/i.test(b.f) - /\.svg$/i.test(a.f)) || (LOGO_RE.test(b.f) - LOGO_RE.test(a.f)) || a.d - b.d || a.f.length - b.f.length);
+  cache.catLogo[id] = pick.length ? pick[0].f : null;
+  if (++nl % 50 === 0) { saveCache(); console.log(`  kategorie ${nl}/${needLogo.length}`); }
+});
+saveCache();
 console.log(`Kluby nalezené na Wikidatech: ${found.length}/${ids.length}`);
 
 /* 3) hráči s fotkou po skupinách 30 klubů (jen kluby, kde máme skutečná jména) */
@@ -88,7 +117,7 @@ for (let i = 0; i < todo.length; i += 30) {
   console.log(`  hráči ${Math.min(i + 30, todo.length)}/${todo.length}`);
   await sleep(1500);
 }
-found.forEach((id) => { if (!cache.players[id]) cache.players[id] = { logo: null, ppl: [] }; cache.players[id].logo = (cache.logo && cache.logo[id]) || null; });
+found.forEach((id) => { if (!cache.players[id]) cache.players[id] = { logo: null, ppl: [] }; cache.players[id].logo = (cache.logo && cache.logo[id]) || (cache.catLogo && cache.catLogo[id]) || null; });
 
 /* 4) spárovat jména hráčů ve hře s fotkami */
 const gameNames = new Map(); // norm(jméno) -> jméno ve hře

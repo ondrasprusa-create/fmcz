@@ -293,3 +293,20 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Kolo 34b: BrandLogo (logoMode raw / white = CSS brightness(0) invert(1) / plate = bílý štítek) na všech místech s logem soutěže či ligy + volba v PackEditoru. Osobní balíček aktualizován logy od uživatele: LM (white), EL (raw), KL (plate), MOL (raw); ligy L1 (plate), ENG1 (white), GER1, ESP1, FRA1 (plate). Bundesliga/LaLiga/Ligue 1 mají pozadí a barvy z BUILTIN_THEMES.
 - Wikimedia běh: kluby, hráči i licence hotové v data/pack/cache.json (365 log, 858 fotek, 1 222 licencí); stahování obrázků nedoběhlo (chyba `done` opravená na `let done`, uživatel další běh přerušil). Pokračovat: node tools/wikimedia_pack.mjs (naváže z mezipaměti).
 - Kolo 34c: Wikimedia balíček hotový – data/pack/fm-wikimedia-balicek.json (365 log klubů, 857 fotek hráčů, 1 222 záznamů autor/licence), obrázky zmenšené přes sips (fotky 120 px JPEG, loga 128 px PNG) z 49,5 MB na 14 MB. Načten a sloučen s osobním balíčkem ve hře (IndexedDB), vydrží obnovení stránky; ověřeno: loga v tabulce Chance Ligy, fotka v profilu hráče. Fotky z Commons jsou často akční záběry, ne portréty.
+
+## Kolo 35 – mládež podle úrovně klubu + skrytý zájem hráčů (2026-12-01)
+- Mládež: `A.cats` = aktivní družstva podle úrovně (`youthCatsFor`): 1.–2. liga U19,U17,U16,U15,U14,U13,U11,U9; ČFL 6; divize/KP 4; I.A–OP 2–3 (podle hashe klubu); III.–IV. tř. 1–2. U18 a U21 zrušeny (roli U21 přebírá B-tým).
+- Síla: potenciál = síla A-týmu − `youthOff(tier)` (profi 8, ČFL 5, amatéři 1) ± 8; zázračné dítě častěji v profi akademiích (`youthWkF`). Soupeři `youthOppStr` podle své síly a věkového rozpětí kategorie.
+- Pomocné: `ycats`, `ycatFor`, `yMinAge`, `yTopAge`, `ysize`; sezóna: stárnutí do aktivních kategorií, doplnění družstev, u amatérů absolventi rovnou do A-týmu. `openYouthCat` = založení družstva (do konce října, 1×/sezónu, max dle úrovně).
+- Migrace `ensureYouthV2`: přeškálování síly staré akademie, přerozdělení do aktivních kategorií, zpráva „Změna v mládeži klubu“.
+- Zájem hráče: `seenInterest` – u hráčů klubů a zahraničí „Nezjištěno“; zjistí skaut (`watchPlayer`, zadání goal 'hrac', 6–21 dní podle vzdálenosti a kvality skauta; zpráva se zájmem, náladou, povahou, odhadem PA a platu), rozhovor, nebo agent po nabídce naslepo (`b.blind`). Platnost 120 dní (`INTEREST_TTL`).
+- Testy: tests/youth.mjs, tests/scout.mjs.
+
+## Kolo 36 – vzhled „kariéra“, sociální síť, zprávy, Václav Šámal (2026-12-01)
+- Vzhled: tmavě modrofialový podklad (--page #0b1020, --surf #151a35), klubový přechod zůstává (.fm-bg, .fm-card-hero se šikmým pruhem), nadpisy .fm-display kurzívou velkými písmeny, šikmá primární tlačítka a POKRAČOVAT, nová třída .fm-tabs (záložky s podtržením), .fm-tile (dlaždice), .fm-feature (karta zprávy). Návrh: https://claude.ai/artifact/XuGybQ7k3qedersX7D2Bim
+- Domů: CareerCard (trenér, pověst, klub, soutěž, forma) + NextMatchCard, HomeTiles (Schránka, Kádr, Přestupy, Mládež, Zprávy, Sítě), pod tím tabulka, sestava a SocialMiniCard. 'prehled' už není ve FILL_TABS (stránka se posouvá).
+- Karta hráče: PlayerRadar nahoře (velké CA, pět os s barevnými pruhy podle CA hráče) + AttrMini pod každým atributem.
+- Sociální síť „Kopačák“ (g.social {posts, mood, tags, hist}): socialMatch (liga), socialTransfer (příchod/odchod), socialPress, socialInjury (≥14 dní). Nálada: fanK = 0.85–1.15 násobí vstupné, (mood−55)·0.02 do důvěry vedení, chvála/kritika ±2/−3 morálky hráče. Dosah podle úrovně (socReach). Záložka 'site'.
+- Zprávy (záložka 'zpravy'): Liga (lídr, střelec, G+A, my, ligové zprávy), Klub (schránka), Přestupy (g.tnews z aiMovePlayer), Svět (L1, ENG1, ESP1, GER1, ITA1, FRA1).
+- Hráči doplnění později: ADDED_PLAYERS + ensureAddedPlayers (jednou do rozehrané hry). KNOWN_PLAYERS může mít 4. prvek {np, pk}. Nová vlastnost 'rychly' (Rychlík: pac +10, sta +2). Václav Šámal → Hodkovice nad Mohelkou (PK, LK 100 %, pravák, 183 cm).
+- Testy: tests/social.mjs. bids.mjs je občas náhodně neúspěšný (nabídka na listinu nepřijde do 25 dní).
