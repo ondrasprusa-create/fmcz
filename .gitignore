@@ -17,3 +17,6 @@ data/pack-run.log
 tests/engine.mjs
 .claude/settings.local.json
 *.log
+
+# skutečná data – nikdy do gitu
+data/realita/

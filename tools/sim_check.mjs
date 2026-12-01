@@ -50,7 +50,7 @@ const OPEN_RESTART = new Set([null, undefined, 'free', 'kickoff', 'gk', 'penalty
 
 const vmodes = ['key', 'full', 'ext'];
 const speeds = [1, 1, 2, 4];
-const g = E.createGame('slavia-praha', 'Test');
+const g = E.createGame('cze-001', 'Test');
 const fixtures = [];
 for (let r = 0; r < (g.fixtures || []).length && fixtures.length < N; r++) (g.fixtures[r] || []).forEach((f) => { if (fixtures.length < N) fixtures.push(f); });
 

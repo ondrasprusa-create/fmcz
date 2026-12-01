@@ -2,7 +2,7 @@
 // Spuštění: ./tests/build-engine.sh && node tests/mol.mjs [klub] [sezóny]
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const E = await import('./engine.mjs');
-const clubId = process.argv[2] || 'slavia-praha';
+const clubId = process.argv[2] || 'cze-001';
 const seasons = +(process.argv[3] || 2);
 let errs = 0;
 const fail = (m) => { errs++; console.log('CHYBA:', m); };

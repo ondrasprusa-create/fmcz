@@ -15,7 +15,7 @@ if (far) { const it = E.playerInterest(h, far.p, far.cid); console.log('Hráč 1
 const near = pool.find(({ p, cid }) => cid && h.clubs[cid] && E.CLUB_BY_ID[cid].region === 'LBK' && E.LEAGUE_BY_ID[h.clubs[cid].lg].tier >= 9);
 if (near) { const it = E.playerInterest(h, near.p, near.cid); console.log('Hráč III. třídy z Libereckého kraje:', near.p.name, '→', it.label); }
 // profi: Boleslav – splátky, % z prodeje, role, konkurence
-const g = E.createGame('mlada-boleslav', 'T'); g.budget.transfer = 1e9; g.balance = 2e9; g.budget.wage = 1e9;
+const g = E.createGame('cze-009', 'T'); g.budget.transfer = 1e9; g.balance = 2e9; g.budget.wage = 1e9;
 const e = g.market.find((x) => x.price > 0 && E.playerInterest(g, x.player, x.clubId).lvl > 0);
 let r = E.makeBid(g, e.id, Math.round(E.askingPrice(g, e) * 1.15), { split: true, sellOn: 10 });
 console.log('Nabídka se splátkami:', r.ok || r.error);

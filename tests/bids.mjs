@@ -3,7 +3,7 @@ globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: 
 const E = await import('./engine.mjs');
 let errs = 0; const fail = (m) => { errs++; console.log('CHYBA:', m); };
 const day = (g, n = 1) => { for (let i = 0; i < n; i++) { const d = new Date(g.date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); E.advanceDays(g, d.toISOString().slice(0, 10)); } };
-const g = E.createGame('mlada-boleslav', 'T');
+const g = E.createGame('cze-009', 'T');
 g.budget.transfer = 1e9; g.balance = 2e9; g.budget.wage = 1e9;
 const lg = g.market.filter((e) => e.price > 0);
 console.log('trh:', g.market.length, 'placených', lg.length);

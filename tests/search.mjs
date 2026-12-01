@@ -2,7 +2,7 @@
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const E = await import('./engine.mjs');
 let errs = 0; const fail = (m) => { errs++; console.log('CHYBA:', m); };
-const g = E.createGame('slavia-praha', 'T');
+const g = E.createGame('cze-001', 'T');
 const lid = 'L3A';
 let r = E.watchLeague(g, lid, true); console.log(r.ok || r.error);
 if (!E.isTracked(g, lid)) fail('soutěž se nesleduje');

@@ -4,7 +4,7 @@ globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: 
 const E = await import('./engine.mjs');
 let errs = 0;
 const fail = (m) => { errs++; console.log('CHYBA:', m); };
-const g = E.createGame('hradec-kralove', 'Test');
+const g = E.createGame('cze-008', 'Test');
 E.ensureSocial(g);
 if (!g.social || g.social.posts.length < 2) fail('chybí úvodní příspěvky');
 const moods = [];

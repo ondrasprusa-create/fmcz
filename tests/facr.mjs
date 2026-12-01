@@ -16,7 +16,7 @@ if (!E.CLUB_BY_ID[clubId]) { console.log('klub neexistuje', clubId); process.exi
 let g = E.createGame(clubId, 'Test');
 const sq = g.players[clubId] || [];
 console.log(`\n${E.CLUB_BY_ID[clubId].name} (${E.userLeague(g)}): ${sq.length} hráčů – ${sq.slice(0, 6).map((p) => `${p.name} ${p.pos} ${p.age} CA${p.ovr}`).join(', ')}`);
-const sl = g.players['slavia-praha'];
+const sl = g.players['cze-001'];
 if (sl) console.log('Slavia:', sl.slice(0, 5).map((p) => `${p.name} ${p.pos} ${p.age} ${p.nat} CA${p.ovr}`).join(', '));
 for (let s = 0; s < seasons; s++) {
   const t0 = Date.now(); let n = 0;

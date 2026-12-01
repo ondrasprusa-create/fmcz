@@ -26,7 +26,7 @@ const check = (g, label) => {
   cats.forEach((c) => { if (!A.lg[c]) fail(`${label}: chybí soutěž ${c}`); (A.sq[c] || []).forEach((p) => { if (p.age > 13 + 10 && !p.ydec) fail(`${label}: ${p.name} ${p.age} let v ${c}`); }); });
   console.log(`${label}: ${cats.join(' ')} | A ${a.toFixed(1)} | ${cats.map((c) => `${c} ${top11(A.sq[c]).toFixed(0)}/${A.sq[c].length}`).join(', ')}`);
 };
-for (const id of ['slavia-praha', 'hejnice-1945-b', 'tatobity']) {
+for (const id of ['cze-001', 'hejnice-1945-b', 'tatobity']) {
   if (!E.CLUB_BY_ID[id]) { console.log('přeskakuji', id); continue; }
   let g = E.createGame(id, 'Test');
   check(g, `${id} start`);
