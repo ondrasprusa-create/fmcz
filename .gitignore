@@ -20,3 +20,6 @@ tests/engine.mjs
 
 # skutečná data – nikdy do gitu
 data/realita/
+
+# klíče k serveru (Supabase)
+.env.local

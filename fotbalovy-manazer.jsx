@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import MatchPitch3DBeta from './src/match/MatchPitch3D.jsx';
 import { createPitchSim } from './src/match/sim/sim.js';
+import { cloudOn, signInGoogle, signOut, onUser, loadCloud, saveCloud, deleteCloud } from './src/cloud.js';
 import {
   Trophy, Users, Shirt, ArrowLeftRight, Calendar, LayoutDashboard, Play, Pause, FastForward,
   Inbox, Wallet, TrendingUp, TrendingDown, Shield, Swords, HeartPulse, Activity, RotateCcw, X, Check,
@@ -8338,7 +8339,9 @@ function clubPlace(c) {
   if (!c.world) return `${REGION_NAMES[c.region] || ''}${c.stadium.startsWith('hřiště') ? '' : ` · ${c.stadium}`}`;
   return `${countryName(c.country)}${c.genStadium ? '' : ` · ${c.stadium}`}`;
 }
-function StartScreen({ onStart, onImport }) {
+const START_STEPS = ['Začátek', 'Trenér', 'Soutěž', 'Klub'];
+function StartScreen({ onStart, onImport, cloud }) {
+  const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [nat, setNat] = useState('CZE');
   const [spec, setSpec] = useState('taktik');
@@ -8360,18 +8363,49 @@ function StartScreen({ onStart, onImport }) {
   const nRounds = (ids.length % 2 ? ids.length : ids.length - 1) * (L.rr || 2);
   const access = ACCESS[accessOf(cc)] || [];
   const chip = (on) => `rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${on ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/60' : 'bg-slate-800/70 text-slate-300 hover:bg-slate-700/70 hover:text-white'}`;
+  const canGo = (k) => k <= 1 || nameOk;
+  const go = (k) => { if (canGo(k)) { setStep(k); window.scrollTo(0, 0); } };
+  const next = step === 3 ? start : () => go(step + 1);
+  const nextOk = step === 1 ? nameOk : step === 3 ? ready : true;
+  const nextLabel = step === 0 ? 'Nová kariéra' : step === 1 ? (nameOk ? 'Pokračovat na výběr soutěže' : 'Nejdřív zadej jméno') : step === 2 ? `Vybrat klub z ${L.short}` : club ? `Převzít ${club.name}` : 'Vyber si klub';
   return (
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 sm:px-6">
-      <div className="mb-6">
-        <h1 className="fm-display text-5xl font-bold leading-none text-white sm:text-6xl">Fotbalový manažer</h1>
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2"><span className="text-sm font-medium tabular-nums text-slate-400">Kariéra 2026/27 · {COUNTRY_LIST.length} zemí · {LEAGUE_DEFS.length} soutěží</span>{onImport && <FileButton label="Načíst uloženou hru ze souboru" accept=".json,application/json" onFile={onImport} className={btnGhost} />}</div>
-        <p className="mt-3 max-w-3xl text-base text-slate-400">Vytvoř si trenéra, vyber si jeden z {CLUB_LIST.length.toLocaleString('cs-CZ')} skutečných klubů – od nejvyšších evropských lig přes českou 1. ligu až po krajské přebory – a veď ho den po dni: letní příprava, liga, poháry, přestupní okna i tiskové konference. Hra se průběžně ukládá do prohlížeče.</p>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="fm-display text-4xl font-bold leading-none text-white sm:text-5xl">Fotbalový manažer</h1>
+          <div className="mt-2 text-sm font-medium tabular-nums text-slate-400">Kariéra 2026/27 · {COUNTRY_LIST.length} zemí · {LEAGUE_DEFS.length} soutěží · {CLUB_LIST.length.toLocaleString('cs-CZ')} klubů</div>
+        </div>
+        <ol className="flex flex-wrap gap-1.5" aria-label="Kroky">
+          {START_STEPS.map((t, k) => (
+            <li key={t}>
+              <button type="button" onClick={() => go(k)} disabled={!canGo(k)} aria-current={step === k ? 'step' : undefined} className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors disabled:opacity-40 ${step === k ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/60' : k < step ? 'bg-white/5 text-slate-200 hover:bg-white/10' : 'bg-white/5 text-slate-400 hover:bg-white/10'}`}>
+                <span className={`grid h-5 w-5 place-items-center rounded-full text-xs ${k < step ? 'bg-emerald-500 text-slate-950' : 'bg-white/10'}`}>{k < step ? <Check className="h-3 w-3" /> : k + 1}</span>{t}
+              </button>
+            </li>
+          ))}
+        </ol>
       </div>
 
-      <section className={`${cardCls} mb-7 p-4 sm:p-5`} aria-labelledby="mgr-title">
+      {step === 0 && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <section className={`${cardCls} p-5`}>
+            <h2 className="fm-display mb-2 text-2xl font-bold text-white">Nová kariéra</h2>
+            <p className="text-base text-slate-400">Vytvoř si trenéra, vyber zemi, soutěž a klub – od nejvyšších evropských lig přes českou 1. ligu až po krajské přebory. Pak ho veď den po dni: letní příprava, liga, poháry, přestupní okna i tiskové konference.</p>
+            <button type="button" onClick={() => go(1)} className={`${btnPrimary} mt-4`}><Play className="h-4 w-4" />Začít novou kariéru</button>
+          </section>
+          <section className={`${cardCls} space-y-3 p-5`}>
+            <h2 className="fm-display text-2xl font-bold text-white">Uložená hra</h2>
+            {cloud ? <CloudBox cloud={cloud} /> : <p className="text-sm text-slate-400">Hra se průběžně ukládá do tohoto prohlížeče.</p>}
+            {onImport && <FileButton label="Načíst uloženou hru ze souboru" accept=".json,application/json" onFile={onImport} className={btnGhost} />}
+          </section>
+        </div>
+      )}
+
+      {step === 1 && (
+      <section className={`${cardCls} p-4 sm:p-5`} aria-labelledby="mgr-title">
         <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 id="mgr-title" className="fm-display flex items-center gap-2 text-2xl font-bold text-white"><UserRound className="h-5 w-5 text-emerald-300" />Profil trenéra</h2>
-          <span className="text-sm text-slate-400">Krok 1 ze 2</span>
+          
         </div>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="space-y-3 lg:col-span-4">
@@ -8410,11 +8444,10 @@ function StartScreen({ onStart, onImport }) {
           </div>
         </div>
       </section>
+      )}
 
-      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="fm-display text-2xl font-bold text-white">Výběr klubu</h2>
-        <span className="text-sm text-slate-400">Krok 2 ze 2</span>
-      </div>
+      {step === 2 && (
+        <>
       <section className={`${cardCls} mb-4 space-y-3 p-3 sm:p-4`} aria-label="Země a soutěž">
         {COUNTRY_GROUPS.map((G) => (
           <div key={G.label} className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
@@ -8435,6 +8468,15 @@ function StartScreen({ onStart, onImport }) {
         </div>
         {tierLeagues.length > 1 && <GroupPicker leagues={tierLeagues} value={lg} onPick={(id) => { setLg(id); setSel(null); }} />}
       </section>
+          <div className={`${cardCls} flex flex-wrap items-baseline gap-x-3 gap-y-1 p-4`}>
+            <h3 className="fm-display text-xl font-bold text-white">{L.full}</h3>
+            <span className="text-sm text-slate-400">{ids.length} týmů · {nRounds} kol{L.up ? ` · postupuje ${L.up === 1 ? 'vítěz' : `${L.up} nejlepších`}` : ''}{tier === 1 && !access.length ? ' · bez evropských pohárů' : ''}</span>
+          </div>
+        </>
+      )}
+
+      {step === 3 && (
+        <>
       <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="fm-display text-xl font-bold text-white">{L.full}</h3>
         <span className="text-sm text-slate-400">{countryName(cc)} · {tier}. úroveň · {ids.length} týmů · {nRounds} kol{L.up ? ` · postupuje ${L.up === 1 ? 'vítěz' : `${L.up} nejlepších`}` : ''}{tier === 1 && !access.length ? ' · bez evropských pohárů' : ''}{L.up === 0 && tier > 1 ? ' · uzavřená soutěž bez postupu' : ''}</span>
@@ -8474,19 +8516,24 @@ function StartScreen({ onStart, onImport }) {
         })}
       </div>
       <InfoNote className="mt-4">Kádr „skutečný“ = celá soupiska podle reality, „hvězdy“ = skutečné klíčové hráče doplňují generovaní hráči odpovídající národnosti, „generovaný“ = celý kádr je vytvořený hrou. Mzdy, rozpočty a příjmy odpovídají úrovni dané země a soutěže, peníze se počítají v Kč.</InfoNote>
+        </>
+      )}
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-slate-950/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
-          {club ? <ClubBadge club={club} size="md" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/5"><Shield className="h-5 w-5 text-slate-500" /></span>}
-          <div className="min-w-0 flex-1">
-            <div className="truncate font-semibold text-white">{nameOk ? name.trim() : 'Zadej jméno trenéra'} · {S.label}</div>
-            <div className="truncate text-xs text-slate-400">{NAT_NAME[nat]} · {club ? `${club.name} (${L.short}, ${countryName(cc)})` : 'zatím bez klubu'}</div>
+      {step > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-slate-950/90 backdrop-blur">
+          <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
+            <button type="button" onClick={() => go(step - 1)} className={`${btnGhost} shrink-0`}><ChevronLeft className="h-4 w-4" /><span className="hidden sm:inline">Zpět</span></button>
+            {club ? <ClubBadge club={club} size="md" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/5"><Shield className="h-5 w-5 text-slate-500" /></span>}
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-semibold text-white">{nameOk ? name.trim() : 'Nový trenér'} · {S.label}</div>
+              <div className="truncate text-xs text-slate-400">{NAT_NAME[nat]} · {club ? `${club.name} (${L.short}, ${countryName(cc)})` : `${L.short}, ${countryName(cc)} · zatím bez klubu`}</div>
+            </div>
+            <button type="button" disabled={!nextOk} onClick={next} className={`${btnPrimary} shrink-0`}>
+              {step === 3 ? <Play className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}<span className="hidden sm:inline">{nextLabel}</span><span className="sm:hidden">{step === 3 ? 'Převzít' : 'Dál'}</span>
+            </button>
           </div>
-          <button type="button" disabled={!ready} onClick={start} className={`${btnPrimary} shrink-0`}>
-            <Play className="h-4 w-4" /><span className="hidden sm:inline">{!nameOk ? 'Nejdřív zadej jméno' : !club ? 'Vyber si klub' : `Převzít ${club.name}`}</span><span className="sm:hidden">{ready ? 'Převzít klub' : !nameOk ? 'Zadej jméno' : 'Vyber klub'}</span>
-          </button>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -8582,7 +8629,29 @@ function parseSaveFile(text) {
 }
 const saveSizeOf = () => { try { const r = window.localStorage.getItem(SAVE_KEY); return r ? r.length : 0; } catch (e) { return 0; } };
 
-function SettingsModal({ game, currency, onCurrency, onExport, onImport, storageOk, onClose }) {
+const CLOUD_ST = { idle: '', saving: 'Ukládám na server…', ok: 'Uloženo na serveru', error: 'Uložení na server se nezdařilo, zkusím to znovu po další změně' };
+function CloudBox({ cloud }) {
+  if (!cloud) return null;
+  const u = cloud.user;
+  const nm = u && ((u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || u.email);
+  return u ? (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
+      <Check className="h-5 w-5 shrink-0 text-emerald-300" />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-semibold text-white">Přihlášen: {nm}</div>
+        <div className={`text-xs ${cloud.status === 'error' ? 'text-amber-300' : 'text-slate-400'}`}>{CLOUD_ST[cloud.status] || 'Kariéra se ukládá na server a jde hrát na jiném zařízení.'}</div>
+      </div>
+      <button type="button" onClick={cloud.signOut} className={btnGhost}>Odhlásit</button>
+    </div>
+  ) : (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-black/20 p-3">
+      <div className="min-w-0 flex-1 text-sm text-slate-300">Přihlas se přes Google a kariéra se bude ukládat na server. Pak ji rozehraješ na jakémkoli počítači.</div>
+      <button type="button" onClick={cloud.signIn} className={btnPrimary}><UserRound className="h-4 w-4" />Přihlásit přes Google</button>
+    </div>
+  );
+}
+
+function SettingsModal({ game, currency, onCurrency, onExport, onImport, storageOk, cloud, onClose }) {
   const size = saveSizeOf();
   return (
     <Modal title="Nastavení" onClose={onClose} wide>
@@ -8594,6 +8663,7 @@ function SettingsModal({ game, currency, onCurrency, onExport, onImport, storage
         </section>
         <section className="border-t border-white/10 pt-4">
           <h4 className="mb-2 text-sm font-semibold text-white">Uložená hra</h4>
+          <CloudBox cloud={cloud} />
           <InfoNote className="mt-2">
             Hra se po každé změně ukládá do tohoto prohlížeče (jedna pozice{size ? `, ${(size / 1048576).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} MB` : ''}).
             {storageOk ? '' : ' Poslední uložení se nezdařilo – úložiště prohlížeče je plné nebo zakázané.'} Smazáním dat prohlížeče se kariéra ztratí, proto si ji občas zálohuj do souboru. Soubor jde načíst i v jiném prohlížeči nebo počítači.
@@ -15678,6 +15748,8 @@ export default function FotbalovyManazer() {
   const [vmode, setVmode] = useState('key');
   const [loaded, setLoaded] = useState(false);
   const [storageOk, setStorageOk] = useState(true);
+  const [user, setUser] = useState(null);
+  const [cloudSt, setCloudSt] = useState('idle');
   const [toast, setToast] = useState(null);
   if (game) { syncCustom(game); syncLooks(game); }
   const [confirm, setConfirm] = useState(null);
@@ -15716,7 +15788,7 @@ export default function FotbalovyManazer() {
   useEffect(() => {
     if (!loaded) return;
     try {
-      if (game) window.localStorage.setItem(SAVE_KEY, JSON.stringify({ game, match }));
+      if (game) window.localStorage.setItem(SAVE_KEY, JSON.stringify({ game, match, savedAt: Date.now() }));
       else window.localStorage.removeItem(SAVE_KEY);
       setStorageOk(true);
     } catch (e) {
@@ -15724,6 +15796,51 @@ export default function FotbalovyManazer() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game, matchSig, loaded]);
+
+  /* server (Supabase): po přihlášení načti novější kariéru, potom ukládej s prodlevou a při zavření stránky */
+  useEffect(() => onUser(setUser), []);
+  const cloudRef = useRef({});
+  cloudRef.current = { game, match, user };
+  const pushCloud = () => {
+    const { game: g, match: m, user: u } = cloudRef.current;
+    if (!u || !g) return;
+    setCloudSt('saving');
+    saveCloud(u, { game: g, match: m, savedAt: Date.now() }).then(() => setCloudSt('ok'), () => setCloudSt('error'));
+  };
+  useEffect(() => {
+    if (!loaded || !user) return;
+    let live = true;
+    loadCloud(user).then((c) => {
+      if (!live) return;
+      let localAt = 0;
+      try { localAt = JSON.parse(window.localStorage.getItem(SAVE_KEY) || '{}').savedAt || 0; } catch (e) { /* bez úložiště */ }
+      if (c && !cloudRef.current.game) { if (loadSaveData(c.data)) notify('Kariéra načtena ze serveru.', 'ok'); }
+      else if (c && c.savedAt > localAt + 5000) setConfirm({
+        title: 'Na serveru je novější kariéra',
+        body: <p>Na serveru je kariéra uložená {new Date(c.savedAt).toLocaleString('cs-CZ')}, v tomto prohlížeči je starší. Kterou chceš hrát? Druhá se přepíše.</p>,
+        confirmLabel: 'Načíst ze serveru',
+        cancelLabel: 'Nechat tuto',
+        onConfirm: () => loadSaveData(c.data),
+        onCancel: pushCloud,
+      });
+      else pushCloud();
+    }, () => { if (live) { setCloudSt('error'); notify('Uloženou hru se nepodařilo načíst ze serveru.', 'error'); } });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user && user.id, loaded]);
+  useEffect(() => {
+    if (!loaded || !user || !game) return undefined;
+    const t = setTimeout(pushCloud, 15000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game, matchSig, user && user.id, loaded]);
+  useEffect(() => {
+    const flush = () => { if (document.visibilityState === 'hidden') pushCloud(); };
+    document.addEventListener('visibilitychange', flush);
+    return () => document.removeEventListener('visibilitychange', flush);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const cloud = cloudOn ? { user, status: cloudSt, signIn: () => signInGoogle().catch(() => notify('Přihlášení přes Google se nepodařilo.', 'error')), signOut: () => signOut().then(() => setCloudSt('idle')) } : null;
 
   useEffect(() => {
     if (!match || !match.teams || match.status !== 'live' || match.paused) return undefined;
@@ -15791,6 +15908,7 @@ export default function FotbalovyManazer() {
     tone: 'danger',
     onConfirm: () => {
       try { window.localStorage.removeItem(SAVE_KEY); } catch (e) { /* úložiště nemusí být dostupné */ }
+      if (user) deleteCloud(user).catch(() => {});
       setMatch(null);
       setGame(null);
       setTab('prehled');
@@ -15897,7 +16015,7 @@ export default function FotbalovyManazer() {
     <div className={`fm-root fm-bg text-slate-100 ${game ? 'fm-app h-screen overflow-hidden' : 'min-h-screen'}`} style={game ? (() => { const cb = tab === 'zapas' && match ? matchBrand(game, match) : tab === 'molcup' ? withBuiltin(compBrand('MOL'), BUILTIN_THEMES.comps.MOL) : tab === 'pohary' && game.cups && game.cups.user && game.cups.user.comp ? withBuiltin(compBrand(game.cups.user.comp), BUILTIN_THEMES.comps[game.cups.user.comp]) : null; return { ...clubTheme(CLUB_BY_ID[game.clubId]), ...(cb && cb.c1 ? clubTheme({ color: cb.c1, color2: cb.c2 || '#ffffff' }) : {}) }; })() : undefined}>
       <style>{GLOBAL_CSS}</style>
       {!game ? (
-        <StartScreen onStart={startCareer} onImport={importSave} />
+        <StartScreen onStart={startCareer} onImport={importSave} cloud={cloud} />
       ) : (
         <>
           <div className="flex h-full">
@@ -15946,15 +16064,15 @@ export default function FotbalovyManazer() {
         </>
       )}
 
-      {settingsOpen && <SettingsModal game={game} currency={currency} onCurrency={changeCurrency} onExport={() => { exportSave(game, match); notify('Kariéra uložena do souboru (najdeš ji ve Stažených).', 'ok'); }} onImport={importSave} storageOk={storageOk} onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsModal game={game} currency={currency} onCurrency={changeCurrency} onExport={() => { exportSave(game, match); notify('Kariéra uložena do souboru (najdeš ji ve Stažených).', 'ok'); }} onImport={importSave} storageOk={storageOk} cloud={cloud} onClose={() => setSettingsOpen(false)} />}
 
       {confirm && (
         <Modal
           title={confirm.title}
-          onClose={() => setConfirm(null)}
+          onClose={() => { const c = confirm; setConfirm(null); if (c.onCancel) c.onCancel(); }}
           actions={(
             <>
-              <button type="button" onClick={() => setConfirm(null)} className={btnGhost}>Zrušit</button>
+              <button type="button" onClick={() => { const c = confirm; setConfirm(null); if (c.onCancel) c.onCancel(); }} className={btnGhost}>{confirm.cancelLabel || 'Zrušit'}</button>
               <button type="button" onClick={() => { const c = confirm; setConfirm(null); c.onConfirm(); }} className={confirm.tone === 'danger' ? btnDanger : btnPrimary}>{confirm.confirmLabel}</button>
             </>
           )}
