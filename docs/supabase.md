@@ -4,7 +4,7 @@ Bez nastavení hra funguje jako dřív a ukládá se jen do prohlížeče. Když
 
 ## 1. Projekt v Supabase
 1. Zaregistruj se na https://supabase.com a založ nový projekt (region Frankfurt).
-2. V **Project Settings → API** si zkopíruj **Project URL** a **anon public** klíč.
+2. V **Project Settings → API** si zkopíruj **Project URL** a **Publishable key** (začíná `sb_publishable_`, je v **Project Settings → API Keys**).
 3. V kořeni projektu vytvoř soubor `.env.local` (do gitu se nedává):
    ```
    VITE_SUPABASE_URL=https://TVUJPROJEKT.supabase.co

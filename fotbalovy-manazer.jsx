@@ -8339,7 +8339,7 @@ function clubPlace(c) {
   if (!c.world) return `${REGION_NAMES[c.region] || ''}${c.stadium.startsWith('hřiště') ? '' : ` · ${c.stadium}`}`;
   return `${countryName(c.country)}${c.genStadium ? '' : ` · ${c.stadium}`}`;
 }
-const START_STEPS = ['Začátek', 'Trenér', 'Soutěž', 'Klub'];
+const START_STEPS = ['Trenér', 'Soutěž', 'Klub'];
 function StartScreen({ onStart, onImport, cloud }) {
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
@@ -8363,17 +8363,36 @@ function StartScreen({ onStart, onImport, cloud }) {
   const nRounds = (ids.length % 2 ? ids.length : ids.length - 1) * (L.rr || 2);
   const access = ACCESS[accessOf(cc)] || [];
   const chip = (on) => `rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${on ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/60' : 'bg-slate-800/70 text-slate-300 hover:bg-slate-700/70 hover:text-white'}`;
-  const canGo = (k) => k <= 1 || nameOk;
+  const canGo = (k) => k === 0 || nameOk;
   const go = (k) => { if (canGo(k)) { setStep(k); window.scrollTo(0, 0); } };
-  const next = step === 3 ? start : () => go(step + 1);
-  const nextOk = step === 1 ? nameOk : step === 3 ? ready : true;
-  const nextLabel = step === 0 ? 'Nová kariéra' : step === 1 ? (nameOk ? 'Pokračovat na výběr soutěže' : 'Nejdřív zadej jméno') : step === 2 ? `Vybrat klub z ${L.short}` : club ? `Převzít ${club.name}` : 'Vyber si klub';
+  const next = step === 2 ? start : () => go(step + 1);
+  const nextOk = step === 0 ? nameOk : step === 2 ? ready : true;
+  const nextLabel = step === 0 ? (nameOk ? 'Pokračovat na výběr soutěže' : 'Nejdřív zadej jméno') : step === 1 ? `Vybrat klub z ${L.short}` : club ? `Převzít ${club.name}` : 'Vyber si klub';
+  const u = cloud && cloud.user;
+  // se serverem je první obrazovka přihlášení / registrace, výběr kariéry až potom
+  if (cloud && !u) return (
+    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
+      <h1 className="fm-display text-5xl font-bold leading-none text-white">Fotbalový manažer</h1>
+      <div className="mt-2 text-sm font-medium tabular-nums text-slate-400">Kariéra 2026/27 · {COUNTRY_LIST.length} zemí · {LEAGUE_DEFS.length} soutěží · {CLUB_LIST.length.toLocaleString('cs-CZ')} klubů</div>
+      <section className={`${cardCls} mt-6 space-y-4 p-5`}>
+        <p className="text-base text-slate-300">Přihlas se a vyber si klub – od nejvyšších evropských lig přes českou 1. ligu až po krajské přebory. Kariéra se ukládá na server, takže ji rozehraješ na jakémkoli počítači.</p>
+        <button type="button" onClick={cloud.signIn} className={`${btnPrimary} w-full justify-center`}><UserRound className="h-4 w-4" />Přihlásit se přes Google</button>
+        <button type="button" onClick={cloud.signIn} className={`${btnGhost} w-full justify-center`}><UserPlus className="h-4 w-4" />Zaregistrovat se přes Google</button>
+        <p className="text-xs text-slate-500">Nový účet se založí automaticky při prvním přihlášení Google účtem. Žádné další heslo nepotřebuješ.</p>
+      </section>
+    </div>
+  );
+  const uName = u && ((u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || u.email);
   return (
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 sm:px-6">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="fm-display text-4xl font-bold leading-none text-white sm:text-5xl">Fotbalový manažer</h1>
           <div className="mt-2 text-sm font-medium tabular-nums text-slate-400">Kariéra 2026/27 · {COUNTRY_LIST.length} zemí · {LEAGUE_DEFS.length} soutěží · {CLUB_LIST.length.toLocaleString('cs-CZ')} klubů</div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-400">
+            {u && <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-emerald-400" />Přihlášen: <span className="font-semibold text-slate-200">{uName}</span><button type="button" onClick={cloud.signOut} className="ml-1 underline hover:text-white">Odhlásit</button></span>}
+            {onImport && <FileButton label="Načíst uloženou hru ze souboru" accept=".json,application/json" onFile={onImport} className={btnGhost} />}
+          </div>
         </div>
         <ol className="flex flex-wrap gap-1.5" aria-label="Kroky">
           {START_STEPS.map((t, k) => (
@@ -8387,21 +8406,6 @@ function StartScreen({ onStart, onImport, cloud }) {
       </div>
 
       {step === 0 && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <section className={`${cardCls} p-5`}>
-            <h2 className="fm-display mb-2 text-2xl font-bold text-white">Nová kariéra</h2>
-            <p className="text-base text-slate-400">Vytvoř si trenéra, vyber zemi, soutěž a klub – od nejvyšších evropských lig přes českou 1. ligu až po krajské přebory. Pak ho veď den po dni: letní příprava, liga, poháry, přestupní okna i tiskové konference.</p>
-            <button type="button" onClick={() => go(1)} className={`${btnPrimary} mt-4`}><Play className="h-4 w-4" />Začít novou kariéru</button>
-          </section>
-          <section className={`${cardCls} space-y-3 p-5`}>
-            <h2 className="fm-display text-2xl font-bold text-white">Uložená hra</h2>
-            {cloud ? <CloudBox cloud={cloud} /> : <p className="text-sm text-slate-400">Hra se průběžně ukládá do tohoto prohlížeče.</p>}
-            {onImport && <FileButton label="Načíst uloženou hru ze souboru" accept=".json,application/json" onFile={onImport} className={btnGhost} />}
-          </section>
-        </div>
-      )}
-
-      {step === 1 && (
       <section className={`${cardCls} p-4 sm:p-5`} aria-labelledby="mgr-title">
         <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 id="mgr-title" className="fm-display flex items-center gap-2 text-2xl font-bold text-white"><UserRound className="h-5 w-5 text-emerald-300" />Profil trenéra</h2>
@@ -8446,7 +8450,7 @@ function StartScreen({ onStart, onImport, cloud }) {
       </section>
       )}
 
-      {step === 2 && (
+      {step === 1 && (
         <>
       <section className={`${cardCls} mb-4 space-y-3 p-3 sm:p-4`} aria-label="Země a soutěž">
         {COUNTRY_GROUPS.map((G) => (
@@ -8475,7 +8479,7 @@ function StartScreen({ onStart, onImport, cloud }) {
         </>
       )}
 
-      {step === 3 && (
+      {step === 2 && (
         <>
       <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="fm-display text-xl font-bold text-white">{L.full}</h3>
@@ -8519,21 +8523,19 @@ function StartScreen({ onStart, onImport, cloud }) {
         </>
       )}
 
-      {step > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-slate-950/90 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
-            <button type="button" onClick={() => go(step - 1)} className={`${btnGhost} shrink-0`}><ChevronLeft className="h-4 w-4" /><span className="hidden sm:inline">Zpět</span></button>
-            {club ? <ClubBadge club={club} size="md" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/5"><Shield className="h-5 w-5 text-slate-500" /></span>}
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-semibold text-white">{nameOk ? name.trim() : 'Nový trenér'} · {S.label}</div>
-              <div className="truncate text-xs text-slate-400">{NAT_NAME[nat]} · {club ? `${club.name} (${L.short}, ${countryName(cc)})` : `${L.short}, ${countryName(cc)} · zatím bez klubu`}</div>
-            </div>
-            <button type="button" disabled={!nextOk} onClick={next} className={`${btnPrimary} shrink-0`}>
-              {step === 3 ? <Play className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}<span className="hidden sm:inline">{nextLabel}</span><span className="sm:hidden">{step === 3 ? 'Převzít' : 'Dál'}</span>
-            </button>
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-slate-950/90 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
+          <button type="button" onClick={() => go(step - 1)} disabled={step === 0} className={`${btnGhost} shrink-0 disabled:opacity-30`}><ChevronLeft className="h-4 w-4" /><span className="hidden sm:inline">Zpět</span></button>
+          {club ? <ClubBadge club={club} size="md" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/5"><Shield className="h-5 w-5 text-slate-500" /></span>}
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-semibold text-white">{nameOk ? name.trim() : 'Nový trenér'} · {S.label}</div>
+            <div className="truncate text-xs text-slate-400">{NAT_NAME[nat]} · {club ? `${club.name} (${L.short}, ${countryName(cc)})` : `${L.short}, ${countryName(cc)} · zatím bez klubu`}</div>
           </div>
+          <button type="button" disabled={!nextOk} onClick={next} className={`${btnPrimary} shrink-0`}>
+            {step === 2 ? <Play className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}<span className="hidden sm:inline">{nextLabel}</span><span className="sm:hidden">{step === 2 ? 'Převzít' : 'Dál'}</span>
+          </button>
         </div>
-      )}
+      </div>
     </div>
   );
 }
