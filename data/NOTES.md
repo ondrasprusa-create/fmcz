@@ -328,3 +328,11 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - stadium.js: seed = FNV hash id domácího klubu (dřív délka id → mnoho stejných hřišť).
 - Nová vývojová stránka ?venue=1 (src/match/dev/VenueLab.jsx): náhled hřišť pro různé kluby, úroveň village/small, kamery tv/behind/far.
 - Domů: ikona trenéra = černobílá silueta s kravatou (CoachIcon), pověst jako 1–5 hvězd.
+
+## Kolo 40 – jednací místnost a balíček se skutečnými jmény (2026-12-02)
+- Přestupy (blok „JEDNACÍ MÍSTNOST“): tlačítko Jednat na trhu i v hledání → talkOpen (b.status 'talk', b.talk {phase club/player/done, persona tvrdy/ferovy/chudy, mood 0–100, rounds, cur, lastV, log, mgr, agent}). Bez čekání na herní dny.
+- Klub: talkOffer {amount, split, sellOn, swap: max 2 naši hráči} → hodnota = peníze × (splátky) × (podíl) + talkSwapValue (klub chce jen hráče do −8 CA své síly, do 32 let, víc ocení jeho pozici; hráč nejde o hodně níž). Přijme ≥ požadavek nebo ≥ poslední protinávrh; pod 60 % urážka (−45 trpělivosti), jinak protinávrh posunutý o „give“ povahy, stejná nabídka −18. talkInsist: při ≥ 93 % ceny šance podle povahy. Trpělivost 0 nebo 7 kol = odchod od stolu, hráč blokovaný do konce okna (g.talkBlock).
+- Hráč a agent: talkStartPlayer (nezájem lvl 0, odmítnutí slabšího klubu, konkurence přes enterTerms), talkTerms {wage, years, role, bonus} proti talkWageNeed, stejná trpělivost. talkFinish: buyPlayer, hráči z výměny přes aiMovePlayer do prodávajícího klubu, splátky, podíl, bonus a agent.
+- Staré nabídky (makeBid/bidTick/answerBid/TermsDialog) zůstaly kvůli rozehraným hrám. Test: tests/talk.mjs.
+- Server: ukládání a mazání kariéry jde ve frontě (cloudRun), smazání nepředběhne ukládání.
+- Balíček se jmény: node tools/names_pack.mjs → data/pack/pro-postup-skutecna-jmena.json (z data/realita/realita-map.json + loga a fotky z data/pack). Jen osobní, není v gitu ani na webu.
