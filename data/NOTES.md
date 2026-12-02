@@ -418,3 +418,12 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Komentář nesmí tvrdit nic, co není vidět. Obecné věty (MISS_T, SAVE_T, GOAL_T, POST_T, FILLER_T) nemluví o hlavě, rohu ani ofsajdu. Na hlavičky jsou vlastní věty.
 - Okno standardky v zápase (`SpDecisionDialog`): jeden obrázek, klik do něj situaci hned zahraje. Způsob centru si hráči zvolí podle místa (`SP_PLAY`).
 - Obdélníky, proužky a štítky jsou hranaté. Kruhy (portréty, čísla, tečky, ukazatele kondice) zůstávají kruhy.
+
+## Stadion a rozpočet, 1. krok (prosinec 2026)
+- `g.stad` (jen klub hráče, `stadOf` ho doplní i starším hrám a po změně klubu): stupně částí `lv`, stavby `build`, půjčka `loan`, zájem fanoušků `fans`, cena lístků `price`, výjimka `grace`. Data v `STAD_PARTS`, `STAD_CAP`, požadavky soutěží v `STAD_REQ`.
+- Vstupné = návštěva × lístek (`stadGate`). Lístek se počítá zpětně z `financeBase × homeGateK`, takže na startu vychází stejně jako dřív. Návštěvu omezuje kapacita.
+- Dotace 40 % na to, co chce naše nebo o stupeň vyšší soutěž. Po postupu sezóna výjimky, potom pronájem (polovina vstupného, výhoda domácích 1,04 místo 1,08).
+- `g.budget.stadium`: 12 % pokladny na sezónu, z dotace za postup jde nejdřív na chybějící části (nejvýš 70 %). Posuvník `setStadBudget` přesouvá mezi přestupy a stadionem. Půjčka jedna, 36 splátek, +10 %.
+- Kabiny, trávník a osvětlení pomáhají jen o kolik jsou nad požadavkem ligy, aby se nezměnila obtížnost dnešních her.
+- UI: Klub → Stadion (`StadiumScreen`, `StadPic`). Test `tests/stadium.mjs`.
+- Další krok: podoba 3D stadionu podle `g.stad` (dnes `venueOf(tier)`).

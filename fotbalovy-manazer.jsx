@@ -1420,8 +1420,8 @@ function trainingDay(g, iso, matchDay) {
   }
   return null;
 }
-function trainRecovery(g) { return intOf(g).rec * (focusOf(g).rec || 1) * (isSpec(g, 'kondice') ? 1.15 : 1); }
-function trainInjK(g) { return intOf(g).inj * (focusOf(g).inj || 1) * (isSpec(g, 'kondice') ? 0.75 : 1); }
+function trainRecovery(g) { return (1 + 0.04 * clamp(stadOver(g, 'cabins'), -2, 3)) * intOf(g).rec * (focusOf(g).rec || 1) * (isSpec(g, 'kondice') ? 1.15 : 1); }
+function trainInjK(g) { return (1 - 0.08 * clamp(stadOver(g, 'pitch'), -2, 3)) * intOf(g).inj * (focusOf(g).inj || 1) * (isSpec(g, 'kondice') ? 0.75 : 1); }
 function trainCohK(g) { return focusOf(g).coh || 1; }
 function ageGrowthF(age) { return age <= 15 ? 1.6 : age <= 17 ? 1.4 : age <= 19 ? 1.2 : age <= 21 ? 1 : age <= 23 ? 0.7 : age <= 26 ? 0.35 : age <= 29 ? 0.15 : 0.05; }
 function bumpAttr(p, k, d, iso) {
@@ -2314,6 +2314,7 @@ function ensureV8(g) {
   ensureV11(g);
   ensureAddedPlayers(g);
   ensureSocial(g);
+  stadOf(g);
   ensureMol(g);
   ensureCtV(g);
   // lavička 11: starší hry ji doplní při načtení
@@ -4046,6 +4047,7 @@ function playerInterest(g, p, fromId) {
   if (fromId && (p.morale ?? 60) < 45) { s += 1; r.push([1, 'Ve svém klubu je nespokojený']); }
   if (p.age <= 21 && fromL && fromL.tier > myL.tier) { s += 0.5; r.push([1, 'Mladý hráč chce růst']); }
   const rep = (g.manager && g.manager.rep) || 0;
+  if (stadOver(g, 'cabins') > 0) { s += 0.5; r.push([1, 'Líbí se mu naše zázemí']); } else if (stadRented(g)) { s -= 0.5; r.push([-1, 'Nemáme vlastní stadion']); }
   if (rep >= 60) { s += 1; r.push([1, 'Zná tvoje jméno']); }
   const per = g.persuaded && g.persuaded[p.id];
   if (per && per.s === g.season && per.ok) { s += 2; r.push([1, 'Přesvědčil jsi ho osobně']); }
@@ -5154,7 +5156,7 @@ function createMatch(g, f, silent = false) {
   const away = buildMatchTeam(g, f.away);
   if (f.kind === 'fr' || f.kind === 'pre') { home.maxSubs = 9; away.maxSubs = 9; }
   const m = {
-    fixtureId: f.id, round: g.round, homeId: f.home, awayId: f.away, euro: !!f.euro, euroLabel: f.label || null, xkind: f.kind || null, neutral: !!f.neutral,
+    fixtureId: f.id, round: g.round, homeId: f.home, awayId: f.away, euro: !!f.euro, euroLabel: f.label || null, xkind: f.kind || null, neutral: !!f.neutral, rented: !f.neutral && f.home === g.clubId && stadRented(g),
     userSide: f.home === g.clubId ? 'home' : f.away === g.clubId ? 'away' : null,
     minute: 0, status: 'live', paused: false, silent, instant: false,
     score: { home: 0, away: 0 }, stats: { home: emptyStats(), away: emptyStats() },
@@ -5163,7 +5165,7 @@ function createMatch(g, f, silent = false) {
   };
   numberTeam(home); numberTeam(away);
   Object.assign(m, { tick: 0, extra: 0, added: {} });
-  pushEvent(m, 'whistle', null, `Úvodní hvizd! ${home.name} – ${away.name}. Dějiště: ${CLUB_BY_ID[f.home].stadium}.`);
+  pushEvent(m, 'whistle', null, `Úvodní hvizd! ${home.name} – ${away.name}. Dějiště: ${m.rented ? 'pronajatý stadion' : CLUB_BY_ID[f.home].stadium}.`);
   return m;
 }
 
@@ -5690,7 +5692,7 @@ function stepMinute(m) {
   const T = m.teams[side]; const O = m.teams[os];
   const t = tacOf(T); const o = tacOf(O);
   m.stats[side].poss += 1;
-  const ratio = (pw[side].att * (side === 'home' && !m.neutral ? 1.08 : 1) * (T.mgr === 'motivator' && m.minute >= 55 && m.score[side] < m.score[os] ? 1.12 : 1)) / (pw[os].def * 0.636);
+  const ratio = (pw[side].att * (side === 'home' && !m.neutral ? (m.rented ? 1.04 : 1.08) : 1) * (T.mgr === 'motivator' && m.minute >= 55 && m.score[side] < m.score[os] ? 1.12 : 1)) / (pw[os].def * 0.636);
   const atk = active(T);
   const offs = atk.filter((e) => hasT(e, 'ofsajd')).length;
   const fwd = atk.filter((e) => e.slot === 'ÚTO');
@@ -6574,7 +6576,7 @@ function advanceMolMatch(g, m, q) {
   Object.assign(t, { hg: m.score.home, ag: m.score.away, w: won ? g.clubId : q.opp, pen });
   U.log.push({ key: q.key, label: q.label, home: m.homeId, away: m.awayId, hg: m.score.home, ag: m.score.away, kind: 'mol', after: q.after, pen, won, mol: true });
   const myT = molTier(g, g.clubId); const opT = molTier(g, q.opp);
-  const gate = q.home && !q.neutral ? roundMoney(financeBase(g) * (opT < myT ? 0.5 * (1 + myT - opT) : 0.35)) : 0;
+  const gate = q.home && !q.neutral ? roundMoney(financeBase(g) * stadGateK(g) * (opT < myT ? 0.5 * (1 + myT - opT) : 0.35)) : 0;
   let prize = gate;
   const penTxt = pen ? (won ? ' Rozhodl penaltový rozstřel v náš prospěch!' : ' V penaltovém rozstřelu jsme neuspěli.') : '';
   const res = `${CLUB_BY_ID[m.homeId].name} – ${CLUB_BY_ID[m.awayId].name} ${m.score.home}:${m.score.away}`;
@@ -6675,7 +6677,7 @@ function advanceCupMatch(g, m, q) {
   const us = m.userSide;
   const gf = m.score[us]; const ga = m.score[other(us)];
   const verdict = gf > ga ? 'Výhra' : gf < ga ? 'Prohra' : 'Remíza';
-  const gate = q.home && !q.neutral ? Math.round((financeBase(g) * 1.6) / 1000) * 1000 : 0;
+  const gate = q.home && !q.neutral ? Math.round((financeBase(g) * stadGateK(g) * 1.6) / 1000) * 1000 : 0;
   let prize = gate;
   U.log.push({ label: q.label, home: m.homeId, away: m.awayId, hg: m.score.home, ag: m.score.away, kind: q.kind, after: q.after });
   U.queue.shift();
@@ -7170,6 +7172,119 @@ function priceEntries(g, entries) {
     const k = e.source === 'free' ? 1.15 : e.source === 'abroad' ? 1.25 : 1.1;
     e.player.wage = roundWage(Math.max(fairWage(e.player, mult) * k, src ? src.wage * 1.05 : 0));
   });
+}
+/* ---- Stadion: úrovně částí, požadavky lig, stavby, dotace, půjčka a návštěvnost ---- */
+const STAD_CAP = [120, 200, 500, 800, 1500, 3000, 5000, 10000, 20000, 35000, 55000];
+const M1 = 1000000;
+// cost[i] a days[i] = stavba úrovně i (0 = to, co má každé hřiště)
+const STAD_PARTS = {
+  stands: { label: 'Tribuny', cost: [0, 90000, 400000, 700000, 3 * M1, 12 * M1, 50 * M1, 110 * M1, 300 * M1, 900 * M1, 2000 * M1], days: [0, 30, 45, 60, 75, 100, 140, 180, 240, 300, 365], lv: STAD_CAP.map((c) => `${c.toLocaleString('cs-CZ')} míst`), gain: 'Víc diváků na zápasech. Při stavbě je čtvrtina míst zavřená.' },
+  cabins: { label: 'Kabiny', cost: [0, 60000, 300000, 3 * M1, 25 * M1], days: [0, 30, 45, 60, 90], lv: ['Unimobuňka', 'Zděné kabiny', 'Kabiny se sprchami', 'Regenerace a lékař', 'Moderní zázemí'], gain: 'Rychlejší regenerace a větší zájem hráčů, když je máme lepší než liga.' },
+  pitch: { label: 'Trávník', cost: [0, 1 * M1, 20 * M1, 35 * M1], days: [0, 40, 60, 60], lv: ['Obecní trávník', 'Zavlažovaný trávník', 'Vyhřívaný trávník', 'Hybridní trávník'], gain: 'Méně zranění, když ho máme lepší než liga.' },
+  lights: { label: 'Osvětlení', cost: [0, 250000, 4750000, 15 * M1], days: [0, 20, 40, 50], lv: ['Bez osvětlení', 'Tréninkové osvětlení', 'Zápasové osvětlení', 'Televizní osvětlení'], gain: 'Večerní zápasy přitáhnou víc diváků, když ho máme lepší než liga.' },
+  food: { label: 'Občerstvení', cost: [0, 20000, 400000, 6 * M1], days: [0, 15, 30, 45], lv: ['Stánek s pivem', 'Klubovna s grilem', 'Stánky a parkoviště', 'Restaurace a fanshop'], gain: 'O 10 % víc peněz od diváků za každý stupeň.' },
+};
+// stavební třída podle úrovně soutěže: 1. liga 6 … 6. a 7. liga 1, okres 0
+const STAD_REQ = [{}, { stands: 1, cabins: 1 }, { stands: 2, cabins: 1 }, { stands: 3, cabins: 2 }, { stands: 4, cabins: 2, pitch: 1 }, { stands: 5, cabins: 3, pitch: 1, lights: 2 }, { stands: 6, cabins: 3, pitch: 2, lights: 2 }];
+const stadClass = (tier) => (tier >= 8 ? 0 : tier === 7 ? 1 : 7 - tier);
+const stadReq = (tier) => STAD_REQ[stadClass(tier)];
+const STAD_PRICE = { nizke: { label: 'Nízké', t: 0.75, d: 1.2, mood: 0.5 }, bezne: { label: 'Běžné', t: 1, d: 1, mood: 0 }, vysoke: { label: 'Vysoké', t: 1.3, d: 0.78, mood: -0.5 } };
+const STAD_GRANT = 0.4;
+const stadTier = (g) => LEAGUE_BY_ID[userLeague(g)].tier;
+/* Stav stadionu. Nový klub i starší uložená hra dostanou stadion, který jejich soutěži stačí. */
+function stadOf(g) {
+  if (g.stad && g.stad.club === g.clubId) return g.stad;
+  const tier = stadTier(g); const q = stadReq(tier); const b = CLUB_BY_ID[g.clubId].budget || 0;
+  const extra = tier <= 3 ? [100, 700, 2000, 4000].filter((x) => b > x * M1).length : 0;
+  const lv = { stands: Math.min(STAD_CAP.length - 1, (q.stands || 0) + extra), cabins: q.cabins || 0, pitch: q.pitch || 0, lights: q.lights || 0, food: Math.min(3, Math.floor(stadClass(tier) / 2)) };
+  g.stad = { club: g.clubId, lv, big: STAD_CAP[lv.stands] / STAD_CAP[q.stands || 0], fans: 1, price: 'bezne', build: [], loan: null, grace: g.season, log: [] };
+  if (g.budget && g.budget.stadium === undefined) g.budget.stadium = 0;
+  return g.stad;
+}
+const stadOver = (g, k) => stadOf(g).lv[k] - (stadReq(stadTier(g))[k] || 0); // o kolik jsme nad požadavkem ligy
+/* co soutěži chybí; own = kolik z toho zaplatí klub po dotaci */
+function stadMissing(g, tier = stadTier(g)) {
+  const S = stadOf(g); const q = stadReq(tier);
+  const parts = Object.keys(q).filter((k) => S.lv[k] < q[k]);
+  const own = parts.reduce((t, k) => { for (let l = S.lv[k] + 1; l <= q[k]; l++) if (!S.build.some((b) => b.k === k && b.to === l)) t += STAD_PARTS[k].cost[l] * (1 - STAD_GRANT); return t; }, 0);
+  return { parts, own: Math.round(own) };
+}
+const stadRented = (g) => stadOf(g).grace !== g.season && stadMissing(g).parts.length > 0;
+const stadCap = (g) => { const S = stadOf(g); const c = STAD_CAP[S.lv.stands]; return S.build.some((b) => b.k === 'stands') ? Math.round(c * 0.75) : c; };
+const stadGateK = (g) => (stadRented(g) ? 0.5 : 1) * (1 + 0.1 * stadOf(g).lv.food) / (1 + 0.1 * Math.min(3, Math.floor(stadClass(stadTier(g)) / 2)));
+/* průměrný zájem o zápas a cena lístku: při plném uspokojení zájmu dá přesně vstupné odpovídající soutěži */
+function stadDemand(g) {
+  const S = stadOf(g);
+  const base = 0.6 * STAD_CAP[stadReq(stadTier(g)).stands || 0] * S.big;
+  return { base, ticket: (financeBase(g) * homeGateK(g)) / base };
+}
+function stadGate(g, k = 1) {
+  const S = stadOf(g); const P = STAD_PRICE[S.price]; const D = stadDemand(g);
+  const want = D.base * S.fans * k * fanK(g) * P.d * (1 + 0.05 * clamp(stadOver(g, 'lights'), 0, 3));
+  const att = Math.round(Math.min(want, stadRented(g) ? STAD_CAP[stadReq(stadTier(g)).stands || 0] : stadCap(g)));
+  return { want: Math.round(want), att, gate: roundMoney(att * D.ticket * P.t * stadGateK(g)) };
+}
+/* domácí ligový zápas: peníze, návštěva a vývoj zájmu fanoušků */
+function stadMatch(g, k, res, oppId) {
+  const S = stadOf(g); const G = stadGate(g, k); const cap = stadCap(g);
+  S.log = [{ opp: oppId, att: G.att, gate: G.gate, full: G.want >= cap && !stadRented(g) }, ...S.log].slice(0, 6);
+  S.fans = clamp(S.fans + (res === 'V' ? 0.015 : res === 'P' ? -0.012 : 0) + (1 - S.fans) * 0.02, 0.7, 1.6);
+  if (g.social && STAD_PRICE[S.price].mood) g.social.mood = clamp(g.social.mood + STAD_PRICE[S.price].mood, 3, 99);
+  return G.gate;
+}
+/* cena další úrovně: dotace jen na to, co chce naše nebo o stupeň vyšší soutěž */
+function stadOffer(g, k) {
+  const S = stadOf(g); const P = STAD_PARTS[k]; const to = S.lv[k] + 1;
+  if (to >= P.cost.length) return null;
+  const now = stadReq(stadTier(g))[k] || 0; const next = stadReq(Math.max(1, stadTier(g) - 1))[k] || 0;
+  const cost = P.cost[to]; const grant = to <= Math.max(now, next) ? Math.round(cost * STAD_GRANT) : 0; const own = cost - grant;
+  const inc = monthlyIncome(g); const pay = roundMoney((own * 1.1) / 36);
+  const loanNo = S.loan ? 'Klub už jednu půjčku splácí.' : pay > 0.35 * (inc.sponsor + inc.tv) ? 'Na splátky nemáme dost velké příjmy.' : null;
+  return { to, cost, grant, own, days: P.days[to], need: to <= now, next: to > now && to <= next, pay, loanNo, building: S.build.find((b) => b.k === k) || null };
+}
+function stadBuild(g, k, loan = false) {
+  const O = STAD_PARTS[k] && stadOffer(g, k); const S = stadOf(g);
+  if (!O) return { error: 'Víc už vylepšit nejde.' };
+  if (O.building) return { error: 'Tady už se staví.' };
+  if (loan) {
+    if (O.loanNo) return { error: O.loanNo };
+    S.loan = { left: O.pay * 36, pay: O.pay };
+  } else {
+    if (O.own > (g.budget.stadium || 0)) return { error: `Na stavbu chybí v rozpočtu stadionu ${fmtMoney(O.own - (g.budget.stadium || 0))}.` };
+    if (O.own > g.balance) return { error: 'V pokladně na to není dost peněz.' };
+    g.balance -= O.own; g.budget.stadium -= O.own;
+    finAdd(g, 'stadium', O.own);
+  }
+  S.build.push({ k, to: O.to, from: g.date, due: addDays(g.date, O.days) });
+  return { ok: `${STAD_PARTS[k].label}: stavba začala, hotovo bude ${fmtDateCz(addDays(g.date, O.days))}.` };
+}
+function setStadBudget(g, v) {
+  const total = g.budget.transfer + (g.budget.stadium || 0);
+  g.budget.stadium = clamp(Math.round(v), 0, total); g.budget.transfer = total - g.budget.stadium;
+  return { ok: `Na stadion ${fmtMoney(g.budget.stadium)}, na přestupy ${fmtMoney(g.budget.transfer)}.` };
+}
+function stadDay(g, iso) {
+  const S = stadOf(g); const tier = stadTier(g); const before = stadMissing(g).parts.length;
+  S.build.filter((b) => iso >= b.due).forEach((b) => {
+    S.lv[b.k] = b.to; const P = STAD_PARTS[b.k];
+    addMsg(g, 'vedeni', `Stadion: ${P.label.toLowerCase()} hotové`, `Stavba skončila. Nově máme: ${P.lv[b.to].toLowerCase()}.`, { imp: true });
+    if (b.to <= (stadReq(tier)[b.k] || 0)) g.board = clamp(g.board + 3, 0, 100);
+  });
+  S.build = S.build.filter((b) => iso < b.due);
+  if (before && !stadMissing(g).parts.length) addMsg(g, 'vedeni', 'Stadion splňuje požadavky soutěže', 'Domácí zápasy hrajeme na vlastním stadionu bez omezení.');
+  if (S.loan && iso.endsWith('-01')) {
+    const v = Math.min(S.loan.pay, S.loan.left); g.balance -= v; S.loan.left -= v; finAdd(g, 'stadium', v);
+    if (S.loan.left <= 0) { S.loan = null; addMsg(g, 'finance', 'Půjčka na stadion je splacená', 'Klub může v případě potřeby žádat o novou.'); }
+  }
+}
+/* začátek sezóny: po postupu rok výjimka, potom pronájem */
+function stadSeason(g, promoted) {
+  const S = stadOf(g); const M = stadMissing(g);
+  if (promoted) S.grace = g.season;
+  if (!M.parts.length) return;
+  const list = M.parts.map((k) => `${STAD_PARTS[k].label}: ${STAD_PARTS[k].lv[stadReq(stadTier(g))[k]].toLowerCase()}`).join('\n');
+  if (S.grace === g.season) addMsg(g, 'vedeni', 'Stadion nestačí na novou soutěž', `Máme výjimku na jednu sezónu. Do konce sezóny musíme mít:\n\n${list}\n\nZ naší pokladny to bude stát asi ${fmtFull(M.own)}, zbytek zaplatí obec a svaz. Když to nestihneme, budeme hrát v pronájmu a přijdeme o polovinu vstupného. Stavět se dá v menu Klub, Stadion.`, { imp: true });
+  else addMsg(g, 'vedeni', 'Hrajeme v pronájmu', `Náš stadion nesplňuje požadavky soutěže, proto hrajeme domácí zápasy jinde. Přicházíme o polovinu vstupného a část výhody domácího prostředí. Chybí:\n\n${list}`, { imp: true });
 }
 function monthlyIncome(g) {
   const bill = financeBase(g);
@@ -7677,6 +7792,7 @@ function processDay(g, quiet = false) {
     const tk = playerTalkTick(g);
     if (tk && !quiet) stops.push(tk);
   }
+  stadDay(g, iso);
   contractReminder(g);
   if (d.getUTCDate() === 1) ensureContracts(g);
   youthDecisionTick(g);
@@ -7761,7 +7877,8 @@ function seasonSetup(g) {
   priceEntries(g, g.market || []);
   const bill = wageBill(g); const ref = financeBase(g);
   const share = g.board >= 70 ? 0.35 : g.board >= 45 ? 0.3 : 0.2;
-  g.budget = { transfer: Math.max(0, roundMoney(g.balance * share)), wage: roundMoney(Math.max(bill * 1.08, ref * 1.1)) };
+  const stadium = Math.max(0, roundMoney(Math.max(g.balance * 0.12, Math.min((g.budget && g.budget.stadium) || 0, g.balance * 0.5)))); // našetřené na stavbu zůstává
+  g.budget = { transfer: Math.max(0, roundMoney(g.balance * share)), wage: roundMoney(Math.max(bill * 1.08, ref * 1.1)), stadium };
   g.finAcc = { sponsor: 0, tv: 0, gate: 0, wages: 0 };
   g.sfin = { season: g.season, sponsor: 0, tv: 0, gate: 0, wages: 0, tin: 0, tout: 0 };
   g.mAcc = { wages: 0 };
@@ -7769,7 +7886,7 @@ function seasonSetup(g) {
   g.souhra = fresh || g.souhra === undefined ? (tk ? 62 : 50) : clamp(Math.round(g.souhra * 0.75 + (tk ? 10 : 0)), 35, 100);
   Object.assign(g, { cohForm: null, scoutKey: null, pressKey: null, promise: null, lastPress: null });
   g.inbox.forEach((m) => { if (!m.date && m.season === g.season) m.date = g.date; });
-  if (!fresh) addMsg(g, 'vedeni', `Rozpočty na sezónu ${seasonLabel(g.season)}`, `Představenstvo schválilo rozpočty na novou sezónu.\n\nPřestupový rozpočet: ${fmtFull(g.budget.transfer)}\nMzdový rozpočet: ${fmtFull(g.budget.wage)} týdně (aktuálně vyplácíme ${fmtFull(bill)})\n\nPoměr mezi přestupy a platy můžeš upravit posuvníkem v sekci Klub a finance. Hráči s platnou smlouvou si letos řekli o úpravu platů podle své aktuální kvality.`);
+  if (!fresh) addMsg(g, 'vedeni', `Rozpočty na sezónu ${seasonLabel(g.season)}`, `Představenstvo schválilo rozpočty na novou sezónu.\n\nPřestupový rozpočet: ${fmtFull(g.budget.transfer)}\nRozpočet stadionu: ${fmtFull(g.budget.stadium)}\nMzdový rozpočet: ${fmtFull(g.budget.wage)} týdně (aktuálně vyplácíme ${fmtFull(bill)})\n\nPoměr mezi přestupy a platy můžeš upravit posuvníkem v sekci Klub a finance. Hráči s platnou smlouvou si letos řekli o úpravu platů podle své aktuální kvality.`);
 }
 function setManagerSpec(g, spec) {
   if (!g.manager || !g.manager.legacy || !MGR_SPECS[spec]) return { error: 'Specializaci už nelze změnit.' };
@@ -7844,7 +7961,7 @@ function createGame(clubId, managerName = '', nat = 'CZE', spec = 'taktik') {
   addMsg(g, 'kadr', 'Plán letní přípravy', `Letní příprava startuje ${fmtDateCz(g.date)}. Během července nás čekají přípravné zápasy${g.pre ? ' a pozvánka na přípravný turnaj' : ''}. První ligové kolo se hraje ${fmtDateCz(roundDateISO(g, 1))}.\n\nTlačítkem Pokračovat posouváš hru den po dni. Hra se zastaví, když přijde důležitá zpráva (skautská zpráva, tisková konference, nabídka na hráče, zranění) nebo když je den zápasu. Přátelská utkání domluvíš v Kalendáři.\n\nTvoje specializace: ${specOf(g).label}. ${specOf(g).desc}`);
   addMsg(g, 'kadr', 'Zpráva od asistenta trenéra', `Připravil jsem základní sestavu v rozestavení 4-4-2. Nejlepším hráčem kádru je ${best.name} (${POS_LABEL[best.pos].toLowerCase()}, CA ${best.ovr}). Sestavu i taktiku můžeš kdykoli upravit v záložce Kádr a taktika. Jména hráčů lze opravit tužkou u každého hráče.`);
   addMsg(g, 'liga', `Los soutěže ${L.full} ${seasonLabel(1)} je hotový`, `Ročník má ${roundsOf(g)} kol a hraje se v něm ${g.leagues[userLeague(g)].clubs.length} týmů.${opp ? ` V úvodním kole nás čeká ${opp.name} (${first.home === clubId ? 'doma' : 'venku'}).` : ''}\n\n${L.tier > 1 ? `Nejlepší ${promoSpots(userLeague(g)) === 1 ? 'tým postupuje' : `${promoSpots(userLeague(g))} týmy postupují`} do vyšší soutěže.` : 'Mistr ligy získá titul, poslední dva týmy sestupují.'}`);
-  addMsg(g, 'vedeni', `Vítejte v klubu ${club.name}!`, `Představenstvo vás jmenovalo hlavním trenérem. Pro sezónu ${seasonLabel(1)} v soutěži ${L.full} očekáváme: ${exp.label} (alespoň ${exp.target}. místo).\n\nKlubová pokladna: ${fmtFull(g.balance)}.\nPřestupový rozpočet: ${fmtFull(g.budget.transfer)}\nMzdový rozpočet: ${fmtFull(g.budget.wage)} týdně (aktuálně vyplácíme ${fmtFull(wageBill(g))}). Hospodařte rozumně – trvale záporný zůstatek vedení nebude tolerovat.`);
+  addMsg(g, 'vedeni', `Vítejte v klubu ${club.name}!`, `Představenstvo vás jmenovalo hlavním trenérem. Pro sezónu ${seasonLabel(1)} v soutěži ${L.full} očekáváme: ${exp.label} (alespoň ${exp.target}. místo).\n\nKlubová pokladna: ${fmtFull(g.balance)}.\nPřestupový rozpočet: ${fmtFull(g.budget.transfer)}\nRozpočet stadionu: ${fmtFull(g.budget.stadium)}\nMzdový rozpočet: ${fmtFull(g.budget.wage)} týdně (aktuálně vyplácíme ${fmtFull(wageBill(g))}). Hospodařte rozumně – trvale záporný zůstatek vedení nebude tolerovat.`);
   return g;
 }
 
@@ -7967,7 +8084,7 @@ function advanceRound(g, m) {
   const row = table.find((r) => r.id === user);
   const bill = financeBase(g);
   const derbyK = uf && CLUB_BY_ID[uf.home].region && CLUB_BY_ID[uf.home].region === CLUB_BY_ID[uf.away].region ? 1.25 : 1;
-  const gateNow = userSide === 'home' ? roundMoney(bill * homeGateK(g) * fanK(g) * derbyK * rand(0.85, 1.15) * (1 + (table.length / 2 + 0.5 - row.pos) / 30)) : 0;
+  const gateNow = userSide === 'home' ? stadMatch(g, derbyK * rand(0.85, 1.15) * (1 + (table.length / 2 + 0.5 - row.pos) / 30), result, uf.away) : 0;
   g.balance += gateNow;
   finAdd(g, 'gate', gateNow);
   const acc = g.finAcc || { sponsor: 0, tv: 0, gate: 0, wages: 0 };
@@ -8142,6 +8259,7 @@ function startNewSeason(g) {
   academySeason(g);
   if (g.scouting) syncScouts(g);
   if (L.tier < LEAGUE_BY_ID[oldLg].tier) promoGrant(g, L);
+  stadSeason(g, L.tier < LEAGUE_BY_ID[oldLg].tier);
   addMsg(g, 'vedeni', `Startuje sezóna ${seasonLabel(g.season)}`, `${moved}Hráči prošli letní přípravou, mladíci se zlepšili a zkušení borci o kousek zestárli. Cíl vedení: ${g.expect.label} (alespoň ${g.expect.target}. místo). Důvěra vedení: ${Math.round(g.board)} %.`);
 }
 
@@ -8156,8 +8274,10 @@ function promoGrant(g, L) {
   if (!v) return 0;
   g.balance += v;
   finAdd(g, 'sponsor', v);
-  if (g.budget) g.budget.transfer += Math.round(v * 0.6);
-  addMsg(g, 'finance', `Postup: dotace a nový sponzor ${fmtMoney(v)}`, `Za postup do soutěže ${L.full} dostává klub od obce, svazu a nových partnerů ${fmtFull(v)}. Do přestupového rozpočtu jde ${fmtFull(Math.round(v * 0.6))}.`, { imp: true });
+  const need = stadMissing(g, L.tier).own; const st = g.budget ? Math.min(Math.round(v * 0.7), Math.max(0, need - (g.budget.stadium || 0))) : 0; // nejdřív stadion, zbytek jako dřív
+  const tr = Math.round((v - st) * 0.6);
+  if (g.budget) { g.budget.stadium = (g.budget.stadium || 0) + st; g.budget.transfer += tr; }
+  addMsg(g, 'finance', `Postup: dotace a nový sponzor ${fmtMoney(v)}`, `Za postup do soutěže ${L.full} dostává klub od obce, svazu a nových partnerů ${fmtFull(v)}. ${st ? `Na stadion jde ${fmtFull(st)}. ` : ''}Do přestupového rozpočtu jde ${fmtFull(tr)}.`, { imp: true });
   return v;
 }
 function clubPrestige(g, id) {
@@ -8524,7 +8644,7 @@ function performJobMove(g, newId, J = {}) {
   initAcademy(g);
   g.social = null;
   ensureSocial(g);
-  g.budget = { transfer: Math.max(0, roundMoney(g.balance * 0.3)), wage: roundMoney(Math.max(wageBill(g) * 1.08, financeBase(g) * 1.1)) };
+  g.budget = { transfer: Math.max(0, roundMoney(g.balance * 0.3)), wage: roundMoney(Math.max(wageBill(g) * 1.08, financeBase(g) * 1.1)), stadium: Math.max(0, roundMoney(g.balance * 0.12)) };
   g.board = 62;
   g.souhra = isSpec(g, 'taktik') ? 58 : 48;
   Object.assign(g, { cohForm: null, scoutKey: null, pressKey: null, promise: null, lastPress: null });
@@ -10174,9 +10294,10 @@ const NAV = [
   { id: 'liga', label: 'Soutěže', icon: Trophy, also: ['pohary', 'molcup'] },
   { id: 'prestupy', label: 'Přestupy', icon: ArrowLeftRight },
   { id: 'klub', label: 'Klub a finance', icon: Landmark },
+  { id: 'stadion', label: 'Stadion', icon: Building2 },
   { id: 'editor', label: 'Editor', icon: Wrench },
 ];
-const PAGE_TITLE = { prehled: 'Přehled', schranka: 'Pošta', zpravy: 'Novinky', site: 'Fanoušci', kadr: 'Soupiska', taktika: 'Sestava a taktika', trenink: 'Trénink', rezerva: 'A-tým a rezerva', mladez: 'Mládež', liga: 'Tabulky a rozpis', molcup: 'Národní pohár', pohary: 'Evropa', kalendar: 'Program', statistiky: 'Statistiky', prestupy: 'Přestupy a skauting', klub: 'Klub a finance', editor: 'Editor hráčů a klubů', zapas: 'Zápas' };
+const PAGE_TITLE = { prehled: 'Přehled', schranka: 'Pošta', zpravy: 'Novinky', site: 'Fanoušci', kadr: 'Soupiska', taktika: 'Sestava a taktika', trenink: 'Trénink', rezerva: 'A-tým a rezerva', mladez: 'Mládež', liga: 'Tabulky a rozpis', molcup: 'Národní pohár', pohary: 'Evropa', kalendar: 'Program', statistiky: 'Statistiky', prestupy: 'Přestupy a skauting', klub: 'Klub a finance', stadion: 'Stadion', editor: 'Editor hráčů a klubů', zapas: 'Zápas' };
 const TABS = NAV;
 /* Hlavní menu nahoře: sekce a jejich podstránky */
 const NAV_SECTIONS = [
@@ -10185,7 +10306,7 @@ const NAV_SECTIONS = [
   { id: 'tym', label: 'Tým', icon: Users, tabs: [['kadr', 'Soupiska'], ['taktika', 'Sestava a taktika'], ['trenink', 'Trénink'], ['rezerva', 'A-tým a rezerva'], ['mladez', 'Mládež']] },
   { id: 'souteze', label: 'Soutěže', icon: Trophy, tabs: [['liga', 'Tabulky a rozpis'], ['molcup', 'Národní pohár'], ['pohary', 'Evropa'], ['kalendar', 'Program'], ['statistiky', 'Statistiky']] },
   { id: 'trh', label: 'Trh', icon: ArrowLeftRight, tabs: [['prestupy', 'Přestupy a skauting']] },
-  { id: 'klub', label: 'Klub', icon: Landmark, tabs: [['klub', 'Klub a finance'], ['editor', 'Editor']] },
+  { id: 'klub', label: 'Klub', icon: Landmark, tabs: [['klub', 'Klub a finance'], ['stadion', 'Stadion'], ['editor', 'Editor']] },
 ];
 const sectionOf = (tab) => NAV_SECTIONS.find((x) => x.tabs.some(([k]) => k === tab)) || null;
 function SectionNav({ game, tab, setTab, match, unread, onRestart, onSettings, storageOk }) {
@@ -11644,6 +11765,141 @@ function ManagerCard({ game, act, className }) {
   );
 }
 
+/* ---------- Stadion: klikací obrázek, požadavky soutěže, peníze ---------- */
+function StadPic({ lv, build, club, missing, sel, onSel }) {
+  const n = lv.stands; const W = n ? Math.min(340, 110 + n * 34) : 0; const H = n ? Math.min(92, 12 + n * 11) : 0; const gy = 112;
+  const rows = Math.max(2, Math.min(14, n * 2)); const c1 = club.color; const c2 = club.color2;
+  const x0 = 200 - W / 2; const roof = n >= 4; const wing = n >= 6;
+  const hot = (k, box, children) => (
+    <g key={k} role="button" tabIndex={0} aria-label={STAD_PARTS[k].label} aria-pressed={sel === k} style={{ cursor: 'pointer', outline: 'none' }} onClick={() => onSel(k)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSel(k); } }}>
+      <rect x={box[0]} y={box[1]} width={box[2]} height={box[3]} fill="transparent" />
+      {children}
+      {sel === k && <path d={[[0, 0, 1, 1], [1, 0, -1, 1], [1, 1, -1, -1], [0, 1, 1, -1]].map(([a, b, dx, dy]) => { const x = box[0] + a * box[2]; const y = box[1] + b * box[3]; return `M${x + dx * 12} ${y} H${x} V${y + dy * 12}`; }).join(' ')} fill="none" stroke="var(--acc)" strokeWidth="2.5" />}
+      {(missing.includes(k) || build.some((b) => b.k === k)) && (() => { const on = build.some((b) => b.k === k); const x = box[0] + box[2] / 2; const y = box[1] + 11; return <g pointerEvents="none"><path d={`M${x - 10} ${y - 9} h23 l-4 18 h-23 Z`} fill={on ? '#38bdf8' : '#fbbf24'} />{on ? <path d={`M${x - 5} ${y + 4} L${x + 3} ${y - 4} M${x} ${y - 7} l6 6`} stroke="#0b1020" strokeWidth="2.6" fill="none" /> : <path d={`M${x} ${y - 5} v6 M${x} ${y + 3.4} v2`} stroke="#0b1020" strokeWidth="2.6" />}</g>; })()}
+    </g>
+  );
+  const people = (x, y, w, i) => <line x1={x} x2={x + w} y1={y} y2={y} stroke={i % 3 === 1 ? c2 : c1} strokeWidth={Math.max(1.6, (H / rows) * 0.45)} strokeDasharray={`2.2 ${1.2 + (i % 4) * 0.7}`} strokeDashoffset={i * 1.9} />;
+  const pylon = (x, big) => <g key={x} stroke="#94a3b8" strokeWidth="2"><path d={`M${x} ${gy + 8} V${big ? 14 : 48}`} /><rect x={x - (big ? 13 : 7)} y={big ? 6 : 42} width={big ? 26 : 14} height={big ? 12 : 7} fill="#e2e8f0" stroke="none" />{lv.lights > 1 && [0, 1, 2].map((i) => <rect key={i} x={x - 10 + i * 8} y={9} width="4.5" height="6" fill="#fde68a" stroke="none" />)}</g>;
+  const grass = ['#4d7238', '#3f8a45', '#2f9448', '#24a04a'][lv.pitch];
+  return (
+    <svg viewBox="0 0 400 225" className="block w-full select-none" role="group" aria-label="Stadion klubu">
+      <defs><linearGradient id="stSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0b1020" /><stop offset="1" stopColor="#2b3566" /></linearGradient></defs>
+      <rect width="400" height="225" fill="url(#stSky)" /><rect width="400" height="225" fill="rgba(var(--c1-rgb),.1)" />
+      {n < 5 && <path d="M0 112 L0 84 L18 72 L34 86 L52 66 L70 84 L96 74 L120 88 L150 78 L176 90 L210 76 L240 88 L268 70 L292 86 L318 72 L344 84 L366 68 L384 82 L400 74 V112 Z" fill="#16213f" />}
+      <path d={`M0 ${gy} H400 V225 H0 Z`} fill="#2c4a2c" />
+      {hot('stands', n ? [x0 - (wing ? 24 : 0), gy - H - (roof ? 16 : 4), W + (wing ? 48 : 0), H + (roof ? 16 : 8)] : [120, 84, 160, 30], (
+        <g>
+          {wing && [1, -1].map((d) => { const a = d > 0 ? x0 : x0 + W; return <path key={d} d={`M${a} ${gy} V${gy - H} L${a - d * 60} ${gy - H + 12} V${gy + 34} Z`} fill="#1b2146" stroke="rgba(255,255,255,.18)" />; })}
+          {wing && [1, -1].map((d) => Array.from({ length: 6 }, (_, i) => { const a = d > 0 ? x0 : x0 + W; const y = gy - H + 8 + (i * H) / 6.5; return <line key={`${d}${i}`} x1={a - d * 3} y1={y} x2={a - d * 56} y2={y + 12 + i * 3} stroke={i % 2 ? c2 : c1} strokeWidth="3" strokeDasharray="2.4 2" opacity=".85" />; }))}
+          {n > 0 ? <rect x={x0} y={gy - H} width={W} height={H} fill="#232b57" /> : null}
+          {Array.from({ length: n ? rows : 0 }, (_, i) => <g key={i}>{people(x0 + 3, gy - H + ((i + 0.55) * H) / rows, W - 6, i)}</g>)}
+          {n >= 7 && <rect x={x0} y={gy - H * 0.52} width={W} height="6" fill="#0b1020" />}
+          {n >= 3 && Array.from({ length: Math.round(W / 56) }, (_, i) => <path key={i} d={`M${x0 + 28 + i * 56} ${gy - H} V${gy}`} stroke="rgba(11,16,32,.7)" strokeWidth="3" />)}
+          {roof && <><path d={`M${x0 - 8} ${gy - H - 2} L${x0 + 6} ${gy - H - 14} H${x0 + W - 6} L${x0 + W + 8} ${gy - H - 2} Z`} fill="#cbd5e1" /><path d={`M${x0 - 8} ${gy - H - 2} H${x0 + W + 8}`} stroke={c1} strokeWidth="4" /></>}
+          {!n && <><path d="M96 112 V102 H304 V112 M126 102 V112 M156 102 V112 M186 102 V112 M216 102 V112 M246 102 V112 M276 102 V112" stroke="#cbd5e1" strokeWidth="2" fill="none" />{[112, 141, 149, 198, 206, 232, 262, 290].map((x, i) => <g key={x}><rect x={x - 3} y="93" width="6" height="11" fill={i % 2 ? c1 : c2} /><circle cx={x} cy="90" r="2.8" fill="#d8ab8b" /></g>)}</>}
+        </g>))}
+      {hot('lights', [4, lv.lights > 1 ? 2 : 38, 34, 82], <>{lv.lights ? [20, ...(lv.lights > 0 ? [380] : []), ...(lv.lights > 2 ? [62, 338] : [])].map((x) => pylon(x, lv.lights > 1)) : <path d="M20 112 V56" stroke="rgba(255,255,255,.3)" strokeWidth="2" strokeDasharray="4 4" />}</>)}
+      {hot('pitch', [78, 130, 244, 88], (
+        <g>
+          <path d="M96 128 H304 L360 218 H40 Z" fill={grass} />
+          {lv.pitch > 0 && Array.from({ length: 8 }, (_, i) => (i % 2 ? null : <path key={i} d={`M${96 + i * 26} 128 h26 L${40 + (i + 1) * 40} 218 h-40 Z`} fill="rgba(255,255,255,.07)" />))}
+          {!lv.pitch && [[120, 146, 12], [280, 150, 14], [200, 172, 26], [90, 200, 22], [300, 204, 18]].map(([x, y, w]) => <path key={x} d={`M${x - w} ${y} l${w} ${-w * 0.22} l${w} ${w * 0.18} l${-w * 0.8} ${w * 0.3} Z`} fill="#7a6a3c" opacity=".75" />)}
+          <g fill="none" stroke="rgba(255,255,255,.8)" strokeWidth="1.4"><path d="M104 132 H296 L348 214 H52 Z M200 132 V214" /><ellipse cx="200" cy="168" rx="34" ry="13" /><path d="M94 148 H124 L114 190 H67 M306 148 H276 L286 190 H333" /></g>
+          <g fill="none" stroke="#fff" strokeWidth="2"><path d="M86 160 V146 L80 156 V172 M314 160 V146 L320 156 V172" /></g>
+          {lv.pitch > 1 && [150, 200, 250].map((x) => <path key={x} d={`M${x} 206 q4 -5 0 -10 q-4 -5 0 -10`} stroke="#fca5a5" strokeWidth="2" fill="none" opacity=".7" />)}
+        </g>))}
+      {hot('cabins', [4, 124, 70, 52], (() => { const w = 34 + lv.cabins * 9; const h = 20 + lv.cabins * 5; return <g><rect x="8" y={172 - h} width={w} height={h} fill={lv.cabins ? '#e2d6bd' : '#94a3b8'} />{lv.cabins ? <path d={`M4 ${172 - h} L${8 + w / 2} ${172 - h - (lv.cabins > 2 ? 4 : 11)} L${12 + w} ${172 - h} Z`} fill={c1} /> : null}<rect x="13" y="158" width="8" height="14" fill="#0b1020" />{Array.from({ length: 1 + lv.cabins }, (_, i) => <rect key={i} x={25 + i * 10} y="157" width="6" height="6" fill="#fde68a" />)}</g>; })())}
+      {hot('food', [326, 124, 70, 52], (() => { const k = lv.food; return <g>{Array.from({ length: Math.min(2, 1 + (k > 1 ? 1 : 0)) }, (_, i) => <g key={i}><rect x={366 - i * 33} y="152" width="26" height="20" fill="#f1ead8" /><path d={`M${363 - i * 33} 152 h32 l-3 -8 h-26 Z`} fill={i ? c2 : c1} stroke="rgba(0,0,0,.3)" /><rect x={370 - i * 33} y="157" width="18" height="7" fill="#0b1020" /></g>)}{k > 2 && <><rect x="330" y="132" width="62" height="13" fill="#232b57" /><path d="M336 138.5 h50" stroke="#fde68a" strokeWidth="3" strokeDasharray="5 3" /></>}{k === 1 && <path d="M346 172 v-11 h12 v11 M352 161 q-4 -5 0 -9 q4 -4 0 -8" stroke="#cbd5e1" strokeWidth="2" fill="none" />}</g>; })())}
+    </svg>
+  );
+}
+function StadiumScreen({ game, act }) {
+  const [sel, setSel] = useState('stands');
+  const S = stadOf(game); const club = CLUB_BY_ID[game.clubId]; const L = LEAGUE_BY_ID[userLeague(game)];
+  const q = stadReq(L.tier); const M = stadMissing(game); const rented = stadRented(game);
+  const P = STAD_PARTS[sel]; const O = stadOffer(game, sel); const cur = S.lv[sel];
+  const avg = stadGate(game); const cap = stadCap(game); const D = stadDemand(game);
+  const b = game.budget; const total = b.transfer + (b.stadium || 0);
+  const [bud, setBud] = useState(b.stadium || 0);
+  useEffect(() => { setBud(b.stadium || 0); }, [b.stadium, b.transfer]);
+  const left = (x) => Math.max(0, daysBetween(game.date, x.due));
+  const bl = O && O.building;
+  const short = O ? O.own - (b.stadium || 0) : 0;
+  return (
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      <section className="fm-card overflow-hidden xl:col-span-8">
+        <header className="fm-card-hero flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3" style={{ border: 0 }}>
+          <div className="relative min-w-0 flex-1"><div className="fm-display text-3xl font-bold uppercase italic leading-none text-white">{club.stadium}</div><div className={`mt-1 text-sm ${rented ? 'text-rose-300' : M.parts.length ? 'text-amber-300' : 'text-slate-300'}`}>{rented ? 'Nestačí soutěži, hrajeme v pronájmu' : M.parts.length ? 'Výjimka platí jen do konce sezóny' : 'Splňuje požadavky soutěže'}</div></div>
+          <div className="relative flex gap-5 text-right">
+            <div><div className="text-xs text-slate-300">Kapacita</div><b className="fm-display text-2xl leading-none text-white">{cap.toLocaleString('cs-CZ')}</b></div>
+            <div><div className="text-xs text-slate-300">Čekaná návštěva</div><b className="fm-display text-2xl leading-none text-white">{avg.att.toLocaleString('cs-CZ')}</b></div>
+          </div>
+        </header>
+        <StadPic lv={S.lv} build={S.build} club={club} missing={M.parts} sel={sel} onSel={setSel} />
+        <div className="grid grid-cols-2 gap-1.5 p-3 sm:grid-cols-5" role="radiogroup" aria-label="Část stadionu">
+          {Object.entries(STAD_PARTS).map(([k, x]) => { const bb = S.build.find((y) => y.k === k); const miss = M.parts.includes(k); return (
+            <button key={k} type="button" role="radio" aria-checked={sel === k} onClick={() => setSel(k)} className={`fm-pick min-w-0 px-3 py-2 text-left last:col-span-2 sm:last:col-span-1 ${sel === k ? 'fm-pick-on' : ''}`}>
+              <div className="flex items-center justify-between gap-1"><span className="truncate font-semibold text-white">{x.label}</span>{miss && !bb && <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />}{bb && <Wrench className="h-4 w-4 shrink-0 text-sky-300" />}</div>
+              <div className="truncate text-xs text-slate-400">{bb ? `hotovo za ${left(bb)} dní` : x.lv[S.lv[k]]}</div>
+            </button>); })}
+        </div>
+      </section>
+      <section className="fm-card flex flex-col p-4 xl:col-span-4" data-stadpart={sel}>
+        <div className="fm-display text-2xl font-bold uppercase italic leading-none text-white">{P.label}</div>
+        <div className="mt-1 text-sm text-slate-400">{P.gain}</div>
+        <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
+          <div className="bg-black/20 px-2 py-3"><div className="text-xs text-slate-400">Teď</div><div className="font-semibold text-white">{P.lv[cur]}</div></div>
+          <ChevronRight className="h-5 w-5 text-slate-500" />
+          <div className="bg-black/20 px-2 py-3"><div className="text-xs text-slate-400">Nově</div><div className="fm-acc font-semibold">{O ? P.lv[O.to] : 'nejvyšší stupeň'}</div></div>
+        </div>
+        {O && (
+          <>
+            {(O.need || O.next) && <div className={`mt-3 px-3 py-1.5 text-sm font-semibold ${O.need ? 'bg-amber-400/15 text-amber-200' : 'bg-white/5 text-slate-300'}`}>{O.need ? 'Vyžaduje naše soutěž' : 'Bude potřeba po postupu'}</div>}
+            <div className="mt-3 space-y-1.5 text-sm">
+              <div className="flex justify-between"><span className="text-slate-400">Cena stavby</span><span className="tabular-nums text-slate-200">{fmtMoney(O.cost)}</span></div>
+              {O.grant > 0 && <div className="flex justify-between"><span className="text-slate-400">Zaplatí obec a svaz</span><span className="tabular-nums text-emerald-300">−{fmtMoney(O.grant)}</span></div>}
+              <div className="flex justify-between"><span className="text-slate-400">Zaplatí klub</span><b className="fm-display text-xl leading-none text-white">{fmtMoney(O.own)}</b></div>
+              <div className="flex justify-between"><span className="text-slate-400">Doba stavby</span><span className="text-slate-200">{O.days} dní</span></div>
+            </div>
+            <div className="mt-auto space-y-2 pt-4">
+              {bl ? <div><div className="mb-1 flex justify-between text-sm"><span className="text-sky-300">Staví se</span><span className="text-slate-300">hotovo za {left(bl)} dní</span></div><Bar value={100 - (left(bl) / Math.max(1, daysBetween(bl.from, bl.due))) * 100} cls="bg-sky-400" h="h-2" /></div> : (
+                <>
+                  <button type="button" disabled={short > 0 || O.own > game.balance} onClick={() => act((g) => stadBuild(g, sel))} className={`${btnPrimary} w-full`}>Postavit</button>
+                  {short > 0 && <div className="text-center text-xs text-amber-300">V rozpočtu stadionu chybí {fmtMoney(short)}</div>}
+                  {!O.loanNo ? <button type="button" onClick={() => act((g) => stadBuild(g, sel, true))} className={`${btnGhost} w-full`}>Na půjčku, {fmtMoney(O.pay)} měsíčně 3 roky</button> : short > 0 && <div className="text-center text-xs text-slate-400">Půjčka: {O.loanNo}</div>}
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+      <DashCard className="xl:col-span-4" title="Co chce soutěž" icon={Flag} right={<span className="text-xs text-slate-400">{L.short}</span>}>
+        {!Object.keys(q).length && <p className="text-sm text-slate-400">V okresu stačí hřiště. Požadavky začínají I.B třídou.</p>}
+        <div className="space-y-1.5">
+          {Object.entries(q).map(([k, l]) => <button key={k} type="button" onClick={() => setSel(k)} className="flex w-full items-center gap-2 bg-black/20 px-2.5 py-2 text-left text-sm hover:bg-black/30">{S.lv[k] >= l ? <Check className="h-4 w-4 shrink-0 text-emerald-300" /> : <X className="h-4 w-4 shrink-0 text-rose-300" />}<span className="text-slate-400">{STAD_PARTS[k].label}</span><span className="ml-auto text-right font-semibold text-white">{STAD_PARTS[k].lv[l]}</span></button>)}
+        </div>
+        {M.own > 0 && <div className="mt-3 flex justify-between text-sm"><span className="text-slate-400">Ještě zaplatí klub</span><b className="text-amber-300">{fmtMoney(M.own)}</b></div>}
+      </DashCard>
+      <DashCard className="xl:col-span-4" title="Vstupné" icon={Users} right={<span className="text-xs text-slate-400">lístek {fmtMoney(Math.max(10, Math.round((D.ticket * STAD_PRICE[S.price].t) / 5) * 5))}</span>}>
+        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Cena lístků">
+          {Object.entries(STAD_PRICE).map(([k, x]) => { const G = stadGate({ ...game, stad: { ...S, price: k } }); return <button key={k} type="button" role="radio" aria-checked={S.price === k} onClick={() => act((g) => { stadOf(g).price = k; })} className={`fm-pick px-2 py-2 text-center ${S.price === k ? 'fm-pick-on' : ''}`}><div className="font-semibold text-white">{x.label}</div><div className="text-xs text-slate-400">{G.att.toLocaleString('cs-CZ')} diváků</div><div className="text-xs text-emerald-300">{fmtMoney(G.gate)}</div></button>; })}
+        </div>
+        <div className="mt-2 text-xs text-slate-400">Nízké ceny fanoušky těší, vysoké je štvou.</div>
+        <div className="mt-3 space-y-1">
+          {S.log.map((x, i) => <div key={i} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate text-slate-300">{CLUB_BY_ID[x.opp] ? CLUB_BY_ID[x.opp].nick : ''}</span>{x.full && <span className="bg-amber-400/15 px-1.5 text-xs font-semibold text-amber-300">vyprodáno</span>}<span className="tabular-nums text-slate-200">{x.att.toLocaleString('cs-CZ')}</span><span className="w-20 text-right tabular-nums text-emerald-300">{fmtMoney(x.gate)}</span></div>)}
+          {!S.log.length && <p className="text-sm text-slate-500">Letos jsme doma ještě nehráli.</p>}
+        </div>
+      </DashCard>
+      <DashCard className="xl:col-span-4" title="Peníze na stavby" icon={PiggyBank}>
+        <div className="grid grid-cols-2 gap-2"><StatTile label="Stadion" value={fmtMoney(bud)} /><StatTile label="Přestupy" value={fmtMoney(total - bud)} /></div>
+        <div className="mt-3"><div className="mb-1 flex justify-between text-xs text-slate-400"><span>víc na přestupy</span><span>víc na stadion</span></div><FineRange value={bud} onChange={setBud} lo={0} hi={total} step={fineStep(0, total, 100)} disabled={total <= 0} label="Rozpočet stadionu" style={{ accentColor: 'var(--acc)' }} /></div>
+        <button type="button" disabled={bud === (b.stadium || 0)} onClick={() => act((g) => setStadBudget(g, bud))} className={`${btnPrimary} mt-3 w-full`}>Potvrdit rozdělení</button>
+        {S.loan && <div className="mt-3 flex justify-between text-sm"><span className="text-slate-400">Půjčka, měsíčně {fmtMoney(S.loan.pay)}</span><b className="text-rose-300">zbývá {fmtMoney(S.loan.left)}</b></div>}
+      </DashCard>
+    </div>
+  );
+}
+
 function ClubScreen({ game, setTab, act, onSettings }) {
   const club = CLUB_BY_ID[game.clubId];
   const squad = game.players[game.clubId];
@@ -11683,6 +11939,7 @@ function ClubScreen({ game, setTab, act, onSettings }) {
           <StatTile label="Vstupné" value={fmtMoney(sf.gate)} tone="text-emerald-300" />
           <StatTile label="Poháry a turnaje" value={fmtMoney(cups)} tone="text-emerald-300" />
           <StatTile label="Mzdy" value={sf.wages ? `−${fmtMoney(sf.wages)}` : fmtMoney(0)} tone="text-rose-300" />
+          <StatTile label="Stadion" value={sf.stadium ? `−${fmtMoney(sf.stadium)}` : fmtMoney(0)} tone="text-rose-300" />
           <StatTile label="Přestupy (saldo)" value={fmtMoney(net)} tone={net < 0 ? 'text-rose-300' : 'text-emerald-300'} />
         </div>
       </DashCard>
@@ -18938,6 +19195,7 @@ export default function FotbalovyManazer() {
             {tab === 'mladez' && <YouthScreen game={game} act={act} locked={locked} />}
             {tab === 'site' && <SocialScreen game={game} act={act} />}
             {tab === 'zpravy' && <NewsScreen game={game} table={table} />}
+            {tab === 'stadion' && <StadiumScreen key={game.clubId} game={game} act={act} />}
             {tab === 'editor' && <EditorScreen game={game} act={act} notify={notify} sel={edSel} setSel={setEdSel} storageOk={storageOk} />}
             {tab === 'pohary' && <EuroScreen game={game} act={act} />}
             {tab === 'molcup' && <MolScreen game={game} />}
