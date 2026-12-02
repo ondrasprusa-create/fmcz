@@ -5664,6 +5664,9 @@ function abMove(g, p, from, to, kind) {
 function aiReserveTick(g) {
   ensureReserveSquads(g);
   const moves = [];
+  // hráči, o které máme zájem (trh, nabídky, jednání), se nepřesouvají
+  const held = new Set([...(g.market || []).map((e) => e.player && e.player.id), ...((g.watch && Array.isArray(g.watch.players)) ? g.watch.players : [])].filter(Boolean));
+  const free = (p) => !held.has(p.id);
   aiResPairs(g).forEach(([a, b]) => {
     const A = () => g.players[a]; const B = () => g.players[b];
     const ranked = () => [...A()].sort((x, y) => y.ovr - x.ovr);
@@ -5671,18 +5674,18 @@ function aiReserveTick(g) {
     const availA = () => A().filter(isAvailable).length;
     // 1) návrat zapůjčených, když A-tým potřebuje nebo hráč vyrostl
     const injA = A().filter((p) => p.injury > 0).length;
-    B().filter((p) => p.abFrom === a && isAvailable(p) && (availA() < 17 || injA >= 3 || p.ovr >= cut() + 1 || (p.abSince && g.date && daysBetween(p.abSince, g.date) >= 42 && rnd() < 0.2))).slice(0, 2).forEach((p) => { if (A().length < 34) moves.push(abMove(g, p, b, a, 'zpet')); });
+    B().filter((p) => p.abFrom === a && free(p) && isAvailable(p) && (availA() < 17 || injA >= 3 || p.ovr >= cut() + 1 || (p.abSince && g.date && daysBetween(p.abSince, g.date) >= 42 && rnd() < 0.2))).slice(0, 2).forEach((p) => { if (A().length < 34) moves.push(abMove(g, p, b, a, 'zpet')); });
     // 2) náhradníci a mladí bez minut jdou hrát za B-tým
     if (A().length > 22 && availA() > 19) {
       const r = ranked();
-      const cands = r.slice(18).filter((p) => isAvailable(p) && p.pos !== 'BR' && (p.age <= 23 || (p.bench || 0) >= 4) && !p.listed && !(p.abBack && g.date && daysBetween(p.abBack, g.date) < 35));
+      const cands = r.slice(18).filter((p) => free(p) && isAvailable(p) && p.pos !== 'BR' && (p.age <= 23 || (p.bench || 0) >= 4) && !p.listed && !(p.abBack && g.date && daysBetween(p.abBack, g.date) < 35));
       let n = 0;
       for (const p of cands) { if (n >= 2 || A().length <= 22 || B().length >= 34 || rnd() > 0.3) continue; moves.push(abMove(g, p, a, b, 'dolu')); n += 1; }
     }
     // 3) nejlepší z B-týmu postupují (výkon nebo talent)
     if (B().length > 17 && A().length < 34) {
       const c = cut();
-      const ups = B().filter((p) => !p.abFrom && isAvailable(p) && rnd() < 0.5 && (p.ovr >= c - (p.age <= 21 ? 1 : 0) || (p.age <= 20 && (p.pa || p.ovr) >= c + 8 && p.ovr >= c - 4 && rnd() < 0.3))).sort((x, y) => y.ovr - x.ovr).slice(0, 1);
+      const ups = B().filter((p) => !p.abFrom && free(p) && isAvailable(p) && rnd() < 0.5 && (p.ovr >= c - (p.age <= 21 ? 1 : 0) || (p.age <= 20 && (p.pa || p.ovr) >= c + 8 && p.ovr >= c - 4 && rnd() < 0.3))).sort((x, y) => y.ovr - x.ovr).slice(0, 1);
       ups.forEach((p) => moves.push(abMove(g, p, b, a, 'nahoru')));
     }
   });
