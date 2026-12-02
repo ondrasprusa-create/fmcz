@@ -10525,7 +10525,6 @@ function BudgetCard({ game, act, className }) {
   const tr = Math.max(0, Math.round(b.transfer - (val - b.wage) * weeks));
   const changed = Math.abs(val - b.wage) >= 100;
   const tw = transferWindow(game);
-  const step = Math.max(100, Math.round((hi - lo) / 200 / 100) * 100);
   return (
     <DashCard className={className} title="Rozpočty" icon={PiggyBank} right={<span className={`flex items-center gap-1 text-xs font-semibold ${tw.open ? 'text-emerald-300' : 'text-slate-400'}`}>{tw.open ? <Hourglass className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}{tw.open ? 'Přestupní okno otevřené' : 'Okno zavřené'}</span>}>
       <div className="grid grid-cols-2 gap-2">
@@ -10534,7 +10533,8 @@ function BudgetCard({ game, act, className }) {
       </div>
       <div className="mt-4">
         <div className="mb-1 flex justify-between text-xs text-slate-400"><span>← víc na přestupy</span><span>víc na platy →</span></div>
-        <input type="range" min={lo} max={hi} step={step} value={val} onChange={(e) => setW(+e.target.value)} disabled={hi <= lo} aria-label="Rozdělení peněz mezi přestupový a mzdový rozpočet" className="w-full" style={{ accentColor: 'var(--acc)' }} />
+        <FineRange value={val} onChange={setW} lo={lo} hi={hi} step={fineStep(lo, hi, 100)} disabled={hi <= lo} label="Mzdový rozpočet týdně" style={{ accentColor: 'var(--acc)' }} />
+        <div className="mt-1 flex items-center gap-2 text-xs text-slate-400"><span className="shrink-0">Mzdy týdně</span><AmountInput value={val} onChange={setW} lo={lo} hi={hi} label="Mzdový rozpočet týdně" className="text-sm font-semibold text-amber-300" /></div>
         <div className="mt-2">
           <div className="flex justify-between text-xs"><span className="text-slate-400">Vyplácené mzdy {fmtMoney(bill)}, volno</span><b className={val - bill < 0 ? 'text-rose-300' : 'text-emerald-300'}>{fmtMoney(val - bill)} týdně</b></div>
           <div className="mt-1"><Bar value={Math.min(100, (bill / Math.max(1, val)) * 100)} cls={bill > val ? 'bg-rose-500' : 'bg-amber-400'} /></div>
@@ -12193,7 +12193,7 @@ function RecruitDialog({ game, act, onClose }) {
                 <span className="text-slate-500">→ kategorie {ycatOfAge(lo, game)}{ycatOfAge(hi, game) !== ycatOfAge(lo, game) ? `–${ycatOfAge(hi, game)}` : ''}</span>
               </div>
               <div className="mt-4 mb-1 flex items-center justify-between text-xs"><span className="font-semibold uppercase tracking-wide text-slate-400">Investice do náboru</span><b className="fm-display text-lg text-white">{fmtMoney(bud)}</b></div>
-              <input type="range" min={R.min} max={R.max} step={step} value={clamp(bud, R.min, R.max)} onChange={(e) => setBud(+e.target.value)} aria-label="Rozpočet náboru" className="w-full" style={{ accentColor: 'var(--acc)' }} />
+              <FineRange value={bud} onChange={setBud} lo={R.min} hi={R.max} step={step} label="Rozpočet náboru" style={{ accentColor: 'var(--acc)' }} />
               <div className="flex justify-between text-[11px] text-slate-500"><span>{fmtMoney(R.min)}</span><span>doporučeno {fmtMoney(R.ref)}</span><span>{fmtMoney(R.max)}</span></div>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 <StatTile label="Očekávaný počet dětí" value={`${pv.lo}–${pv.hi}`} />
@@ -15911,8 +15911,8 @@ function ContractDialog({ game, p, act, onClose }) {
         </div>
         <div>
           <div className="mb-1.5 flex items-baseline justify-between text-xs"><span className="font-semibold text-slate-300">Týdenní plat</span><span className="text-slate-400">Agent naznačuje zhruba <b className="text-amber-300">{fmtFull(hint)}</b></span></div>
-          <input type="range" aria-label="Nabízený týdenní plat" min={lo} max={hi} step={step} value={clamp(wage, lo, hi)} onChange={(e) => setWage(+e.target.value)} className="w-full" />
-          <div className="mt-1 flex items-center justify-between text-sm"><b className="fm-display text-2xl text-white">{fmtFull(wage)}</b><span className={wage > room ? 'text-rose-300' : 'text-slate-400'}>{Number.isFinite(room) ? `volno ve mzdách ${fmtFull(Math.max(0, room))}` : ''}</span></div>
+          <FineRange value={wage} onChange={setWage} lo={lo} hi={hi} step={step} label="Nabízený týdenní plat" />
+          <div className="mt-1 flex items-center justify-between gap-2 text-sm"><AmountInput value={wage} onChange={setWage} lo={lo} hi={hi} label="Nabízený týdenní plat" /><span className={wage > room ? 'text-rose-300' : 'text-slate-400'}>{Number.isFinite(room) ? `volno ve mzdách ${fmtFull(Math.max(0, room))}` : ''}</span></div>
         </div>
         {p.cneg && p.cneg.n > 0 && <p className="text-xs text-amber-300">Už jsi mu {p.cneg.n}× nabídl málo. Po třetím odmítnutí se na měsíc urazí.</p>}
       </div>
@@ -15977,12 +15977,36 @@ function ContractsPanel({ game, act, locked, askConfirm }) {
   );
 }
 
+/* jemný krok 1-2-5 asi na 1/200 rozsahu: posuvník má jen pár set pixelů, tlačítka − a + doladí zbytek */
+const fineStep = (lo, hi, min = 10) => { const x = Math.max(min, (hi - lo) / 200); const p = 10 ** Math.floor(Math.log10(x)); return [1, 2, 5, 10].map((k) => k * p).find((v) => v >= x); };
+function FineRange({ value, onChange, lo, hi, step, label, disabled, style }) {
+  const st = step || fineStep(lo, hi);
+  const v = clamp(value, lo, hi);
+  const nudge = (d) => onChange(clamp(Math.round((v + d * st) / st) * st, lo, hi));
+  const btn = 'grid h-8 w-8 shrink-0 place-items-center rounded-md bg-white/5 text-lg font-bold text-slate-200 hover:bg-white/10 disabled:opacity-40';
+  return (
+    <div className="flex items-center gap-2">
+      <button type="button" aria-label={`${label}: méně`} disabled={disabled || v <= lo} onClick={() => nudge(-1)} className={btn}>−</button>
+      <input type="range" aria-label={label} min={Math.floor(lo / st) * st} max={Math.ceil(hi / st) * st} step={st} value={v} disabled={disabled} onChange={(e) => onChange(clamp(+e.target.value, lo, hi))} className="w-full" style={style} />
+      <button type="button" aria-label={`${label}: více`} disabled={disabled || v >= hi} onClick={() => nudge(1)} className={btn}>+</button>
+    </div>
+  );
+}
+/* částka, kterou jde i přímo napsat */
+function AmountInput({ value, onChange, lo, hi, label, className = 'fm-display text-2xl font-bold text-white' }) {
+  const [txt, setTxt] = useState(null);
+  useEffect(() => { setTxt(null); }, [value]); // posuvník nebo − a + přepíšou rozepsanou částku
+  const commit = () => { const n = parseInt(String(txt || '').replace(/\D/g, ''), 10); if (Number.isFinite(n)) onChange(clamp(n, lo, hi)); setTxt(null); };
+  return (
+    <input type="text" inputMode="numeric" aria-label={`${label}, napsat částku`} value={txt ?? fmtFull(value)} onFocus={(e) => { setTxt(String(Math.round(value))); setTimeout(() => e.target.select(), 0); }} onChange={(e) => setTxt(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setTxt(null); e.currentTarget.blur(); } }}
+      className={`w-full min-w-0 border-0 bg-transparent p-0 outline-none focus:ring-0 ${className}`} />
+  );
+}
 function MoneySlider({ value, onChange, lo, hi, label }) {
-  const step = hi >= 2e7 ? 100000 : hi >= 2e6 ? 10000 : hi >= 2e5 ? 1000 : 100;
   return (
     <div>
-      <input type="range" aria-label={label} min={lo} max={hi} step={step} value={clamp(value, lo, hi)} onChange={(e) => onChange(+e.target.value)} className="w-full" />
-      <div className="mt-1 fm-display text-2xl font-bold text-white">{fmtFull(value)}</div>
+      <FineRange value={value} onChange={onChange} lo={lo} hi={hi} step={fineStep(lo, hi, 10)} label={label} />
+      <div className="mt-1"><AmountInput value={value} onChange={onChange} lo={lo} hi={hi} label={label} /></div>
     </div>
   );
 }

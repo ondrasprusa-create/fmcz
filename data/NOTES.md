@@ -354,3 +354,4 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Opraveno: jednání o prodeji zaokrouhlovalo na desetitisíce, malé částky se po „+25 %“ nezměnily.
 - Prodej v jednací místnosti (místo tlačítek +10/25/50 %, negotiateOffer smazán): sellTalkOpen/sellTalkAsk/sellTalkInsist, stav v m.offer.talk. Kupec má skryté maximum T.max = nabídka × SELL_TOP (tvrdý 1,18, férový 1,35, chudý 1,12) × 0,92–1,08, přidává podle TALK_PERSONA.give, trpělivost a 7 kol jako u koupě. Rozumné jednání dá zhruba +10–15 %, dvojnásobek kupce vyžene.
 - Profi kluby: splátky (druhá polovina v g.receivables, přijde v payInstallments další sezónu) a podíl z dalšího prodeje (p.ourCut, vyplatí se jednou v aiMovePlayer).
+- Posuvníky na peníze (FineRange, AmountInput): tlačítka − a + s krokem 1-2-5 asi na 1/200 rozsahu (fineStep), mřížka zarovnaná na kulatá čísla, částku jde napsat. Platí pro MoneySlider, rozpočty, nábor a prodloužení smlouvy.
