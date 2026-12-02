@@ -581,11 +581,20 @@ function hashAge(name) { return 19 + (strHash(name) % 13); }
 function realSquad(id, base, used) {
   const ageAdj = (a) => (a <= 18 ? -8 : a === 19 ? -5.5 : a === 20 ? -4 : a === 21 ? -2.5 : a === 22 ? -1.2 : a <= 25 ? 0 : a <= 29 ? 0.6 : a <= 31 ? 0 : a <= 33 ? -1.2 : -2.8);
   const POSMAP = { G: 'BR', D: 'OBR', M: 'ZÁL', F: 'ÚTO' };
-  return REAL_SQUADS[id].split(';').map((row) => {
-    const [name, pos, ageS, nat, boost] = row.split('|');
+  // pořadí v kádru podle skutečných statistik podzimu (starty v základu, střídání, góly, kapitánská páska), náhoda už jen doladí
+  const st = {}; let mp = 0;
+  if (FACR_STATS[id]) { const rows = FACR_STATS[id].split(';'); mp = +rows[0] || 0; rows.slice(1).forEach((r) => { const [n, apps, starts, goals, , , cap] = r.split('|'); st[n] = { apps: +apps, starts: +starts, goals: +goals, cap: +cap || 0 }; }); }
+  const GOAL_W = { G: 0, D: 0.8, M: 0.5, F: 0.35 };
+  const rows = REAL_SQUADS[id].split(';').map((row) => row.split('|'));
+  const perfOf = (name, pos) => { const x = st[name]; if (!mp || !x) return null; return (x.starts / mp) * 7 + ((x.apps - x.starts) / mp) * 2 + Math.min(3, x.goals * (GOAL_W[pos] ?? 0.5)) + Math.min(1.5, (x.cap / mp) * 2); };
+  const known = rows.map(([name, pos]) => perfOf(name, pos)).filter((v) => v !== null);
+  const mean = known.length ? known.reduce((t, v) => t + v, 0) / known.length : 0;
+  return rows.map(([name, pos, ageS, nat, boost]) => {
     const age = ageS ? +ageS : hashAge(name);
-    const noise = ((strHash(name) % 1000) / 1000 - 0.5) * 9;
-    const ovr = clamp(Math.round(base - 1.5 + ageAdj(age) + noise + (+boost || 0)), 20, 92);
+    const pf = perfOf(name, pos);
+    const form = known.length >= 8 ? (pf === null ? -2.5 : pf - mean) : 0;
+    const noise = ((strHash(name) % 1000) / 1000 - 0.5) * (known.length >= 8 ? 3 : 9);
+    const ovr = clamp(Math.round(base - 1.5 + ageAdj(age) + form + noise + (+boost || 0)), 20, 92);
     used.add(name);
     return makePlayer(POSMAP[pos] || 'ZÁL', base, used, { name, age, ovr, nat: nat || 'CZE' });
   });
@@ -5046,15 +5055,25 @@ function findReserve(g) {
   return kids.sort((a, b) => (CLUB_BY_ID[a].name.endsWith(' B') ? 0 : 1) - (CLUB_BY_ID[b].name.endsWith(' B') ? 0 : 1))[0] || null;
 }
 
+/* B-tým generovaný zvlášť měl hráče lepší než základ A-týmu (v okresu až o 15) – takoví by hráli za A */
+function capReserve(g) {
+  const A = g.players[g.clubId]; const B = g.reserveId && g.players[g.reserveId];
+  g.resCap = 1;
+  if (!A || !B || A.length < 11) return;
+  const lim = [...A].sort((x, y) => y.ovr - x.ovr)[10].ovr - 1;
+  B.forEach((p) => { if (p.ovr <= lim) return; p.ovr = Math.max(20, lim - randInt(0, 3)); p.wage = calcWage(p.ovr); p.value = calcValue(p.ovr, p.age); });
+}
 function setupReserve(g) {
   g.reserveId = findReserve(g);
-  if (!g.reserveId || g.players[g.reserveId]) return;
+  if (!g.reserveId) return;
+  if (g.players[g.reserveId]) { capReserve(g); return; }
   const used = allNames(g);
   const base = g.clubs[g.reserveId].str;
   const squad = [];
   POSITIONS.forEach((pos) => { for (let i = 0; i < SQUAD_TEMPLATE[pos]; i++) squad.push(makePlayer(pos, base + 1, used, { age: i === 0 && pos === 'BR' ? randInt(24, 31) : randInt(17, 23) })); });
   g.players[g.reserveId] = squad;
   g.aiTactics[g.reserveId] = { formation: '4-3-3', style: 'att' };
+  capReserve(g);
 }
 
 function reserveMatchEffects(g, gf, ga) {
@@ -6075,6 +6094,7 @@ function advanceFriendly(g, m, q) {
 }
 
 function ensureV5(g) {
+  if (!g.resCap) capReserve(g); // jednou i pro rozehrané kariéry
   if (!g.coef) g.coef = { ...CUP_COEF };
   if (!g.friendlies) g.friendlies = [];
   if (g.pre === undefined) g.pre = null;
