@@ -8525,6 +8525,31 @@ function fixturesFromRes(g) {
   });
 }
 // hráči na hostování se vracejí do mateřských klubů
+/* ---- ZÁJEM: vlastní seznam hráčů, které si trenér hlídá ---- */
+const SHORTLIST_MAX = 60;
+const shortlistOf = (g) => (Array.isArray(g.shortlist) ? g.shortlist : []);
+const inShortlist = (g, pid) => shortlistOf(g).some((x) => x.pid === pid);
+// kde hráč teď je: načtený klub, stínová databáze, volní hráči
+function locatePlayer(g, pid, hint) {
+  if (hint && g.players[hint]) { const p = g.players[hint].find((x) => x.id === pid); if (p) return { p, cid: hint }; }
+  for (const cid of Object.keys(g.players)) { const p = g.players[cid].find((x) => x.id === pid); if (p) return { p, cid }; }
+  if (hint && g.clubs[hint] && !g.players[hint]) { try { shadowReady(g); const p = shadowSquad(g, hint).find((x) => x.id === pid); if (p) return { p, cid: hint }; } catch (e) { /* bez stínu */ } }
+  if (SHADOW.key === shadowKey(g)) for (const cid of Object.keys(SHADOW.players)) { const p = SHADOW.players[cid].find((x) => x.id === pid); if (p) return { p, cid }; }
+  const fa = (g.freeAgents || []).find((x) => x.id === pid);
+  if (fa) return { p: fa, cid: null };
+  return null;
+}
+function toggleShortlist(g, pid, cid = null) {
+  const L = shortlistOf(g);
+  if (L.some((x) => x.pid === pid)) { g.shortlist = L.filter((x) => x.pid !== pid); return { ok: 'Hráč odebrán ze složky Zájem.' }; }
+  if (L.length >= SHORTLIST_MAX) return { error: `Ve složce Zájem může být nejvýš ${SHORTLIST_MAX} hráčů.` };
+  const loc = locatePlayer(g, pid, cid);
+  if (!loc) return { error: 'Hráč nenalezen.' };
+  if (loc.cid === g.clubId || loc.cid === g.reserveId) return { error: 'Hráče z vlastního kádru do složky Zájem dávat nemusíš.' };
+  const p = loc.p;
+  g.shortlist = [{ pid, cid: loc.cid, name: p.name, pos: p.pos, age: p.age, ovr: p.ovr, added: g.date || null }, ...L];
+  return { ok: `${p.name} je ve složce Zájem (Trh → Zájem).` };
+}
 /* ---- HOSTOVÁNÍ: žádost o hostování a nabídky hráčů na hostování ---- */
 const LOAN_MAX = 4;
 const loansIn = (g) => (g.players[g.clubId] || []).filter((p) => p.loan).length;
@@ -16728,6 +16753,7 @@ function ClubModal({ game, clubId, onClose, act }) {
                       <td className={`${tdCls} whitespace-nowrap text-right`}>
                         <button type="button" onClick={() => setProfile(p.id)} className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-700" aria-label={`Profil hráče ${p.name}`}><Info className="h-4 w-4" /></button>
                         {!own && act && <>
+                          <ShortlistStar game={game} act={act} p={p} cid={clubId} />
                           <WatchButton game={game} p={p} cid={clubId} act={act} small />
                           <button type="button" disabled={locked || !!p.loan || no} onClick={() => offerFor(p.id)} className="ml-1 rounded-md bg-emerald-500 px-2.5 py-1 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-30" title="Otevřít jednání o přestupu">Jednat</button>
                           <button type="button" disabled={locked || !!p.loan} onClick={() => setLoanFor(p)} className="ml-1 rounded-md border border-sky-400/40 px-2 py-1 text-xs font-bold text-sky-200 hover:bg-sky-500/15 disabled:opacity-30" title="Požádat o hostování do konce sezóny">Hostování</button>
@@ -18525,6 +18551,67 @@ function NegotiationsSection({ game, act, locked, onBid, onTerms, onTalk }) {
   );
 }
 
+function ShortlistStar({ game, act, p, cid, label = false }) {
+  const on = inShortlist(game, p.id);
+  return <button type="button" onClick={(ev) => { ev.stopPropagation(); act((g) => toggleShortlist(g, p.id, cid)); }} aria-pressed={on} title={on ? 'Odebrat ze složky Zájem' : 'Přidat do složky Zájem'} aria-label={`${on ? 'Odebrat' : 'Přidat'} ${p.name} ${on ? 'ze složky' : 'do složky'} Zájem`} className={`${label ? 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold ring-1' : 'mr-1 inline-flex rounded-md p-1'} ${on ? 'text-amber-300 ring-amber-400/40 hover:bg-amber-400/10' : 'text-slate-400 ring-white/10 hover:bg-white/10 hover:text-amber-200'}`} data-shortlist={on ? 'on' : 'off'}><Star className="h-4 w-4" fill={on ? 'currentColor' : 'none'} />{label && (on ? 'Ve složce Zájem' : 'Přidat do Zájmu')}</button>;
+}
+function ShortlistPanel({ game, act, locked, onOffer, onProfile }) {
+  const [loanFor, setLoanFor] = useState(null);
+  const [sort, setSort] = useState('added');
+  const L = shortlistOf(game);
+  const rows = L.map((x) => ({ x, loc: locatePlayer(game, x.pid, x.cid) }));
+  const sorted = [...rows].sort((a, b) => {
+    const pa = a.loc ? a.loc.p : a.x; const pb = b.loc ? b.loc.p : b.x;
+    return sort === 'ca' ? pb.ovr - pa.ovr : sort === 'age' ? pa.age - pb.age : sort === 'goals' ? (pb.goals || 0) - (pa.goals || 0) : sort === 'pos' ? POS_ORDER[pa.pos] - POS_ORDER[pb.pos] || pb.ovr - pa.ovr : 0;
+  });
+  return (<>
+    <section className={`${cardCls} p-4`} data-shortlist-panel>
+      <SectionTitle icon={Star} right={<div className="flex gap-1">{[['added', 'Přidáno'], ['ca', 'CA'], ['pos', 'Pozice'], ['age', 'Věk'], ['goals', 'Góly']].map(([k, l]) => <button key={k} type="button" onClick={() => setSort(k)} className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${sort === k ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{l}</button>)}</div>}>Zájem ({L.length})</SectionTitle>
+      {!L.length ? (
+        <p className="rounded-lg border border-dashed border-white/10 px-3 py-6 text-center text-sm text-slate-400">Složka je prázdná. Hvězdičkou ☆ přidáš hráče z hledání, z přestupového trhu nebo ze soupisky kteréhokoli klubu.</p>
+      ) : (
+        <div className="fm-scroll overflow-x-auto">
+          <table className="w-full text-sm" style={{ minWidth: 960 }}>
+            <thead className="border-b border-white/10"><tr><th className={thCls}>Poz.</th><th className={thCls}>Hráč</th><th className={thCls}>Klub</th><th className={`${thCls} text-right`}>Věk</th><th className={`${thCls} text-right`}>CA</th><th className={`${thCls} text-right`}>PA</th><th className={`${thCls} text-right`}>Sezóna</th><th className={`${thCls} text-right`}>Hodnota</th><th className={`${thCls} text-right`}>Plat</th><th className={thCls}>Zájem hráče</th><th className={`${thCls} text-right`}>Akce</th></tr></thead>
+            <tbody className="divide-y divide-white/5">
+              {sorted.map(({ x, loc }) => {
+                const p = loc ? loc.p : null; const cid = loc ? loc.cid : null;
+                if (!p) return (
+                  <tr key={x.pid} className="opacity-60"><td className={tdCls}><PosBadge pos={x.pos} /></td><td className={tdCls}><span className="font-semibold text-white">{x.name}</span></td><td className={`${tdCls} text-xs text-slate-400`} colSpan={8}>Hráč teď není k zastižení (přestoupil do zahraničí nebo ukončil kariéru).</td><td className={`${tdCls} text-right`}><ShortlistStar game={game} act={act} p={{ id: x.pid, name: x.name }} cid={null} /></td></tr>
+                );
+                const [lo, hi] = paEstimate(p); const own = cid === game.clubId || cid === game.reserveId;
+                const it = cid && !own ? seenInterest(game, p, cid) : null;
+                const no = it && it.known && playerInterest(game, p, cid).lvl === 0;
+                const dCa = p.ovr - (x.ovr || p.ovr);
+                return (
+                  <tr key={x.pid} className="hover:bg-white/[0.03]">
+                    <td className={tdCls}><PosKeyCell p={p} /></td>
+                    <td className={tdCls}><button type="button" onClick={() => onProfile(p, cid)} className="text-left font-semibold text-white hover:text-sky-300">{p.name}</button><div className="text-xs text-slate-500">{p.nat}{x.added ? `, v Zájmu od ${fmtDateCz(x.added, true)}` : ''}</div></td>
+                    <td className={`${tdCls} text-xs`}>{cid ? <span className="flex items-center gap-1.5"><ClubBadge club={CLUB_BY_ID[cid]} size="sm" /><span className="truncate text-slate-300">{own ? 'náš kádr' : CLUB_BY_ID[cid].name}</span></span> : <span className="text-emerald-300">volný hráč</span>}</td>
+                    <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
+                    <td className={`${tdCls} text-right`}><b className={`fm-display text-lg ${ovrTone(p.ovr)}`}>{p.ovr}</b>{dCa !== 0 && <span className={`ml-1 text-xs font-bold ${dCa > 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{dCa > 0 ? `+${dCa}` : dCa}</span>}</td>
+                    <td className={`${tdCls} whitespace-nowrap text-right text-xs tabular-nums text-fuchsia-300`}>{lo === hi ? lo : `${lo}–${hi}`}</td>
+                    <td className={`${tdCls} whitespace-nowrap text-right text-xs tabular-nums text-slate-300`}>{p.apps || 0} záp., {p.goals || 0} g., {p.assists || 0} a.{p.rn ? `, ${(p.rs / p.rn).toFixed(2).replace('.', ',')}` : ''}</td>
+                    <td className={`${tdCls} whitespace-nowrap text-right tabular-nums text-slate-300`}>{fmtMoney(p.value)}</td>
+                    <td className={`${tdCls} whitespace-nowrap text-right tabular-nums text-slate-300`}>{fmtMoney(p.wage)}</td>
+                    <td className={tdCls}>{it ? <InterestBadge it={it} /> : null}</td>
+                    <td className={`${tdCls} whitespace-nowrap text-right`}>
+                      {!own && cid && <WatchButton game={game} p={p} cid={cid} act={act} small />}
+                      {!own && <button type="button" disabled={locked || !!p.loan || no} onClick={() => onOffer(p.id)} className="rounded-md bg-emerald-500 px-2.5 py-1 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-30">Jednat</button>}
+                      {!own && cid && <button type="button" disabled={locked || !!p.loan} onClick={() => setLoanFor({ p, cid })} className="ml-1 rounded-md border border-sky-400/40 px-2 py-1 text-xs font-bold text-sky-200 hover:bg-sky-500/15 disabled:opacity-30">Hostování</button>}
+                      <span className="ml-1"><ShortlistStar game={game} act={act} p={p} cid={cid} /></span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+    {loanFor && <LoanDialog game={game} act={act} p={loanFor.p} cid={loanFor.cid} onClose={() => setLoanFor(null)} />}
+  </>);
+}
 function LoanDialog({ game, act, p, cid, onClose }) {
   const T = loanTerms(game, cid, p);
   const [share, setShare] = useState(T.share);
@@ -18651,7 +18738,7 @@ function PlayerSearchPanel({ game, act, locked, onOffer, onProfile, onLoad }) {
                   <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.rn ? (p.rs / p.rn).toFixed(2).replace('.', ',') : '–'}</td>
                   <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{fmtMoney(p.value)}</td>
                   <td className={`${tdCls} text-xs text-slate-400`}>{!cid ? 'bez klubu' : p.ce ? `do ${p.ce}` : 'amatér'}</td>
-                  <td className={`${tdCls} text-right`}><WatchButton game={game} p={p} cid={cid} act={act} small /><span className="mr-2 inline-block"><InterestBadge it={seenInterest(game, p, cid)} /></span><button type="button" disabled={locked || !!p.loan || (seenInterest(game, p, cid).known && playerInterest(game, p, cid).lvl === 0)} onClick={() => onOffer(p.id)} className="whitespace-nowrap rounded-md bg-emerald-500 px-2.5 py-1 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-30">Jednat</button>{cid && <button type="button" disabled={locked || !!p.loan} onClick={() => setLoanFor({ p, cid })} className="ml-1 whitespace-nowrap rounded-md border border-sky-400/40 px-2 py-1 text-xs font-bold text-sky-200 hover:bg-sky-500/15 disabled:opacity-30" title="Požádat o hostování do konce sezóny">Hostování</button>}</td>
+                  <td className={`${tdCls} text-right`}><ShortlistStar game={game} act={act} p={p} cid={cid} /><WatchButton game={game} p={p} cid={cid} act={act} small /><span className="mr-2 inline-block"><InterestBadge it={seenInterest(game, p, cid)} /></span><button type="button" disabled={locked || !!p.loan || (seenInterest(game, p, cid).known && playerInterest(game, p, cid).lvl === 0)} onClick={() => onOffer(p.id)} className="whitespace-nowrap rounded-md bg-emerald-500 px-2.5 py-1 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-30">Jednat</button>{cid && <button type="button" disabled={locked || !!p.loan} onClick={() => setLoanFor({ p, cid })} className="ml-1 whitespace-nowrap rounded-md border border-sky-400/40 px-2 py-1 text-xs font-bold text-sky-200 hover:bg-sky-500/15 disabled:opacity-30" title="Požádat o hostování do konce sezóny">Hostování</button>}</td>
                 </tr>
               );
             })}
@@ -18696,7 +18783,7 @@ function TransfersScreen({ game, act, locked, askConfirm }) {
 
   const nRep = game.scouting ? game.scouting.reports.filter((r) => r.status === 'new' || r.status === 'seen').length : 0;
   const nExp = proClub(game, game.clubId) ? userContractSquad(game).filter((p) => yearsLeft(game, p) <= 0 && !p.pre).length : 0;
-  const tabs = <div className="max-w-lg"><Segmented options={[{ value: 'trh', label: 'Přestupový trh' }, ...(proClub(game, game.clubId) ? [{ value: 'smlouvy', label: `Smlouvy${nExp ? ` (${nExp})` : ''}` }] : []), { value: 'hledat', label: 'Hledat hráče' }, { value: 'skaut', label: `Skauting${nRep ? ` (${nRep})` : ''}` }]} value={view} onChange={setView} /></div>;
+  const tabs = <div className="max-w-2xl"><Segmented options={[{ value: 'trh', label: 'Přestupový trh' }, ...(proClub(game, game.clubId) ? [{ value: 'smlouvy', label: `Smlouvy${nExp ? ` (${nExp})` : ''}` }] : []), { value: 'hledat', label: 'Hledat hráče' }, { value: 'zajem', label: `Zájem${shortlistOf(game).length ? ` (${shortlistOf(game).length})` : ''}` }, { value: 'skaut', label: `Skauting${nRep ? ` (${nRep})` : ''}` }]} value={view} onChange={setView} /></div>;
   if (view === 'skaut') return <div className="space-y-4">{tabs}<ScoutingPanel game={game} act={act} locked={locked} /></div>;
   const offerFor = (pid) => {
     const r = act((g) => { const x = marketEntryFor(g, pid); return x.error ? x : talkOpen(g, x.entryId); });
@@ -18709,6 +18796,7 @@ function TransfersScreen({ game, act, locked, askConfirm }) {
       {termsFor && (() => { const b = bidsOf(game).find((x) => x.id === termsFor.bid); const e = game.market.find((x) => x.id === termsFor.entryId); return b && e && b.status === 'terms' ? <TermsDialog game={game} b={b} e={e} act={act} onClose={() => setTermsFor(null)} /> : null; })()}
     </>
   );
+  if (view === 'zajem') return <div className="space-y-4">{tabs}<ShortlistPanel game={game} act={act} locked={locked} onOffer={offerFor} onProfile={(p, cid) => setProf({ p, club: cid && CLUB_BY_ID[cid] ? CLUB_BY_ID[cid].name : 'Volný hráč', search: true })} />{dialogs}{prof && <PlayerModal player={prof.p} clubName={prof.club} onClose={() => setProf(null)} />}</div>;
   if (view === 'hledat') return <div className="space-y-4">{tabs}<NegotiationsSection game={game} act={act} locked={locked} onBid={(e, b) => setBidFor({ e, b })} onTerms={(b, e) => setTermsFor({ bid: b.id, entryId: e.id })} onTalk={setTalkFor} /><PlayerSearchPanel game={game} act={act} locked={locked} onOffer={offerFor} onLoad={(l) => act((g) => loadLeagueSquads(g, l))} onProfile={(p, cid) => setProf({ p, club: cid && CLUB_BY_ID[cid] ? CLUB_BY_ID[cid].name : 'Volný hráč', search: true })} />{dialogs}{prof && <PlayerModal player={prof.p} clubName={prof.club} onClose={() => setProf(null)} />}</div>;
   if (view === 'smlouvy') return <div className="space-y-4">{tabs}<ContractsPanel game={game} act={act} locked={locked} askConfirm={askConfirm} /></div>;
   return (
@@ -18770,7 +18858,7 @@ function TransfersScreen({ game, act, locked, askConfirm }) {
                     <td className={`${tdCls} text-right font-semibold tabular-nums ${blk && blk.label !== 'Plat nad rozpočet' ? 'text-rose-400' : 'text-white'}`}>{e.price ? fmtMoney(e.price) : 'zdarma'}</td>
                     <td className={`${tdCls} text-right tabular-nums ${e.player.wage > room ? 'text-rose-400' : 'text-slate-300'}`}>{fmtMoney(e.player.wage)}</td>
                     <td className={`${tdCls} text-right`}>
-                      <WatchButton game={game} p={e.player} cid={e.clubId || null} e={e} act={act} small /><span className="mr-2 inline-block"><InterestBadge it={seenInterest(game, e.player, e.clubId, e)} /></span><button type="button" disabled={locked || !!blk || full || (seenInterest(game, e.player, e.clubId, e).known && playerInterest(game, e.player, e.clubId).lvl === 0)} onClick={() => buy(e)} className="whitespace-nowrap rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400" title={blk ? blk.why : full ? 'Kádr je plný' : e.price ? 'Jednat s klubem' : 'Jednat s volným hráčem'}>{blk ? blk.label : full ? 'Plný kádr' : bidsOf(game).some((b) => b.entryId === e.id && BID_OPEN.includes(b.status)) ? 'Jedná se' : 'Jednat'}</button>
+                      {e.source !== 'abroad' && <ShortlistStar game={game} act={act} p={e.player} cid={e.clubId || null} />}<WatchButton game={game} p={e.player} cid={e.clubId || null} e={e} act={act} small /><span className="mr-2 inline-block"><InterestBadge it={seenInterest(game, e.player, e.clubId, e)} /></span><button type="button" disabled={locked || !!blk || full || (seenInterest(game, e.player, e.clubId, e).known && playerInterest(game, e.player, e.clubId).lvl === 0)} onClick={() => buy(e)} className="whitespace-nowrap rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400" title={blk ? blk.why : full ? 'Kádr je plný' : e.price ? 'Jednat s klubem' : 'Jednat s volným hráčem'}>{blk ? blk.label : full ? 'Plný kádr' : bidsOf(game).some((b) => b.entryId === e.id && BID_OPEN.includes(b.status)) ? 'Jedná se' : 'Jednat'}</button>
                     </td>
                   </tr>
                 );
