@@ -16365,6 +16365,7 @@ export default function FotbalovyManazer() {
     if (!(data && data.game && data.game.version === SAVE_VERSION)) return false;
     ensureV5(data.game);
     if (data.match && data.match.euro && !dueExtra(data.game)) data.match = null;
+    packRenameGame(data.game); // kariéra ze serveru nebo souboru dostane jména z nahraného balíčku
     setGame(data.game);
     setMatch(data.match ? (data.match.status === 'live' ? { ...data.match, paused: true } : data.match) : null);
     setTab(data.match && data.match.status !== 'pre' ? 'zapas' : 'prehled');
@@ -16463,7 +16464,7 @@ export default function FotbalovyManazer() {
   const [currency, setCur] = useState(CUR);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [, setPackV] = useState(0);
-  useEffect(() => { const f = () => { setGame((g) => packRenameGame(g)); setPackV((v) => v + 1); }; PACK_SUBS.add(f); packLoad(); return () => { PACK_SUBS.delete(f); }; }, []);
+  useEffect(() => { const f = () => { setGame((g) => (g ? { ...packRenameGame(g) } : g)); setPackV((v) => v + 1); }; /* nová reference, aby se přejmenování uložilo */ PACK_SUBS.add(f); packLoad(); return () => { PACK_SUBS.delete(f); }; }, []);
   const changeCurrency = (c) => { setCurrency(c); setCur(c); };
   const importSave = (file) => {
     const rd = new FileReader();
