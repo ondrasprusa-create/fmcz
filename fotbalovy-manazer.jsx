@@ -3166,7 +3166,7 @@ function arrangeLineup(g, formation) {
 }
 
 /* Výměna dvou hráčů mimo hřiště: lavička ↔ lavička (pořadí), mimo nominaci ↔ mimo nominaci (pořadí), lavička ↔ mimo nominaci */
-function swapSquadSpots(g, a, b, restIds = []) {
+function swapSquadSpots(g, a, b, restIds = [], insert = false) {
   if (!a || !b || a === b) return { ok: null };
   if (g.lineup.includes(a) || g.lineup.includes(b)) return { error: 'Hráče v základní sestavě vyměníš na hřišti.' };
   const sq = g.players[g.clubId] || [];
@@ -3174,10 +3174,9 @@ function swapSquadSpots(g, a, b, restIds = []) {
   if (!P(a) || !P(b)) return { error: 'Hráč už v kádru není.' };
   const inB = (id) => g.bench.includes(id);
   const ord = restIds.length ? [...restIds] : sq.filter((p) => !g.lineup.includes(p.id) && !inB(p.id)).map((p) => p.id);
-  if (inB(a) && inB(b)) {
-    const bn = [...g.bench]; const i = bn.indexOf(a); const j = bn.indexOf(b); [bn[i], bn[j]] = [bn[j], bn[i]]; g.bench = bn;
-    return { ok: null };
-  }
+  // přesun na místo druhého hráče (ostatní se posunou) nebo prohození
+  const moveIn = (arr) => { const i = arr.indexOf(a); const j = arr.indexOf(b); if (i < 0 || j < 0) return arr; const r = [...arr]; if (insert) { r.splice(i, 1); r.splice(j, 0, a); } else { [r[i], r[j]] = [r[j], r[i]]; } return r; };
+  if (inB(a) && inB(b)) { g.bench = moveIn(g.bench); return { ok: null }; }
   if (inB(a) !== inB(b)) {
     const benchId = inB(a) ? a : b; const restId = inB(a) ? b : a;
     if (!isAvailable(P(restId))) return { error: `${P(restId).name} teď nemůže hrát (${P(restId).injury > 0 ? 'zranění' : 'trest'}).` };
@@ -3185,10 +3184,7 @@ function swapSquadSpots(g, a, b, restIds = []) {
     g.restOrder = ord.map((id) => (id === restId ? benchId : id));
     return { ok: `${P(restId).name} jde na lavičku místo ${P(benchId).name}.` };
   }
-  const i = ord.indexOf(a); const j = ord.indexOf(b);
-  if (i < 0 || j < 0) return { ok: null };
-  [ord[i], ord[j]] = [ord[j], ord[i]];
-  g.restOrder = ord;
+  g.restOrder = moveIn(ord);
   return { ok: null };
 }
 function repairLineup(g) {
@@ -12504,7 +12500,7 @@ function TacticsScreen({ game, act, locked, notify }) {
     else if (selSlot === i) setSelSlot(null);
     else { const a = selSlot; act((g) => { const l = [...g.lineup]; [l[a], l[i]] = [l[i], l[a]]; g.lineup = l; }); setSelSlot(null); }
   };
-  const swapCards = (a, b) => { act((g) => swapSquadSpots(g, a, b, rest.map((x) => x.id))); setSelPid(null); };
+  const swapCards = (a, b, insert = false) => { act((g) => swapSquadSpots(g, a, b, rest.map((x) => x.id), insert)); setSelPid(null); };
   const onRowClick = (p) => {
     if (justDragged.current) return;
     if (locked) { notify('Během zápasu se sestava mění v záložce Zápas.', 'error'); return; }
@@ -12548,7 +12544,7 @@ function TacticsScreen({ game, act, locked, notify }) {
       const t = at(e.clientX, e.clientY);
       if (!t) return;
       if (t.slot !== undefined) place(t.slot, p.id);
-      else if (t.pid && t.pid !== p.id && !game.lineup.includes(p.id)) swapCards(p.id, t.pid);
+      else if (t.pid && t.pid !== p.id && !game.lineup.includes(p.id)) swapCards(p.id, t.pid, game.bench.includes(p.id) === game.bench.includes(t.pid));
       else if (t.zone === 'bench' && !game.bench.includes(p.id)) toggleB(p);
       else if (t.zone === 'rest' && game.bench.includes(p.id)) toggleB(p);
     };
@@ -12566,6 +12562,10 @@ function TacticsScreen({ game, act, locked, notify }) {
       const s = slots[o.slot]; const base = slotBase(o.slot); const cur = byId[game.lineup[o.slot]];
       const key = slotKey(s); const kn = knowOf(dragP, key); const kl = pkLvl(kn);
       return { text: `${PK_LABEL[key] || ROLE_LABEL[s.role] || s.pos}${cur ? `, místo ${surname(cur.name)}` : ''}`, sub: `Výkon na pozici ${Math.round(effRating(dragP, base, key))}, ${kn >= 99.5 ? 'přirozená pozice' : `${kl.label.toLowerCase()} znalost pozice (${Math.round(kn)} %)`}`, c: kl.c };
+    }
+    if (o && o.pid && o.pid !== dragP.id && byId[o.pid] && !game.lineup.includes(dragP.id)) {
+      const same = game.bench.includes(dragP.id) === game.bench.includes(o.pid);
+      return same ? { text: `Přesunout na místo hráče ${surname(byId[o.pid].name)}`, sub: 'ostatní se posunou', c: '#38bdf8' } : { text: `Vyměnit s hráčem ${surname(byId[o.pid].name)}`, sub: game.bench.includes(dragP.id) ? 'jde z lavičky mimo nominaci' : 'jde na lavičku', c: '#38bdf8' };
     }
     if (o && o.zone === 'bench') return { text: game.bench.includes(dragP.id) ? 'Už sedí na lavičce' : 'Posadit na lavičku', sub: `${game.bench.length}/${BENCH_SIZE} míst obsazeno`, c: '#38bdf8' };
     if (o && o.zone === 'rest') return { text: game.bench.includes(dragP.id) ? 'Stáhnout z lavičky' : 'Mimo nominaci', sub: '', c: '#94a3b8' };
@@ -12983,7 +12983,6 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
   const panel = `rounded-xl border border-white/10 bg-black/25 ${cmp ? 'p-2.5' : 'p-3'}`;
   const colGap = cmp ? 'gap-2' : 'gap-2.5';
   const h3 = 'mb-2 text-xs font-bold uppercase tracking-wider text-slate-400';
-  const real = facrStatsOf(p.name, game && Object.keys(game.players).find((cid) => (game.players[cid] || []).some((x) => x.id === p.id)));
   const stats = youth
     ? [['Zápasy', p.yapps || 0, 'Záp.'], ['Góly', p.ygoals || 0, 'Góly'], ['Kategorie', loc.where, 'Kat.'], ['Prům. hodnocení', p.yrn ? (p.yrs / p.yrn).toFixed(2) : '–', 'Hodn.']]
     : loc && loc.where === 'B'
@@ -13137,17 +13136,6 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
                   </div>
                 )}
               </div>
-              {real && (
-                <div className={panel} data-facr="">
-                  <h3 className={h3} title="Výkony z podzimní části sezóny – ve hře se nepočítají">Skutečnost, podzim 2026/27</h3>
-                  <div className="grid grid-cols-4 gap-1">
-                    {[['Zápasy', real.apps, `${real.starts} v základu z ${real.teamMp} zápasů týmu`], ['Góly', real.goals, 'Góly bez vlastních'], ['ŽK / ČK', `${real.yellow}/${real.red}`, 'Žluté a červené karty'], ['Dres', real.num || '–', real.captain ? `Kapitán v ${real.captain} zápasech` : 'Číslo dresu']].map(([l, v, t]) => (
-                      <div key={l} title={t} className="rounded-lg bg-black/30 px-1 py-1 text-center"><div className="truncate text-[11px] text-slate-500">{l}</div><div className="fm-display text-base font-bold leading-tight tabular-nums text-white">{v}</div></div>
-                    ))}
-                  </div>
-                  <p className="mt-1.5 truncate text-[11px] text-slate-500">{real.club}{real.captain ? `, kapitán ${real.captain}×` : ''}, zdroj fotbal.cz</p>
-                </div>
-              )}
               {own && (
                 <div className={panel}>
                   <h3 className={h3}>Individuální trénink</h3>

@@ -69,6 +69,10 @@ ok(pens === 0 || pkOk === pens, `penaltu kope vybraný hráč (${pkOk}/${pens})`
   const b0 = s.bench[0]; const b3 = s.bench[3]; E.swapSquadSpots(s, b0, b3); ok(s.bench[0] === b3 && s.bench[3] === b0, 'lavička ↔ lavička');
   const r1 = s.restOrder[1]; const bb = s.bench[1]; E.swapSquadSpots(s, bb, r1, s.restOrder); ok(s.bench[1] === r1 && s.restOrder[1] === bb, 'lavička ↔ mimo nominaci');
   ok(E.swapSquadSpots(s, s.lineup[3], r1).error, 'hráč ze základu se takto nemění');
+  const o0 = [...s.restOrder]; E.swapSquadSpots(s, o0[4], o0[1], o0, true);
+  ok(s.restOrder[1] === o0[4] && s.restOrder[2] === o0[1] && s.restOrder[4] === o0[3], 'přesun na místo jiného hráče (ostatní se posunou)');
+  const bz = [...s.bench]; E.swapSquadSpots(s, bz[0], bz[5], [], true);
+  ok(s.bench[5] === bz[0] && s.bench[0] === bz[1], 'přesun na lavičce');
 }
 console.log(err ? `${err} chyb` : 'OK – 0 chyb');
 process.exit(err ? 1 : 0);
