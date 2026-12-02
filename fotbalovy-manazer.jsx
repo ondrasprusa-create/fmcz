@@ -9534,7 +9534,7 @@ function Modal({ title, children, onClose, actions, wide }) {
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
-      <div className={`w-full ${wide ? 'max-w-2xl' : 'max-w-md'} rounded-xl border border-white/10 p-5 shadow-2xl`} style={{ background: 'var(--surf)' }}>
+      <div className={`w-full ${wide === 'x' ? 'max-h-[94vh] max-w-6xl overflow-y-auto' : wide ? 'max-w-2xl' : 'max-w-md'} rounded-xl border border-white/10 p-5 shadow-2xl`} style={{ background: 'var(--surf)' }}>
         <div className="mb-3 flex items-start justify-between gap-3">
           <h3 className="fm-display text-xl font-bold text-white">{title}</h3>
           {onClose && <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Zavřít"><X className="h-5 w-5" /></button>}
@@ -9550,7 +9550,7 @@ function Toast({ toast }) {
   const tone = toast.kind === 'error' ? 'border-rose-500/50 bg-rose-950/90 text-rose-100' : toast.kind === 'ok' ? 'border-emerald-500/50 bg-emerald-950/90 text-emerald-100' : 'border-slate-600 bg-slate-900/95 text-slate-100';
   const Icon = toast.kind === 'error' ? AlertTriangle : toast.kind === 'ok' ? Check : Info;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[120] flex justify-center px-4">
       <div className={`pointer-events-auto flex max-w-lg items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl ${tone}`} role="status">
         <Icon className="h-4 w-4 shrink-0" />
         <span>{toast.text}</span>
@@ -16011,12 +16011,27 @@ function ClubModal({ game, clubId, onClose, act }) {
   const c = CLUB_BY_ID[clubId];
   const info = game.clubs[clubId] || { lg: null };
   const L = info.lg ? LEAGUE_BY_ID[info.lg] : { full: `${countryName(c.country || '')}, evropský klub` };
-  const squad = game.players[clubId] ? [...game.players[clubId]].sort((a, b) => POS_ORDER[a.pos] - POS_ORDER[b.pos] || b.ovr - a.ovr) : null;
+  const loaded = !!game.players[clubId];
+  const own = clubId === game.clubId || clubId === game.reserveId;
+  const [flt, setFlt] = useState('vse');
+  const [talkFor, setTalkFor] = useState(null);
+  const [loanFor, setLoanFor] = useState(null);
+  const base = useMemo(() => {
+    if (loaded) return game.players[clubId];
+    // nenačtený klub: hráči ze stínové databáze (stejní jako v hledání), statistiky dopočtené z výsledků
+    try { shadowReady(game); if (info.lg) shadowStatsLeague(game, info.lg); return shadowSquad(game, clubId); } catch (e) { return []; }
+  }, [game, clubId, loaded]);
+  const rankOf = useMemo(() => { const r = {}; [...base].sort((x, y) => y.ovr - x.ovr).forEach((p, i) => { r[p.id] = i; }); return r; }, [base]);
+  const squad = base.length ? [...base].filter((p) => flt === 'vse' || p.pos === flt).sort((a, b) => POS_ORDER[a.pos] - POS_ORDER[b.pos] || b.ovr - a.ovr) : null;
+  const locked = false;
+  const offerFor = (pid) => { const r = act((g) => { const x = marketEntryFor(g, pid); return x.error ? x : talkOpen(g, x.entryId); }); if (r && r.bid) setTalkFor(r.bid); };
+  const roleOfRank = (i) => (i < 11 ? ['Základ', 'bg-emerald-500/15 text-emerald-300'] : i < 16 ? ['Rotace', 'bg-sky-500/15 text-sky-300'] : ['Náhradník', 'bg-white/5 text-slate-400']);
   const real = typeof FACR_TABLE !== 'undefined' && FACR_TABLE[clubId] ? FACR_TABLE[clubId].split('|') : null;
   const resKid = Object.keys(RESERVE_PARENT).find((k) => RESERVE_PARENT[k] === clubId && game.clubs[k]);
   const abMoves = (game.abLog || []).filter((m) => m.from === clubId || m.to === clubId).slice(-8).reverse();
   return (
-    <Modal title={c.name} onClose={onClose} wide>
+    <>
+    <Modal title={c.name} onClose={onClose} wide="x">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <ClubBadge club={c} size="lg" />
         <div className="text-sm text-slate-300">
@@ -16038,29 +16053,65 @@ function ClubModal({ game, clubId, onClose, act }) {
         </div>
       )}
       {!squad ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4 text-sm text-slate-400">
-          <p>Zápasy tohoto klubu se zatím počítají podle celkové síly týmu – podrobně se sleduje jen tvoje soutěž a 1. a 2. liga tvé země.{WORLD_STARS[clubId] || EURO_SQUADS[clubId] || REAL_SQUADS[clubId] ? ' Klub má v databázi skutečné hráče.' : ''}</p>
-          {act && <button type="button" onClick={() => act((g) => { materializeClub(g, clubId, allNames(g)); })} className={`${btnGhost} mt-3`}><Users className="h-4 w-4" />Načíst soupisku</button>}
-        </div>
+        <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4 text-sm text-slate-400">Soupisku tohoto klubu se nepodařilo zobrazit.</div>
       ) : (
-        <div className="fm-scroll max-h-96 overflow-y-auto pr-1">
-          <table className="w-full text-sm">
-            <thead className="border-b border-slate-800"><tr><th className={thCls}>Poz.</th><th className={thCls}>Hráč</th><th className={`${thCls} text-right`}>Věk</th><th className={`${thCls} text-right`}>CA</th><th className={`${thCls} text-right`}>Góly</th></tr></thead>
-            <tbody className="divide-y divide-slate-800/70">
-              {squad.map((p) => (
-                <tr key={p.id}>
-                  <td className={tdCls}><PosKeyCell p={p} /></td>
-                  <td className={`${tdCls} max-w-0 text-slate-100`}><span className="inline-flex max-w-full items-center gap-1"><button type="button" onClick={() => setProfile(p.id)} className="shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-sky-300" aria-label={`Profil hráče ${p.name}`}><Info className="h-3.5 w-3.5" /></button><NameEditor value={p.name} onSave={(n) => act((g) => renamePlayer(g, clubId, p.id, n))} /></span>{p.nat !== 'CZE' && <span className="ml-1.5 text-xs text-slate-500">{p.nat}</span>}{p.abFrom && <span className="ml-1.5 rounded bg-sky-500/15 px-1 text-xs font-semibold text-sky-200" title={`Hráč A-týmu ${CLUB_BY_ID[p.abFrom] ? CLUB_BY_ID[p.abFrom].name : ''} hraje za B-tým`}>z A-týmu</span>}{profile === p.id && <PlayerModal player={p} clubName={c.name} onClose={() => setProfile(null)} />}</td>
-                  <td className={`${tdCls} text-right tabular-nums text-slate-400`}>{p.age}</td>
-                  <td className={`${tdCls} text-right font-bold tabular-nums ${ovrTone(p.ovr)}`}>{p.ovr}</td>
-                  <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.goals}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div data-club-squad>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1">{[['vse', 'Všichni'], ['BR', 'Brankáři'], ['OBR', 'Obránci'], ['ZÁL', 'Záložníci'], ['ÚTO', 'Útočníci']].map(([k, l]) => <button key={k} type="button" aria-pressed={flt === k} onClick={() => setFlt(k)} className={`rounded-md px-2.5 py-1 text-xs font-bold ${flt === k ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{l}</button>)}</div>
+            <span className="text-xs text-slate-400">{base.length} hráčů{!loaded ? ', statistiky dopočtené z výsledků' : ''}</span>
+          </div>
+          <div className="fm-scroll max-h-[60vh] overflow-auto pr-1">
+            <table className="w-full text-sm" style={{ minWidth: 900 }}>
+              <thead className="fm-sticky-head sticky top-0 z-10 border-b border-slate-800"><tr><th className={thCls}>Poz.</th><th className={thCls}>Hráč</th><th className={`${thCls} text-right`}>Věk</th><th className={`${thCls} text-right`}>CA</th><th className={`${thCls} text-right`}>PA</th><th className={`${thCls} text-right`}>Hodnota</th><th className={`${thCls} text-right`}>Plat/týden</th><th className={thCls}>Role</th>{!own && <th className={thCls}>Zájem</th>}<th className={`${thCls} text-right`}>Akce</th></tr></thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {squad.map((p) => {
+                  const [lo, hi] = paEstimate(p); const [rl, rc] = roleOfRank(rankOf[p.id] ?? 99);
+                  const it = !own ? seenInterest(game, p, clubId) : null;
+                  const no = it && it.known && playerInterest(game, p, clubId).lvl === 0;
+                  return (
+                    <tr key={p.id} className="hover:bg-white/[0.03]">
+                      <td className={tdCls}><PosKeyCell p={p} /></td>
+                      <td className={`${tdCls} max-w-0`} style={{ minWidth: 220 }}>
+                        <div className="flex items-center gap-2.5">
+                          <PlayerAvatar p={p} club={c} size={36} />
+                          <div className="min-w-0">
+                            <div className="flex min-w-0 items-center gap-1">
+                              {loaded && act ? <NameEditor value={p.name} onSave={(n) => act((g) => renamePlayer(g, clubId, p.id, n))} /> : <button type="button" onClick={() => setProfile(p.id)} className="truncate text-left font-semibold text-white hover:text-sky-300">{p.name}</button>}
+                              {p.abFrom && <span className="shrink-0 rounded bg-sky-500/15 px-1 text-xs font-semibold text-sky-200">z A-týmu</span>}
+                              {p.loan && <span className="shrink-0 rounded bg-violet-500/15 px-1 text-xs font-semibold text-violet-200">hostování</span>}
+                            </div>
+                            <div className="truncate text-xs text-slate-500">{p.apps || 0} záp., {p.goals || 0} {plural(p.goals || 0, 'gól', 'góly', 'gólů')}{p.assists ? `, ${p.assists} asist.` : ''}{p.rn ? `, známka ${(p.rs / p.rn).toFixed(2).replace('.', ',')}` : ''}{p.nat && p.nat !== clubNation(clubId) ? `, ${p.nat}` : ''}{p.injury > 0 ? ', zraněný' : ''}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
+                      <td className={`${tdCls} text-right fm-display text-lg font-bold tabular-nums ${ovrTone(p.ovr)}`}>{p.ovr}</td>
+                      <td className={`${tdCls} whitespace-nowrap text-right text-xs tabular-nums text-fuchsia-300`}>{lo === hi ? lo : `${lo}–${hi}`}</td>
+                      <td className={`${tdCls} whitespace-nowrap text-right tabular-nums text-slate-300`}>{fmtMoney(p.value)}</td>
+                      <td className={`${tdCls} whitespace-nowrap text-right tabular-nums text-slate-300`}>{fmtMoney(p.wage)}</td>
+                      <td className={tdCls}><span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold ${rc}`}>{rl}</span></td>
+                      {!own && <td className={tdCls}><InterestBadge it={it} /></td>}
+                      <td className={`${tdCls} whitespace-nowrap text-right`}>
+                        <button type="button" onClick={() => setProfile(p.id)} className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-700" aria-label={`Profil hráče ${p.name}`}><Info className="h-4 w-4" /></button>
+                        {!own && act && <>
+                          <WatchButton game={game} p={p} cid={clubId} act={act} small />
+                          <button type="button" disabled={locked || !!p.loan || no} onClick={() => offerFor(p.id)} className="ml-1 rounded-md bg-emerald-500 px-2.5 py-1 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-30" title="Otevřít jednání o přestupu">Jednat</button>
+                          <button type="button" disabled={locked || !!p.loan} onClick={() => setLoanFor(p)} className="ml-1 rounded-md border border-sky-400/40 px-2 py-1 text-xs font-bold text-sky-200 hover:bg-sky-500/15 disabled:opacity-30" title="Požádat o hostování do konce sezóny">Hostování</button>
+                        </>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {profile && (() => { const pp = base.find((x) => x.id === profile); return pp ? <PlayerModal player={pp} clubName={c.name} onClose={() => setProfile(null)} /> : null; })()}
         </div>
       )}
     </Modal>
+    {talkFor && <TalkRoom game={game} bidId={talkFor} act={act} onClose={() => setTalkFor(null)} />}
+    {loanFor && <LoanDialog game={game} act={act} p={loanFor} cid={clubId} onClose={() => setLoanFor(null)} />}
+    </>
   );
 }
 

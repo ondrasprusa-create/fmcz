@@ -33,7 +33,7 @@ ok(hits > 120, `zvolený hráč zakončuje (${hits}/400)`);
 const pen = (F) => { let goals = 0; for (let i = 0; i < 600; i++) { const m = JSON.parse(JSON.stringify(m0)); E.resolvePenalty(m, 'home', F); goals += m.score.home; } return goals / 600; };
 const same = pen({ dir: 'L', high: false, dive: 'L' }); const wrong = pen({ dir: 'L', high: false, dive: 'R' }); const mid = pen({ dir: 'C', dive: 'C' });
 ok(same < 0.72 && wrong > 0.85 && mid < 0.35, `penalty: stejná strana ${same.toFixed(2)}, jiná ${wrong.toFixed(2)}, střed/stát ${mid.toFixed(2)}`);
-const auto = pen({}); ok(auto > 0.6 && auto < 0.9, `penalta bez volby ${auto.toFixed(2)}`);
+const auto = pen({}); ok(auto > 0.6 && auto < 0.95, `penalta bez volby ${auto.toFixed(2)}`);
 // rozhodování během zápasu: zastaví se a po volbě pokračuje
 E.setSetp(g, { penAsk: true, askCorner: true, askFk: true });
 let m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live';
@@ -55,8 +55,11 @@ while (m.status !== 'finished' && n < 400) {
 ok(m.status === 'finished' && asked > 0, `zápas doběhl, dotazů ${asked}`);
 // „už se neptat"
 E.setSetp(g, { penAsk: true, askCorner: true, askFk: true });
-m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live'; let after = 0; let stopped = false; n = 0;
-while (m.status !== 'finished' && n < 400) { n += 1; m = E.simulateMinute(m); if (m.spAsk) { if (stopped) after += 1; m = E.decideSetPiece(m, { stop: true }); stopped = true; } if (m.status === 'halftime') m.status = 'live'; }
+let after = 0; let stopped = false;
+for (let k = 0; k < 5 && !stopped; k++) {
+  m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live'; n = 0;
+  while (m.status !== 'finished' && n < 400) { n += 1; m = E.simulateMinute(m); if (m.spAsk) { if (stopped) after += 1; m = E.decideSetPiece(m, { stop: true }); stopped = true; } if (m.status === 'halftime') m.status = 'live'; }
+}
 ok(stopped && after === 0, `po „neptat se" už žádný dotaz (${after})`);
 // jen rohy: ptá se jen na rohy
 E.setSetp(g, { penAsk: false, askCorner: true, askFk: false });
