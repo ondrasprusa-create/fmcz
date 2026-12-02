@@ -163,9 +163,9 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
         {muted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
       </button>
       <div className="pointer-events-auto absolute left-1/2 top-16 flex -translate-x-1/2 flex-col items-center sm:top-3">
-        <div ref={replayRef} data-replay className="items-center gap-2 rounded-full bg-slate-950/80 py-1 pl-3 pr-1 text-xs font-bold text-white backdrop-blur" style={{ display: 'none' }}>
+        <div ref={replayRef} data-replay className="items-center gap-2  bg-slate-950/80 py-1 pl-3 pr-1 text-xs font-bold text-white backdrop-blur" style={{ display: 'none' }}>
           <span className="flex items-center gap-1.5"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />Záznam gólu</span>
-          <button type="button" onClick={() => rpRef.current && rpRef.current.skip()} className="rounded-full bg-white/15 px-2 py-0.5 font-semibold hover:bg-white/25">Přeskočit</button>
+          <button type="button" onClick={() => rpRef.current && rpRef.current.skip()} className=" bg-white/15 px-2 py-0.5 font-semibold hover:bg-white/25">Přeskočit</button>
         </div>
       </div>
     </div>

@@ -62,7 +62,7 @@ export function planPass(W, rid, style, aim, extra = {}) {
     if (extra.fixed) P = inPitch(extra.fixed);
     const d = hyp(P.x - B.x, P.z - B.z);
     if (style === 'ground' || style === 'through' || (style === 'long' && d < 26)) {
-      const vArr = style === 'through' ? 8 + d * 0.08 : clamp(8.5 + d * 0.26, 9.5, 15);
+      const vArr = extra.vArr || (style === 'through' ? 8 + d * 0.08 : clamp(8.5 + d * 0.26, 9.5, 15));
       v = groundKick(B.x, B.z, P.x, P.z, vArr);
     } else if (style === 'throw') {
       const TT = clamp(d / 11, 0.6, 1.6); yT = 0.5;
@@ -83,6 +83,17 @@ export function planPass(W, rid, style, aim, extra = {}) {
     return planPass(W, rid, style, null, { ...extra, fixed: P2 });
   }
   return { v, T, P, yT };
+}
+
+/** Míč za obranu: nejdál k bodu `aim`, kam ho útočník v běhu stihne převzít. */
+export function planBehind(W, rid, style, aim) {
+  const P = W.A[rid].P; const D = hyp(aim.x - P.x, aim.z - P.z) || 1;
+  for (let m = Math.min(18, D); m > 5; m -= 1.5) {
+    const fixed = { x: P.x + ((aim.x - P.x) / D) * m, z: P.z + ((aim.z - P.z) / D) * m };
+    const pl = planPass(W, rid, style, null, { fixed, vArr: 5 });
+    if (timeToReach(W.A[rid], fixed.x, fixed.z, 0.6, pl.T + 0.4) <= pl.T + 0.3) return pl;
+  }
+  return planPass(W, rid, style, aim);
 }
 
 /** Poloha míče v čase t po výkopu podle plánu (pro hledání zachycení). */

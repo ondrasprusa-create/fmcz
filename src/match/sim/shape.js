@@ -74,27 +74,16 @@ export function computeTargets(W) {
     const bu = B.x * d; const bl = B.z * d;
     const inPoss = W.poss === side;
     if (sp) { setpieceTargets(W, side, list, sp); continue; }
-    // presink
+    // obrana: úkoly se rozdělují jen občas a hráč si svůj drží, aby nepobíhal mezi dvěma cíli
     const owner = B.owner && W.A[B.owner];
     const opp = owner && owner.side !== side ? owner : null;
-    let pressers = [];
-    if (!inPoss && W.poss) {
-      const tac = W.tacs[side];
-      const n = tac.press >= 65 ? 2 : tac.press <= 35 ? 1 : (bu > -5 ? 2 : 1);
-      const ref = opp ? opp.P : (W.bi.dest || B);
-      const cand = list.filter((a) => a.slot !== 'BR' && !a.down).map((a) => ({ a, dd: hyp(a.P.x - ref.x, a.P.z - ref.z) - (W.press[side].includes(a.P.id) ? 3 : 0) }));
-      cand.sort((p, q) => p.dd - q.dd);
-      // poslední dva obránci k míči nevystupují, dokud ho nemají na dosah
-      const last = bu > -36 ? cand.filter((c) => c.a.slot === 'OBR').sort((p, q) => p.a.P.x * d - q.a.P.x * d).slice(0, 2) : [];
-      pressers = cand.filter((c) => !last.includes(c) || c.dd < 4).slice(0, n).map((c) => c.a.P.id);
-      W.press[side] = pressers;
-    } else W.press[side] = [];
+    const oppList = agentsOf(W, other(side));
+    const jobs = !inPoss && W.poss ? defJobs(W, side, list, oppList, opp) : (W.jobs[side] = null);
+    W.press[side] = jobs ? [jobs.first, jobs.cover].filter(Boolean) : [];
     W.support[side] = owner && owner.side === side
       ? list.filter((a) => a !== owner && a.slot !== 'BR').map((a) => ({ id: a.P.id, dd: hyp(a.P.x - owner.P.x, a.P.z - owner.P.z) })).filter((c) => c.dd < 30).sort((p, q) => p.dd - q.dd).slice(0, 2).map((c) => c.id)
       : [];
     const offL = inPoss ? offLine(W, side) : 0;
-    const oppList = agentsOf(W, other(side));
-    const lineU = clamp(bu - 13, -40, -4 + (W.tacs[side].line - 50) * 0.3); // společná linie obránců
     for (const a of list) {
       if (a.leaving) continue;
       const me = uL(a);
@@ -119,34 +108,26 @@ export function computeTargets(W) {
           }
           if (!(run && run.off)) tgt.u = Math.min(tgt.u, Math.max(offL - 1.3, bu - 0.3));
         } else {
-          const pi = pressers.indexOf(a.P.id);
-          if (pi >= 0) {
-            const ref = opp ? uL(opp) : W.bi.dest ? { u: W.bi.dest.x * d, l: W.bi.dest.z * d } : { u: bu, l: bl };
-            const tac = W.tacs[side];
-            if (pi === 0) { tgt = { u: ref.u - 1.7, l: ref.l * 0.97 }; urg = 0.5 + tac.press / 220; } else { tgt = { u: ref.u - 7, l: ref.l * 0.8 }; urg = 0.55; }
-          } else {
-            // krytí: posun k nejbližšímu soupeři v zóně, vždy na straně vlastní branky
-            let best = null; let bd = 11;
-            for (const o of oppList) {
-              const ou = o.P.x * d; const ol = o.P.z * d;
-              const dd = hyp(ou - tgt.u, ol - tgt.l);
-              if (dd < bd) { bd = dd; best = { u: ou - 1.6, l: ol }; }
-            }
-            if (best) tgt = { u: lerp(tgt.u, best.u, 0.32), l: lerp(tgt.l, best.l, 0.32) };
-            if (a.slot === 'OBR') tgt = { u: lineU, l: bu < 0 ? lerp(tgt.l, bl, 0.25) : tgt.l };
-            // míč za zády: návrat mezi míč a branku (rychlosti laděné na 10–15 % střel bez obránce, viz tools/sim_check.mjs)
-            const obr = a.slot === 'OBR';
-            if (me.u > bu - 1 && bu < 8 && (obr || a.slot === 'ZÁL')) {
-              tgt = { u: Math.max(lerp(bu, -HL, obr ? 0.45 : 0.25), -HL + 6), l: lerp(bl, 0, obr ? 0.45 : 0.25) + a.latM * (obr ? 0.22 : 0.4) };
-              urg = obr ? 0.9 : 0.75;
-            }
-          }
+          ({ tgt, urg } = defTarget(W, a, jobs, tgt, urg, me));
+          // plynulý přechod na nový cíl, aby hráč neškubal
+          const dt = S.t - (a.defT ?? -9); a.defT = S.t;
+          if (dt < 0.3 && !(jobs && jobs.first === a.P.id)) { const k = 1 - Math.exp(-dt / 0.3); tgt = { u: lerp(a.defU, tgt.u, k), l: lerp(a.defL, tgt.l, k) }; }
+          a.defU = tgt.u; a.defL = tgt.l;
         }
       }
       setUL(a, clamp(tgt.u, -HL + 0.6, HL - 0.8), clamp(tgt.l, -HW + 0.8, HW - 0.8), urg);
       // nositel míče bez pokynu: veze míč do volného prostoru, jinak si ho kryje
       if (owner === a) ownerDefault(W, a, oppList);
     }
+  }
+  // bránící spoluhráči nestojí jeden v druhém
+  for (const side of ['home', 'away']) {
+    if (!W.jobs[side] || sp) continue;
+    const L = agentsOf(W, side).filter((x) => x.slot !== 'BR' && x.P.id !== W.jobs[side].first);
+    L.forEach((x, i) => L.slice(i + 1).forEach((y) => {
+      const dz = y.tz - x.tz;
+      if (Math.abs(y.tx - x.tx) < 2.5 && Math.abs(dz) < 2.5) { const k = ((2.5 - Math.abs(dz)) / 2) * (Math.sign(dz) || 1); x.tz -= k; y.tz += k; }
+    }));
   }
   // pokyny plánovače mají přednost
   for (const id in W.ovr) {
@@ -160,6 +141,70 @@ export function computeTargets(W) {
     if (a.leaving) { setTarget(a, a.P.x, Math.sign(a.P.z || -1) * (HW + 1.6), 0.45); }
     if (a.down && S.t < a.down) { setTarget(a, a.P.x, a.P.z, 0); }
   }
+}
+
+/** Rozdělení obranných úkolů: kdo napadá míč, kdo ho jistí a kdo hlídá kterého útočníka. */
+function defJobs(W, side, list, oppList, opp) {
+  const S = W.S; const d = dirOf(side); const old = W.jobs[side];
+  const ref = opp ? opp.P : (W.bi.dest || S.ball);
+  const ru = ref.x * d; const rl = ref.z * d;
+  if (old && S.t < old.until && W.A[old.first] && !W.A[old.first].leaving) { old.ru = ru; old.rl = rl; return old; }
+  const tac = W.tacs[side];
+  const free = list.filter((a) => a.slot !== 'BR' && !a.down && !a.leaving);
+  const pick = (arr, cost) => arr.map((a) => ({ a, c: cost(a) })).sort((p, q) => p.c - q.c)[0]?.a;
+  const toGoal = (m) => { const D = hyp(ru + HL, rl) || 1; return { u: ru - ((ru + HL) / D) * Math.min(m, D * 0.6), l: rl - (rl / D) * Math.min(m, D * 0.6) }; };
+  const dist = (a, p) => hyp(a.P.x * d - p.u, a.P.z * d - p.l);
+  // poslední dva obránci vystupují neradi, hráč už za míčem má přednost
+  const last = free.filter((a) => a.slot === 'OBR').sort((p, q) => (p.P.x - q.P.x) * d).slice(0, 2);
+  const c1 = toGoal(2);
+  const first = pick(free, (a) => dist(a, c1) + (a.P.x * d > ru + 1 ? 5 : 0) + (last.includes(a) && ru > -32 ? 7 : 0) - (old && old.first === a.P.id ? 4 : 0));
+  const rest = free.filter((a) => a !== first);
+  const c2 = toGoal(8);
+  const cover = tac.press > 35 || ru < 0 ? pick(rest, (a) => dist(a, c2) + (last.includes(a) && ru > -32 ? 5 : 0) - (old && old.cover === a.P.id ? 4 : 0)) : null;
+  // osobní hlídání od nejnebezpečnějšího útočníka (nejblíž naší brance)
+  const mark = {};
+  let pool = rest.filter((a) => a !== cover && (a.slot === 'OBR' || (a.slot === 'ZÁL' && ru < -18)));
+  oppList.filter((o) => o !== opp && o.slot !== 'BR' && !(W.runs[o.P.id] && W.runs[o.P.id].off) && o.P.x * d < Math.min(6, ru + 14)).sort((p, q) => (p.P.x - q.P.x) * d).forEach((o) => {
+    const m = pick(pool, (a) => hyp(a.P.x - o.P.x, a.P.z - o.P.z) + (a.slot === 'OBR' ? 0 : 4) - (old && old.mark[a.P.id] === o.P.id ? 5 : 0));
+    if (m && hyp(m.P.x - o.P.x, m.P.z - o.P.z) < 16) { mark[m.P.id] = o.P.id; pool = pool.filter((a) => a !== m); }
+  });
+  W.jobs[side] = { first: first && first.P.id, cover: cover && cover.P.id, mark, ru, rl, until: S.t + 0.6 };
+  return W.jobs[side];
+}
+
+/** Cíl bránícího hráče podle jeho úkolu. Vše se drží na spojnici s vlastní brankou. */
+function defTarget(W, a, jobs, shape, shapeUrg, me) {
+  if (!jobs) return { tgt: shape, urg: shapeUrg };
+  const id = a.P.id; const { ru, rl } = jobs; const D = hyp(ru + HL, rl) || 1;
+  const between = (m) => { const k = Math.min(m, D * 0.6) / D; return { u: ru - (ru + HL) * k, l: rl - rl * k }; };
+  // rozběhnutý hráč s míčem: kdo je před ním, couvá včas, ne až když je předběhnutý
+  const car = W.S.ball.owner && W.A[W.S.ball.owner]; const vu = car && car.side !== a.side ? Math.max(0, -car.P.vx * a.d) : 0;
+  const run = clamp((vu - 2) / 3, 0, 1);
+  const behind = me.u > ru - 0.5 - vu * 0.9;
+  const late = W.beaten && W.beaten.ids.includes(id) && W.S.t < W.beaten.until ? 0.45 : 1;
+  const press = W.tacs[a.side].press;
+  if (id === jobs.first) { // zpomaluje hráče s míčem, stojí mu na vnitřní straně a nechává mu cestu ven
+    const p = between(3.6 - press / 70); const inner = -Math.sign(rl || 1) * 1.5;
+    return { tgt: { u: p.u, l: p.l + inner }, urg: (behind ? 0.95 : Math.max(0.4 + press / 300, 0.75 * run)) * late };
+  }
+  if (id === jobs.cover) return { tgt: between(9), urg: (behind ? 0.95 : Math.max(0.55, 0.75 * run)) * late };
+  const obr = a.slot === 'OBR';
+  // společná linie: kus za míčem, u vápna se zastaví a neustupuje až do brány
+  const lineU = clamp(ru - 9, Math.min(-38, Math.max(ru - 3, -HL + 6)), -4 + (W.tacs[a.side].line - 50) * 0.3);
+  // vysoká obrana nechala za sebou prostor: linie neustupuje, dokud za ni nejde míč
+  if (obr && W.high && W.high.side === a.side && W.S.t < W.high.until) return { tgt: { u: clamp(ru - 4, -24, -10), l: lerp(shape.l, rl, 0.2) }, urg: 0.6 };
+  let tgt = obr ? { u: lineU, l: lerp(shape.l, rl, 0.2) } : shape;
+  let urg = shapeUrg;
+  const o = W.A[jobs.mark[id]];
+  if (o) {
+    const ou = o.P.x * a.d; const ol = o.P.z * a.d;
+    const danger = clamp((-ru - 8) / 22, 0, 1); // čím blíž naší brance, tím těsněji
+    const m = { u: Math.max(ou - 2.4, -HL + 4), l: ol + clamp(rl - ol, -1.2, 1.2) };
+    tgt = { u: lerp(tgt.u, m.u, obr ? 0.2 + 0.5 * danger : 0.35 * danger), l: lerp(tgt.l, m.l, 0.35 + 0.4 * danger) };
+    urg = Math.max(urg, 0.5 + 0.35 * danger);
+  }
+  if (behind && ru < 8 && a.slot !== 'ÚTO') { tgt = { u: Math.min(tgt.u, Math.max(ru - 4 - vu, -HL + 6)), l: tgt.l }; urg = Math.max(urg, obr ? 0.95 : 0.88); }
+  return { tgt, urg: urg * late };
 }
 
 function ownerDefault(W, a, oppList) {
@@ -256,6 +301,22 @@ function setpieceTargets(W, side, list, sp) {
       });
       const gk = list.find((a) => a.slot === 'BR'); if (gk) put(gk, -HL + 0.7, 0.6 * s, 0.5);
     }
+    return;
+  }
+  if (sp.type === 'free' && sp.kind) { // nebezpečný přímý kop: zeď, vápno plné hráčů, dva vzadu
+    const boxL = [-3, 3, -6.5, 6.5, 0, 10, -10, 8]; const s = Math.sign(bl) || 1;
+    const outf = list.filter((a) => a.slot !== 'BR' && a !== taker).sort((p, q) => p.depth - q.depth);
+    if (att) {
+      outf.slice(0, 2).forEach((a, k) => put(a, 2 + k * 5, k ? 12 : -12));
+      outf.slice(2).reverse().forEach((a, k) => (k < 6 ? put(a, HL - 14, boxL[k] + 1.2) : put(a, HL - 27, (k % 2 ? 1 : -1) * 12)));
+      if (taker) put(taker, bu - 1.1, bl, 0.6);
+    } else { // bu, bl jsou v souřadnicích bránícího týmu, jeho branka je na -HL
+      const D = hyp(bu + HL, bl); const nx = -(bu + HL) / D; const nl = -bl / D; const n = sp.kind === 'cross' ? 2 : 4;
+      const wall = outf.slice(-n); const rest = outf.slice(0, -n);
+      wall.forEach((a, k) => { const o = (k - (n - 1) / 2) * 0.75 + s * 0.8; put(a, bu + nx * 9.4 - nl * o, bl + nl * 9.4 + nx * o); });
+      rest.forEach((a, k) => put(a, -HL + 12.5, boxL[k] ?? 12));
+    }
+    const gk = list.find((a) => a.slot === 'BR'); if (gk) { if (att) put(gk, -HL + 14, 0, 0.45); else put(gk, -HL + 1.2, 0.6 * s, 0.5); }
     return;
   }
   // výkop od branky, aut, volný kop, držení brankářem

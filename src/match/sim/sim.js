@@ -35,7 +35,7 @@ export function createPitchSim(match, opts = {}) {
     S: makeState(match), A: {}, m: null, tk: -1, requested: -1, newPhase: false, sig: undefined,
     rng: opts.rng || makeRng(opts.seed ?? ((Math.random() * 2 ** 31) >>> 0)),
     bi: { target: null, dest: null, held: null, noCollect: false, noTrap: false, inNet: 0, out: null, plane: null, noGoal: false, lastTouch: null, lastSide: null, place: null, looseT: 0 },
-    poss: null, setpiece: null, tacs: { home: tacOf(null), away: tacOf(null) }, runs: {}, ovr: {}, press: { home: [], away: [] }, support: { home: [], away: [] },
+    poss: null, setpiece: null, tacs: { home: tacOf(null), away: tacOf(null) }, runs: {}, ovr: {}, press: { home: [], away: [] }, jobs: { home: null, away: null }, support: { home: [], away: [] },
     kick: null, next: null, plan: null, redHold: new Set(), ownT: 0, scale: 1, slowNow: false,
     trace: opts.trace ? [] : null, initial: true,
   };
@@ -124,7 +124,8 @@ function dropBall(W) {
 
 function moveAgent(W, a, h) {
   const P = a.P;
-  steer(P, a, a.tx, a.tz, a.urg, h);
+  // s míčem u nohy je každý pomalejší než bez něj
+  steer(P, a, a.tx, a.tz, W.S.ball.owner === P.id ? Math.min(a.urg, W.beaten && W.beaten.by === P.id && W.S.t < W.beaten.until ? 0.88 : 0.66) : a.urg, h);
   P.speed = hyp(P.vx, P.vz);
   const B = W.S.ball;
   let want = P.speed > 1.4 ? Math.atan2(P.vz, P.vx) : a.face !== undefined ? a.face : Math.atan2(B.z - P.z, B.x - P.x);
@@ -156,7 +157,7 @@ function releaseKick(W) {
   B.vx = r.vx; B.vy = r.vy; B.vz = r.vz;
   B.kind = r.kind || k.kind || 'pass';
   bi.target = r.to || null; bi.dest = r.dest || null; bi.noTrap = !!r.noTrap; W.crossTo = r.noTrap ? r.to : null; bi.arriveT = W.S.t + (r.T || 0);
-  bi.noCollect = !!r.noCollect; bi.noGoal = !!r.noGoal; bi.out = null; bi.inNet = 0;
+  bi.noCollect = !!r.noCollect; bi.noGoal = r.noGoal ?? true; bi.out = null; bi.inNet = 0;
   bi.lastTouch = k.by; bi.lastSide = a ? a.side : bi.lastSide; bi.looseT = 0;
   if (a && a.P.action) a.P.action.dir = Math.atan2(r.vz, r.vx);
   if (W.setpiece && !k.keepSp) { W.setpiece = null; W.S.setpiece = null; }

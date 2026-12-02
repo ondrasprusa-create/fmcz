@@ -410,3 +410,11 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Další kroky plánu: standardky na nejvýš 3 kliknutí v obrázku, víc druhů šancí, taktika viditelná na hřišti (hřiště dnes čte jen tempo, šířku, výšku obrany a presink), role hráčů.
 - Kolo 42b – po zápase tlačítko „Statistiky“ vedle „Pokračovat“ (data-matchstats-btn) → MatchReportDialog (data-matchreport): skóre, střelci s minutou a asistencí, týmové statistiky (držení, střely, na branku, xG, rohy, fauly, karty), hráč zápasu, tabulky obou týmů (pozice, góly, asistence, karty z e.yellow/e.sentOff, známka, střídání ↑/↓ minuta z inMin/outMin).
 - Kolo 42c: konec zápasu – pod hráčem zápasu kompaktní statistiky MiniMatchStats (střelci s asistencí, držení, střely (na branku), xG, rohy, fauly, karty; data-ministats) a odkaz „Známky všech hráčů“ (otevře MatchReportDialog). Řádek xG/střely pod skóre jen o poločase.
+
+## Zápas, 2. kolo: obrana podle úkolů, skutečné standardky, jednoduché okno (prosinec 2026)
+- `shape.js`: obrana má úkoly (`defJobs`: kdo napadá, kdo jistí, kdo koho hlídá), mění se nejdřív po 0,6 s. Obránci couvají před rozběhnutým hráčem dřív, než je předběhne. Hráč s míčem je pomalejší než bez něj (strop v `moveAgent`).
+- `planner.js`: `pushChance` střídá druhy šancí (únik, zpětná, narážečka, změna strany, klička, sólo, hranice vápna, z dálky) podle taktiky. Při úniku drží linie vysoko (`W.high`) a míč letí za ni (`planBehind`), obrana se musí otočit (`W.beaten`).
+- Rohy a přímé kopy z enginu se zahrají doopravdy z místa (`spKick`): zeď, plné vápno, přímá střela přes zeď.
+- Komentář nesmí tvrdit nic, co není vidět. Obecné věty (MISS_T, SAVE_T, GOAL_T, POST_T, FILLER_T) nemluví o hlavě, rohu ani ofsajdu. Na hlavičky jsou vlastní věty.
+- Okno standardky v zápase (`SpDecisionDialog`): jeden obrázek, klik do něj situaci hned zahraje. Způsob centru si hráči zvolí podle místa (`SP_PLAY`).
+- Obdélníky, proužky a štítky jsou hranaté. Kruhy (portréty, čísla, tečky, ukazatele kondice) zůstávají kruhy.

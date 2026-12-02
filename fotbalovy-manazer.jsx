@@ -1063,49 +1063,41 @@ const BODY_PARTS = ['koleno', 'kotník', 'stehno', 'lýtko', 'rameno', 'tříslo
 const FILLER_T = [
   (d) => `${d.p} rozehrává ve středu pole a hledá volného spoluhráče.`,
   (d) => `${d.t} trpělivě kombinuje, obrana soupeře ale dobře zavírá prostor.`,
-  (d) => `Dlouhý míč od hráče ${d.p} nenašel adresáta.`,
   (d) => `${d.p} se snaží prosadit po křídle, ${d.q} ho ale zastavuje.`,
   (d) => `Souboj ve středu hřiště vyhrává ${d.p}.`,
   (d) => `${d.t} drží míč a hledá skulinu v obranném bloku.`,
-  (d) => `${d.p} posílá centr do vápna, ${d.q} hlavou odvrací.`,
-  (d) => `Rychlý protiútok, ale ${d.p} byl v ofsajdu.`,
-  (d) => `${d.p} padá na hranici vápna, rozhodčí ale nechává hrát.`,
   (d) => `${d.p} zkouší kličku, ale ${d.q} je pozorný.`,
   (d) => 'Tempo hry se na chvíli zpomaluje, oba týmy si přehazují míč ve středu pole.',
   (d) => `${d.p} hledá prostor mezi řadami, přihrávka je ale příliš dlouhá.`,
   (d) => `${d.t} vysoko napadá a nutí soupeře k chybě.`,
   (d) => `${d.p} si zpracovává míč na polovině soupeře a rozhlíží se.`,
-  (d) => `Míč putuje po obranné řadě, ${d.p} ho vrací až k brankáři.`,
-  (d) => `Nebezpečný průnik! ${d.p} se dostal do vápna, ${d.q} však odkopl míč na roh.`,
-  (d) => `Přímý kop pro tým ${d.t}, ${d.p} ho ale posílá do zdi.`,
+  (d) => `${d.p} má míč a ${d.t} si hlídá tempo hry.`,
   (d) => `${d.q} odebírá míč, ${d.t} ho ale vzápětí získává zpět.`,
-  (d) => `${d.p} mění stranu dlouhým diagonálním míčem.`,
+  (d) => `${d.p} si řekl o míč a rozhlíží se po spoluhráčích.`,
   (d) => `Lavička týmu ${d.t} hlasitě diriguje hráče, ${d.p} posouvá řady dopředu.`,
 ];
 const MISS_T = [
-  (d) => `${d.p} pálí z dálky – míč letí vedle tyče.`,
-  (d) => `${d.p} zakončuje z voleje, ale přestřelil.`,
+  (d) => `${d.p} pálí, míč letí vedle tyče.`,
+  (d) => `${d.p} napřáhl, ale branku minul.`,
   (d) => `Šance! ${d.p} se dostal do zakončení, ale branku netrefil.`,
-  (d) => `${d.p} to zkouší hlavou po rohovém kopu – těsně nad!`,
   (d) => `${d.p} mířil k tyči, ale minul o pár centimetrů.`,
-  (d) => `${d.p} zakončoval z otočky, míč skončil v náručí fanoušků za brankou.`,
+  (d) => `${d.p} to neubalancoval, jeho střela končí za brankou.`,
 ];
 const POST_T = [
-  (d) => `Tyč! ${d.p} trefil aluminium, to byla obrovská šance.`,
-  (d) => `Břevno! ${d.p} měl gól na kopačce.`,
+  (d) => `${d.p} trefil jen konstrukci branky, to byla obrovská šance!`,
+  (d) => `Branková konstrukce! ${d.p} byl kousek od gólu.`,
 ];
 const SAVE_T = [
   (d) => `${d.p} střílí na branku, ${d.gk} je na místě a chytá.`,
   (d) => `Skvělý zákrok! ${d.gk} vytáhl střelu, kterou vyslal ${d.p}.`,
-  (d) => `${d.p} zkouší přízemní střelu, ${d.gk} ji bezpečně drží.`,
-  (d) => `${d.gk} se natahuje a konečky prstů tečuje pokus, který vyslal ${d.p}, na roh.`,
+  (d) => `${d.p} zkouší štěstí, ${d.gk} je ale připravený.`,
+  (d) => `${d.gk} se natahuje a zasahuje proti střele, kterou vyslal ${d.p}.`,
 ];
 const GOAL_T = [
   (d) => `GÓÓÓL! ${d.p} posílá míč do sítě a ${d.t} slaví!`,
   (d) => `GÓL! ${d.p} nedal brankáři nejmenší šanci!`,
   (d) => `GÓL! Skvělá akce zakončená přesnou střelou – skóruje ${d.p}!`,
-  (d) => `GÓL! ${d.p} se prosadil hlavou po centru z křídla!`,
-  (d) => `GÓL! ${d.p} si naběhl za obranu a chladnokrevně zakončil!`,
+  (d) => `GÓL! ${d.p} zůstal v klidu a chladnokrevně zakončil!`,
 ];
 
 /* ==========================================================================
@@ -5283,8 +5275,8 @@ const HEAD_GOAL_T = [
   (d) => `GÓL! Po centru stoupl nejvýš ${d.p} a brankář neměl šanci.`,
 ];
 const LONG_GOAL_T = [
-  (d) => `PARÁDA! ${d.p} to zkusil z dálky a míč skončil v šibenici!`,
-  (d) => `GÓÓÓL z 25 metrů! ${d.p} vypálil a brankář jen bezmocně sledoval.`,
+  (d) => `PARÁDA! ${d.p} to zkusil z dálky a míč skončil v síti!`,
+  (d) => `GÓÓÓL z dálky! ${d.p} vypálil a brankář jen bezmocně sledoval.`,
   (d) => `Dělovka z dálky a gól! ${d.p} si to připravil a nekompromisně zakončil.`,
 ];
 function scoreGoal(m, side, shooter, assist, pen, text, extra = {}) {
@@ -5408,7 +5400,7 @@ function resolveShot(m, side, mode = null) {
     }
   } else {
     if (rnd() < 0.09) pushEvent(m, 'post', side, tpl(POST_T, { p: shooter.name }), { p: shooter.id, a: assist ? assist.id : null, ...extra });
-    else pushEvent(m, 'miss', side, cross ? `${shooter.name} se dostal k hlavičce, ale mine branku.` : ls ? `${shooter.name} zkouší střelu z dálky – vysoko nad.` : inv ? `${shooter.name} se stočil do středu a zakroutil střelu těsně vedle.` : tpl(MISS_T, { p: shooter.name }), { p: shooter.id, a: assist ? assist.id : null, ...extra });
+    else pushEvent(m, 'miss', side, cross ? `${shooter.name} se dostal k hlavičce, ale mine branku.` : ls ? `${shooter.name} zkouší střelu z dálky, branku ale netrefil.` : inv ? `${shooter.name} se stočil do středu a zakroutil střelu těsně vedle.` : tpl(MISS_T, { p: shooter.name }), { p: shooter.id, a: assist ? assist.id : null, ...extra });
     if (rnd() < 0.15) m.stats[side].corners += 1;
     rate(m, shooter, -0.09);
   }
@@ -5529,7 +5521,7 @@ function resolveSetPiece(m, side, F = null) {
       pushEvent(m, 'save', side, `${taker.name} ${how}, ${gk ? gk.name : 'brankář'} se ale natáhl a vyrazil!`, { p: taker.id, q: gk ? gk.id : null, ...extra });
       rate(m, gk, 0.4); rate(m, taker, 0.08);
     } else {
-      pushEvent(m, 'miss', side, R.aim === 'pres' ? `${taker.name} chtěl přehodit zeď, ale míč letí nad.` : R.aim === 'pod' ? `${taker.name} kope pod zeď, ta ale nevyskočila a míč odrazila.` : `${taker.name} trefil z přímého kopu jen zeď.`, { p: taker.id, ...extra });
+      pushEvent(m, 'miss', side, R.aim === 'pres' ? `${taker.name} chtěl přehodit zeď, branku ale netrefil.` : `${taker.name} poslal přímý kop mimo branku.`, { p: taker.id, ...extra });
       rate(m, taker, -0.05);
     }
     return;
@@ -5605,7 +5597,7 @@ function resolveSetPiece(m, side, F = null) {
 const TRAIT_FILLER = {
   klicky: [(d) => `${d.p} si naťukl míč a kličkou poslal ${d.q} do protipohybu.`, (d) => `${d.p} se vydal do driblinku přes dva hráče, ${d.q} ho nakonec zastavil.`],
   tvurce: [(d) => `${d.p} rozdává míče a diriguje hru týmu ${d.t}.`, (d) => `Chytrá přihrávka mezi linie od ${d.p} – ${d.t} zrychluje hru.`],
-  centr: [(d) => `${d.p} se dostal k lajně a posílá další centr do vápna.`],
+  centr: [(d) => `${d.p} si drží šířku a čeká na míč u lajny.`],
   tvrdy: [(d) => `${d.p} jde tvrdě do souboje a vybojoval míč.`],
 };
 function filler(m, side) {
@@ -8897,7 +8889,7 @@ const GLOBAL_CSS = `
 .min-w-\\[22px\\]{min-width:22px}
 .min-w-\\[60px\\]{min-width:60px}
 .py-\\[3px\\]{padding-top:3px;padding-bottom:3px}
-.rounded-\\[2px\\]{border-radius:2px}
+.rounded-\\[2px\\]{border-radius:0}
 .shadow-\\[0_0_0_3px_\\#34d399\\,0_0_16px_rgba\\(52\\,211\\,153\\,\\.6\\)\\]{box-shadow:0 0 0 3px #34d399,0 0 16px rgba(52,211,153,.6)}
 .shadow-\\[0_0_0_3px_\\#fff\\,0_0_18px_rgba\\(255\\,255\\,255\\,\\.55\\)\\]{box-shadow:0 0 0 3px #fff,0 0 18px rgba(255,255,255,.55)}
 .text-\\[10px\\]{font-size:10px}
@@ -9104,9 +9096,9 @@ const GLOBAL_CSS = `
 .fm-root input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .fm-root input[type=checkbox]:disabled{opacity:.4;cursor:not-allowed}
 .fm-root input[type=range]{-webkit-appearance:none;appearance:none;height:20px;background:transparent;cursor:pointer}
-.fm-root input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:rgba(255,255,255,.14)}
-.fm-root input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:rgba(255,255,255,.14)}
-.fm-root input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--acc)}
+.fm-root input[type=range]::-webkit-slider-runnable-track{height:4px;background:rgba(255,255,255,.14)}
+.fm-root input[type=range]::-moz-range-track{height:4px;background:rgba(255,255,255,.14)}
+.fm-root input[type=range]::-moz-range-progress{height:4px;background:var(--acc)}
 .fm-root input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:#f8fafc;border:3px solid var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.5);transition:transform .12s}
 .fm-root input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#f8fafc;border:3px solid var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .fm-root input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
@@ -9521,7 +9513,7 @@ function PosKeyCell({ p }) {
 function PosLegend({ className = '' }) {
   return (
     <span className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-400 ${className}`} aria-label="Znalost pozice">
-      {PK_LVLS.map((L) => <span key={L.label} className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-full" style={{ background: L.c }} />{L.label.toLowerCase()}</span>)}
+      {PK_LVLS.map((L) => <span key={L.label} className="flex items-center gap-1"><span className="h-1.5 w-3 " style={{ background: L.c }} />{L.label.toLowerCase()}</span>)}
     </span>
   );
 }
@@ -9568,7 +9560,7 @@ function RetrainBox({ game, act, p, youth, onMore }) {
       {key ? (
         <>
           <div className="flex items-center justify-between gap-2 text-xs"><span className="text-slate-300"><b style={{ color: L.c }}>{L.label}</b> ({Math.round(k)} %){nx ? <span className="text-slate-500"> → {nx.label.toLowerCase()}</span> : null}</span><b className="whitespace-nowrap tabular-nums text-violet-200">{eta ? `≈ ${eta.label}` : ''}</b></div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Průběh k další úrovni" aria-valuenow={rtPct(k)} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-violet-400" style={{ width: `${rtPct(k)}%` }} /></div>
+          <div className="h-1.5 overflow-hidden  bg-white/10" role="progressbar" aria-label="Průběh k další úrovni" aria-valuenow={rtPct(k)} aria-valuemin={0} aria-valuemax={100}><div className="h-full  bg-violet-400" style={{ width: `${rtPct(k)}%` }} /></div>
           <div className="text-[11px] text-slate-500">{rtWeeksLabel(p.rt.wk || 0)} tréninku, {p.rt.min || 0} min na nové pozici v zápasech</div>
         </>
       ) : <p className="text-[11px] text-slate-500">{p.pos === 'BR' ? 'Brankáři se na jiné pozice nepřeučují.' : 'Vyber pozici na mapě nebo v seznamu. Učení běží v týdenním tréninku, minuty na nové pozici v zápasech ho zrychlí.'}</p>}
@@ -9668,8 +9660,8 @@ function RetrainDialog({ game, act, pid, preset, onClose }) {
 
 function Bar({ value, cls = 'bg-emerald-400', track = 'bg-slate-800', h = 'h-1.5' }) {
   return (
-    <div className={`${h} w-full overflow-hidden rounded-full ${track}`}>
-      <div className={`h-full rounded-full ${cls} transition-all duration-500`} style={{ width: `${clamp(value, 0, 100)}%` }} />
+    <div className={`${h} w-full overflow-hidden  ${track}`}>
+      <div className={`h-full  ${cls} transition-all duration-500`} style={{ width: `${clamp(value, 0, 100)}%` }} />
     </div>
   );
 }
@@ -10420,9 +10412,9 @@ function CompareRow({ label, a, b }) {
   return (
     <div className="grid grid-cols-12 items-center gap-2 text-sm">
       <span className={`col-span-2 text-right font-bold tabular-nums ${a >= b ? 'text-emerald-300' : 'text-slate-300'}`}>{Math.round(a)}</span>
-      <div className="col-span-3 flex justify-end"><div className="h-2 rounded-full bg-emerald-400 transition-all duration-500" style={{ width: `${wa}%` }} /></div>
+      <div className="col-span-3 flex justify-end"><div className="h-2  bg-emerald-400 transition-all duration-500" style={{ width: `${wa}%` }} /></div>
       <span className="col-span-2 text-center text-xs text-slate-400">{label}</span>
-      <div className="col-span-3"><div className="h-2 rounded-full bg-sky-400 transition-all duration-500" style={{ width: `${wb}%` }} /></div>
+      <div className="col-span-3"><div className="h-2  bg-sky-400 transition-all duration-500" style={{ width: `${wb}%` }} /></div>
       <span className={`col-span-2 font-bold tabular-nums ${b >= a ? 'text-sky-300' : 'text-slate-300'}`}>{Math.round(b)}</span>
     </div>
   );
@@ -10673,7 +10665,7 @@ function LineupStatusCard({ game, setTab, className }) {
           {[['Kondice XI', fit, `${fit} %`, fitHex(fit)], ['Morálka', mor, mi.label, mor >= 70 ? '#22c55e' : mor >= 50 ? '#f59e0b' : '#ef4444'], ['Zápasová kondice', sh, `${sh} %`, sh >= 75 ? '#22c55e' : sh >= 55 ? '#f59e0b' : '#ef4444']].map(([l, v, txt, c]) => (
             <div key={l}>
               <div className="flex justify-between text-xs"><span className="text-slate-400">{l}</span><span className="font-semibold tabular-nums text-slate-100">{txt}</span></div>
-              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${clamp(v, 0, 100)}%`, background: c }} /></div>
+              <div className="mt-1 h-1.5 overflow-hidden  bg-white/10"><div className="h-full " style={{ width: `${clamp(v, 0, 100)}%`, background: c }} /></div>
             </div>
           ))}
           <div className="border-t border-white/10 pt-2">
@@ -11474,7 +11466,7 @@ function ScoutReportView({ game, r, onBuy, onDismiss, locked }) {
               return (
                 <div key={k} className="flex items-center gap-2 py-0.5 text-xs">
                   <span className="w-24 shrink-0 truncate text-slate-300">{lbl}</span>
-                  <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800"><span className="absolute inset-y-0 rounded-full bg-cyan-400/70" style={{ left: `${(lo / ATTR_MAX) * 100}%`, width: `${Math.max(2, ((hi - lo) / ATTR_MAX) * 100)}%` }} /></span>
+                  <span className="relative h-1.5 flex-1 overflow-hidden  bg-slate-800"><span className="absolute inset-y-0  bg-cyan-400/70" style={{ left: `${(lo / ATTR_MAX) * 100}%`, width: `${Math.max(2, ((hi - lo) / ATTR_MAX) * 100)}%` }} /></span>
                   <span className={`w-12 shrink-0 rounded px-1 text-right font-bold tabular-nums ${attrCls(Math.round((lo + hi) / 2))}`}>{fmtRange([lo, hi])}</span>
                 </div>
               );
@@ -12087,7 +12079,7 @@ function SquadTactics({ game, act, locked, notify, view = 'tactics' }) {
                     <td className={`${tdCls} fm-display text-right text-lg font-bold tabular-nums ${ovrTone(p.ovr)}`}>{p.ovr}</td>
                     <td className={`${tdCls} whitespace-nowrap text-right text-xs tabular-nums text-fuchsia-300`}>{(() => { const [lo, hi] = paEstimate(p); return lo === hi ? lo : `${lo}–${hi}`; })()}</td>
                     <td className={tdCls}><FitnessCell value={p.fitness} /><SharpTag v={p.sh} /></td>
-                    <td className={`${tdCls} text-xs font-semibold ${mi.cls}`} title={moodReasons(game, p).map((r) => `${r.v > 0 ? '+' : r.v < 0 ? '−' : '·'} ${r.t}`).join('\n') || 'Bez zvláštních důvodů'}><span className="flex items-center gap-1.5">{mi.label} <span className="tabular-nums text-slate-500">{p.morale}</span></span><span className="mt-1 block h-1 w-14 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full" style={{ width: `${p.morale}%`, background: p.morale >= 70 ? '#22c55e' : p.morale >= 50 ? '#f59e0b' : '#ef4444' }} /></span></td>
+                    <td className={`${tdCls} text-xs font-semibold ${mi.cls}`} title={moodReasons(game, p).map((r) => `${r.v > 0 ? '+' : r.v < 0 ? '−' : '·'} ${r.t}`).join('\n') || 'Bez zvláštních důvodů'}><span className="flex items-center gap-1.5">{mi.label} <span className="tabular-nums text-slate-500">{p.morale}</span></span><span className="mt-1 block h-1 w-14 overflow-hidden  bg-white/10"><span className="block h-full " style={{ width: `${p.morale}%`, background: p.morale >= 70 ? '#22c55e' : p.morale >= 50 ? '#f59e0b' : '#ef4444' }} /></span></td>
                     <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{fmtMoney(p.wage)}</td>
                     <td className={tdCls}>
                       {si >= 0 ? <span className="whitespace-nowrap rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-xs font-bold text-emerald-300">Základ, {slots[si].pos}</span> : onBench ? <span className="whitespace-nowrap rounded-md bg-sky-500/15 px-1.5 py-0.5 text-xs font-bold text-sky-300">Lavička</span> : <span className="whitespace-nowrap text-xs text-slate-500">Mimo nominaci</span>}
@@ -12153,7 +12145,7 @@ function SquadListRow({ p, onBench, selected, dragging, locked, onDown, onClick,
           {p.rt && <span className="shrink-0 rounded bg-violet-500/20 px-1 text-[10px] font-bold text-violet-200" title={`Přeučuje se na: ${PK_LABEL[p.rt.to].toLowerCase()}`}>→{p.rt.to}</span>}
         </div>
         <div className="mt-0.5 flex items-center gap-1.5">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${clamp(f, 0, 100)}%`, background: fitHex(f) }} /></div>
+          <div className="h-1 flex-1 overflow-hidden  bg-white/10"><div className="h-full " style={{ width: `${clamp(f, 0, 100)}%`, background: fitHex(f) }} /></div>
           <span className="w-8 text-right text-xs font-semibold tabular-nums" style={{ color: fitHex(f) }}>{f}%</span>
         </div>
       </div>
@@ -12332,26 +12324,6 @@ function BoxPicker({ zone, onZone, marks = {}, corner = true, disabled }) {
       {marks.blk && <g><circle cx="50" cy="7" r="2.4" fill="#38bdf8" /><text x="56" y="8.2" fontSize="2.8" fill="#bae6fd" fontWeight="700">blok: {marks.blk}</text></g>}
       {marks.edge && <g><circle cx="74" cy="52" r="2.4" fill="#a78bfa" /><text x="74" y="58.5" textAnchor="middle" fontSize="2.8" fill="#ddd6fe" fontWeight="700">dorážka: {marks.edge}</text></g>}
     </svg>
-  );
-}
-/* Branka z pohledu střelce: 3 sloupce, u střelby dole/nahoře */
-function GoalPicker({ mode, value, onPick }) {
-  const cols = ['L', 'C', 'R'];
-  const rows = mode === 'shot' ? [['high', 'nahoru'], ['low', 'po zemi']] : [['all', '']];
-  return (
-    <div className="mx-auto w-full max-w-sm">
-      <div className="rounded-t-md border-x-4 border-t-4 border-white/90 p-1" style={{ background: 'repeating-linear-gradient(45deg,rgba(255,255,255,.06) 0 4px,transparent 4px 8px)' }}>
-        <div className={`grid grid-cols-3 gap-1 ${mode === 'shot' ? 'grid-rows-2' : ''}`}>
-          {rows.map(([rk, rl]) => cols.map((c) => {
-            const on = mode === 'shot' ? value.dir === c && (c === 'C' ? true : (value.high ? 'high' : 'low') === rk) : value.dive === c;
-            const hide = mode === 'shot' && c === 'C' && rk === 'low';
-            if (hide) return null;
-            return <button key={rk + c} type="button" aria-pressed={on} onClick={() => onPick(mode === 'shot' ? { dir: c, high: c !== 'C' && rk === 'high' } : { dive: c })} className={`flex items-center justify-center rounded px-1 text-xs font-bold transition-colors ${mode === 'shot' && c === 'C' ? 'row-span-2 h-[4.6rem]' : mode === 'shot' ? 'h-9' : 'h-20'} ${on ? 'bg-amber-400 text-slate-950' : 'bg-black/30 text-white hover:bg-white/15'}`}>{mode === 'shot' ? (c === 'C' ? 'Doprostřed' : `${c === 'L' ? 'Vlevo' : 'Vpravo'} ${rl}`) : { L: 'Skočit doleva', C: 'Zůstat stát', R: 'Skočit doprava' }[c]}</button>;
-          }))}
-        </div>
-      </div>
-      <div className="mt-1 text-center text-xs text-slate-500">Strany z pohledu střelce</div>
-    </div>
   );
 }
 function Chips({ opts, value, onPick, disabled, cols = 2 }) {
@@ -12862,7 +12834,7 @@ function StatCompare({ label, h, a, pct }) {
         <span className="text-xs text-slate-400">{label}</span>
         <span className="w-12 text-right font-bold tabular-nums text-white">{pct ? `${Math.round((a / total) * 100)}%` : a}</span>
       </div>
-      <div className="mt-1 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-slate-800">
+      <div className="mt-1 flex h-1.5 gap-0.5 overflow-hidden  bg-slate-800">
         <div className={`h-full transition-all duration-500 ${none ? 'bg-slate-700' : 'bg-emerald-400'}`} style={{ width: none ? '50%' : `${(h / total) * 100}%` }} />
         <div className={`h-full flex-1 transition-all duration-500 ${none ? 'bg-slate-700' : 'bg-sky-400'}`} />
       </div>
@@ -12983,7 +12955,7 @@ function AttrBar({ label, v }) {
   return (
     <div className="flex items-center gap-2 text-sm">
       <span className="w-28 shrink-0 text-slate-300">{label}</span>
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800"><div className={`h-full rounded-full ${tone}`} style={{ width: `${v}%` }} /></div>
+      <div className="h-1.5 flex-1 overflow-hidden  bg-slate-800"><div className={`h-full  ${tone}`} style={{ width: `${v}%` }} /></div>
       <span className="w-7 text-right font-bold tabular-nums text-white">{v}</span>
     </div>
   );
@@ -13009,7 +12981,7 @@ const ATTR_LABEL = Object.fromEntries(ATTR_GROUPS.flatMap((gr) => gr.items));
 const weekStart = (iso) => addDays(iso, -((dOf(iso).getUTCDay() + 6) % 7));
 
 function WkBadge({ small }) {
-  return <span title="Zázračné dítě – mimořádný talent s potenciálem 90+" className={`inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-400 font-black text-slate-950 shadow ${small ? 'px-1.5 text-xs' : 'px-2 py-0.5 text-xs'}`}><Sparkles className="h-3 w-3" />{small ? 'WK' : 'Zázračné dítě'}</span>;
+  return <span title="Zázračné dítě – mimořádný talent s potenciálem 90+" className={`inline-flex shrink-0 items-center gap-0.5  bg-amber-400 font-black text-slate-950 shadow ${small ? 'px-1.5 text-xs' : 'px-2 py-0.5 text-xs'}`}><Sparkles className="h-3 w-3" />{small ? 'WK' : 'Zázračné dítě'}</span>;
 }
 
 function AttrRadar({ a }) {
@@ -13178,11 +13150,11 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
               <div className={`${panel} ${cmp ? 'space-y-1.5' : 'space-y-2'} text-sm`}>
                 <div>
                   <div className="flex justify-between text-xs"><span className="text-slate-400">Kondice</span><b className="tabular-nums" style={{ color: fitHex(fit) }}>{fit} %</b></div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${fit}%`, background: fitHex(fit) }} /></div>
+                  <div className="mt-1 h-1.5 overflow-hidden  bg-white/10"><div className="h-full " style={{ width: `${fit}%`, background: fitHex(fit) }} /></div>
                 </div>
                 <div>
                   <div className="flex items-center justify-between text-xs"><span className="text-slate-400">Morálka</span><span className={`flex items-center gap-1 font-bold ${mi.cls}`}><MoraleIcon v={p.morale ?? 60} />{mi.label} <span className="tabular-nums text-slate-400">{p.morale ?? 60}</span></span></div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${p.morale ?? 60}%`, background: (p.morale ?? 60) >= 70 ? '#22c55e' : (p.morale ?? 60) >= 50 ? '#f59e0b' : '#ef4444' }} /></div>
+                  <div className="mt-1 h-1.5 overflow-hidden  bg-white/10"><div className="h-full " style={{ width: `${p.morale ?? 60}%`, background: (p.morale ?? 60) >= 70 ? '#22c55e' : (p.morale ?? 60) >= 50 ? '#f59e0b' : '#ef4444' }} /></div>
                   {!youth && game && (() => { const rs = moodReasons(game, p); return rs.length ? <ul className="mt-1.5 space-y-0.5 text-[11px]" data-mood="">{rs.slice(0, 4).map((r) => <li key={r.t} className={r.v > 0 ? 'text-emerald-300' : r.v < 0 ? 'text-rose-300' : 'text-slate-400'}>{r.v > 0 ? '+' : r.v < 0 ? '−' : '·'} {r.t}</li>)}</ul> : null; })()}
                 </div>
                 {!youth && p.sh !== undefined && <div className="flex items-center justify-between text-xs"><span className="text-slate-400">Zápasová kondice</span><b className="tabular-nums text-slate-100">{Math.round(p.sh)} %</b></div>}
@@ -13275,7 +13247,7 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
                     {Object.entries(IND_FOCUS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}
                   </select>
                   <div className="mt-2 flex justify-between text-xs"><span className="text-slate-400">Progres k dalšímu bodu CA</span><b className="tabular-nums text-emerald-300">{p.ovr >= (p.pa || p.ovr) ? 'strop' : `${Math.round((p.tp || 0) * 100)} %`}</b></div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-emerald-400" style={{ width: `${p.ovr >= (p.pa || p.ovr) ? 100 : Math.round((p.tp || 0) * 100)}%` }} /></div>
+                  <div className="mt-1 h-1.5 overflow-hidden  bg-white/10"><div className="h-full  bg-emerald-400" style={{ width: `${p.ovr >= (p.pa || p.ovr) ? 100 : Math.round((p.tp || 0) * 100)}%` }} /></div>
                   <div className="mt-2"><GrowthChips p={p} iso={iso} max={4} /></div>
                 </div>
               )}
@@ -13338,7 +13310,7 @@ function TrainTabs({ tab, setTab, n }) {
     <div className="flex rounded-lg bg-black/30 p-0.5" role="tablist" aria-label="Individuální práce s hráči">
       {[['ind', 'Individuální trénink', Users], ['rt', 'Přeučování pozic', Repeat]].map(([k, l, Icon]) => (
         <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-bold transition-colors ${tab === k ? 'fm-acc-bg' : 'text-slate-300 hover:text-white'}`}>
-          <Icon className="h-4 w-4" />{l}{k === 'rt' && n > 0 && <span className="rounded-full bg-violet-500/30 px-1.5 text-[11px] leading-4 text-violet-50">{n}</span>}
+          <Icon className="h-4 w-4" />{l}{k === 'rt' && n > 0 && <span className=" bg-violet-500/30 px-1.5 text-[11px] leading-4 text-violet-50">{n}</span>}
         </button>
       ))}
     </div>
@@ -13412,7 +13384,7 @@ function RetrainPanel({ game, act, onProfile, onDialog, tabs }) {
                     </select>
                   </td>
                   <td className={tdCls}>{key ? <span className="text-xs"><b style={{ color: L.c }}>{L.label}</b> <span className="tabular-nums text-slate-400">{Math.round(k)} %</span></span> : <span className="text-xs text-slate-600">–</span>}</td>
-                  <td className={tdCls}>{key ? <div className="flex items-center gap-1.5"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-violet-400" style={{ width: `${rtPct(k)}%` }} /></div><span className="w-8 text-right text-[11px] font-bold tabular-nums text-violet-200">{rtPct(k)} %</span></div> : <span className="text-xs text-slate-600">–</span>}</td>
+                  <td className={tdCls}>{key ? <div className="flex items-center gap-1.5"><div className="h-1.5 flex-1 overflow-hidden  bg-white/10"><div className="h-full  bg-violet-400" style={{ width: `${rtPct(k)}%` }} /></div><span className="w-8 text-right text-[11px] font-bold tabular-nums text-violet-200">{rtPct(k)} %</span></div> : <span className="text-xs text-slate-600">–</span>}</td>
                   <td className={`${tdCls} text-right text-xs tabular-nums`}>{eta ? <span title={`do úrovně ${eta.next.label.toLowerCase()}`} className="text-slate-200">≈ {eta.label}</span> : <span className="text-slate-600">–</span>}</td>
                   <td className={`${tdCls} text-right text-xs tabular-nums text-slate-300`}>{key ? p.rt.min || 0 : '–'}</td>
                   <td className={`${tdCls} text-right`}>{p.pos !== 'BR' && <button type="button" onClick={() => onDialog({ pid: p.id, preset: key || null })} title="Mapa pozic a podrobnosti přeučování" aria-label={`Přeučování – ${p.name}`} className="rounded-md bg-violet-500/15 p-1 text-violet-200 ring-1 ring-violet-400/30 hover:bg-violet-500/25"><Repeat className="h-3.5 w-3.5" /></button>}</td>
@@ -13547,7 +13519,7 @@ function TrainingScreen({ game, act }) {
                     <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
                     <td className={tdCls}>
                       <div className="flex items-center gap-2 text-xs tabular-nums"><b className={`fm-display text-base ${ovrTone(p.ovr)}`}>{p.ovr}</b><span className="text-slate-500">/</span><span className="text-fuchsia-300">{lo2 === hi2 ? lo2 : `${lo2}–${hi2}`}</span>{recentUp(p, 'ca', iso) && <ArrowUp className="h-3.5 w-3.5 text-emerald-400" />}</div>
-                      <div className="mt-0.5 h-1 w-24 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-sky-400" style={{ width: `${clamp((p.ovr / Math.max(1, hi2)) * 100, 0, 100)}%` }} /></div>
+                      <div className="mt-0.5 h-1 w-24 overflow-hidden  bg-white/10"><div className="h-full  bg-sky-400" style={{ width: `${clamp((p.ovr / Math.max(1, hi2)) * 100, 0, 100)}%` }} /></div>
                     </td>
                     <td className={tdCls}>
                       <select aria-label={`Individuální zaměření – ${p.name}`} className={sel} value={p.tf || ''} onChange={(e) => { const v = e.target.value; act((g) => setTrainFocus(g, p.id, v)); }}>
@@ -13555,7 +13527,7 @@ function TrainingScreen({ game, act }) {
                       </select>
                     </td>
                     <td className={tdCls}>
-                      <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full ${cap ? 'bg-slate-500' : 'bg-emerald-400'}`} style={{ width: `${cap ? 100 : Math.round((p.tp || 0) * 100)}%` }} /></div><span className="w-10 text-right text-xs tabular-nums text-slate-400">{cap ? 'strop' : `${Math.round((p.tp || 0) * 100)} %`}</span></div>
+                      <div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden  bg-white/10"><div className={`h-full  ${cap ? 'bg-slate-500' : 'bg-emerald-400'}`} style={{ width: `${cap ? 100 : Math.round((p.tp || 0) * 100)}%` }} /></div><span className="w-10 text-right text-xs tabular-nums text-slate-400">{cap ? 'strop' : `${Math.round((p.tp || 0) * 100)} %`}</span></div>
                     </td>
                     <td className={tdCls}><GrowthChips p={p} iso={iso} /></td>
                     <td className={`${tdCls} text-right text-xs font-bold tabular-nums`} style={{ color: fitHex(f) }}>{f} %</td>
@@ -15103,11 +15075,11 @@ const HUD_CSS = `
 `;
 
 function FitRing({ fit, num, bg }) {
-  const c = 2 * Math.PI * 14; const v = clamp(fit, 0, 100);
+  const v = clamp(fit, 0, 100);
   return (
     <svg width="36" height="36" viewBox="0 0 34 34" className="shrink-0" aria-hidden="true">
       <circle cx="17" cy="17" r="14" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="3" />
-      <circle cx="17" cy="17" r="14" fill="none" stroke={fitHex(v)} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${(c * v) / 100} ${c}`} transform="rotate(-90 17 17)" />
+      <circle cx="17" cy="17" r="14" fill="none" stroke={fitHex(v)} strokeWidth="3" strokeLinecap="round" pathLength="100" strokeDasharray={`${v} 100`} transform="rotate(-90 17 17)" />
       <circle cx="17" cy="17" r="10.4" fill={bg} />
       <text x="17" y="17.6" textAnchor="middle" dominantBaseline="middle" fontSize="10.5" fontWeight="800" fill={lumOf(bg) > 150 ? '#0f172a' : '#f8fafc'}>{num}</text>
     </svg>
@@ -15140,7 +15112,7 @@ function TvScoreBar({ match, shown, settled = true }) {
       </div>
       <div className="flex items-center gap-1.5 px-2 pb-1 pt-0.5">
         <span className="w-7 text-[10px] font-bold tabular-nums text-slate-300">{pH}%</span>
-        <div className="flex h-1 flex-1 overflow-hidden rounded-full bg-white/10" title={`Držení míče ${pH} % : ${100 - pH} %`}>
+        <div className="flex h-1 flex-1 overflow-hidden  bg-white/10" title={`Držení míče ${pH} % : ${100 - pH} %`}>
           <div style={{ width: `${pH}%`, background: kits.home[0] }} />
           <div style={{ width: `${100 - pH}%`, background: kits.away[0] }} />
         </div>
@@ -15173,7 +15145,7 @@ function StatsWidget({ match, open, setOpen }) {
           {rows.map(([l, a, b, x, y]) => (
             <div key={l}>
               <div className="flex items-center justify-between tabular-nums"><b className="text-white">{a}</b><span className="text-slate-300">{l}</span><b className="text-white">{b}</b></div>
-              <div className="mt-0.5 flex h-1 gap-0.5"><div className="flex flex-1 justify-end overflow-hidden rounded-l-full bg-white/10"><div className="bg-emerald-400" style={{ width: `${x + y > 0 ? (x / (x + y)) * 100 : 0}%` }} /></div><div className="flex-1 overflow-hidden rounded-r-full bg-white/10"><div className="h-full bg-sky-400" style={{ width: `${x + y > 0 ? (y / (x + y)) * 100 : 0}%` }} /></div></div>
+              <div className="mt-0.5 flex h-1 gap-0.5"><div className="flex flex-1 justify-end overflow-hidden  bg-white/10"><div className="bg-emerald-400" style={{ width: `${x + y > 0 ? (x / (x + y)) * 100 : 0}%` }} /></div><div className="flex-1 overflow-hidden  bg-white/10"><div className="h-full bg-sky-400" style={{ width: `${x + y > 0 ? (y / (x + y)) * 100 : 0}%` }} /></div></div>
             </div>
           ))}
         </div>
@@ -15304,12 +15276,12 @@ function ShirtIcon({ kit, num, size = 30 }) {
 }
 
 function ShirtRing({ fit, kit, num }) {
-  const c = 2 * Math.PI * 21; const v = clamp(fit, 0, 100);
+  const v = clamp(fit, 0, 100);
   return (
     <span className="relative grid h-[48px] w-[48px] place-items-center rounded-full bg-slate-950/70">
       <svg width="48" height="48" viewBox="0 0 48 48" className="absolute inset-0" aria-hidden="true">
         <circle cx="24" cy="24" r="21" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="3.2" />
-        <circle cx="24" cy="24" r="21" fill="none" stroke={fitHex(v)} strokeWidth="3.2" strokeLinecap="round" strokeDasharray={`${(c * v) / 100} ${c}`} transform="rotate(-90 24 24)" />
+        <circle cx="24" cy="24" r="21" fill="none" stroke={fitHex(v)} strokeWidth="3.2" strokeLinecap="round" pathLength="100" strokeDasharray={`${v} 100`} transform="rotate(-90 24 24)" />
       </svg>
       <ShirtIcon kit={kit} num={num} size={32} />
     </span>
@@ -15355,7 +15327,7 @@ function TacticalPitch({ d, kitOf, sel, over, dragKey, isIn, freeSlots, onDown, 
   const gx = over && over.startsWith('grass:') ? grassSlot(over) : null;
   return (
     <div className="fm-pitch fm-tpitch relative shrink-0 select-none overflow-hidden rounded-xl shadow-inner ring-1 ring-emerald-950" style={size || undefined} onClick={(ev) => { if (!sel || !sel.startsWith('pitch:') || (ev.target.closest && ev.target.closest('[data-drop]'))) return; const k = grassKeyAt(ev.target, ev.clientX, ev.clientY); if (k) onClick(k); }}>
-      {gx && <div className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-emerald-300 bg-emerald-400/20 px-2 py-3 text-[11px] font-bold text-emerald-100" style={{ left: `${gx.x}%`, top: `${gx.y}%` }}>{ROLE_LABEL[gx.role] || gx.role}</div>}
+      {gx && <div className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2  border-2 border-dashed border-emerald-300 bg-emerald-400/20 px-2 py-3 text-[11px] font-bold text-emerald-100" style={{ left: `${gx.x}%`, top: `${gx.y}%` }}>{ROLE_LABEL[gx.role] || gx.role}</div>}
       <div className="pointer-events-none absolute inset-3 rounded-sm border-2 border-white/25" />
       <div className="pointer-events-none absolute left-3 right-3 top-1/2 border-t-2 border-white/25" />
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-[18%] w-[26%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/25" />
@@ -15599,7 +15571,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
     const f = Math.round(e.fitness);
     return (
       <span className="flex items-center gap-1.5">
-        <span className="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-white/10 sm:block"><span className="block h-full rounded-full" style={{ width: `${clamp(f, 0, 100)}%`, background: fitHex(f) }} /></span>
+        <span className="hidden h-1.5 flex-1 overflow-hidden  bg-white/10 sm:block"><span className="block h-full " style={{ width: `${clamp(f, 0, 100)}%`, background: fitHex(f) }} /></span>
         <span className="w-full text-right text-xs font-bold tabular-nums sm:w-9" style={{ color: fitHex(f) }}>{f} %</span>
       </span>
     );
@@ -15665,7 +15637,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
                 {formations.map((f) => <option key={f} value={f}>{formationLabel(f)}</option>)}
               </select>
               <span className="ml-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-400" aria-label="Znalost pozice">
-                {PK_LVLS.map((L) => <span key={L.label} className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-full" style={{ background: L.c }} />{L.label.toLowerCase()}</span>)}
+                {PK_LVLS.map((L) => <span key={L.label} className="flex items-center gap-1"><span className="h-1.5 w-3 " style={{ background: L.c }} />{L.label.toLowerCase()}</span>)}
               </span>
             </div>
             <div ref={boxRef} className="flex min-h-0 flex-1 items-start justify-center">
@@ -15780,104 +15752,165 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
 
 function SlowSwitch({ on }) {
   return (
-    <span aria-hidden="true" className={`relative inline-block h-3.5 w-6 shrink-0 rounded-full transition-colors ${on ? 'bg-emerald-500' : 'bg-slate-600'}`}>
+    <span aria-hidden="true" className={`relative inline-block h-3.5 w-6 shrink-0  transition-colors ${on ? 'bg-emerald-500' : 'bg-slate-600'}`}>
       <span className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white shadow transition-all ${on ? 'left-3' : 'left-0.5'}`} />
     </span>
   );
 }
 
-/* Rozhodnutí trenéra o standardce / penaltě během zápasu */
+/* Rozhodnutí trenéra o standardce / penaltě během zápasu: jeden obrázek, klik do něj situaci hned zahraje */
+const SP_PLAY = { // co hráči z vybraného místa udělají
+  predni: { deliv: 'prudky', swing: 'dovnitr' }, stred: { deliv: 'vysoky', swing: 'dovnitr' }, zadni: { deliv: 'vysoky', swing: 'ven' },
+  penalta: { deliv: 'vysoky', swing: 'ven' }, hranice: { deliv: 'zeme', swing: 'ven' }, kratce: { deliv: 'kratce', swing: 'ven', zone: 'penalta' },
+};
+function SpSpot({ x, y, kind = 'zone', r = 9, label, hot, used, from, onPick }) {
+  const [on, setOn] = useState(false);
+  const aim = kind === 'aim';
+  const col = on ? 'var(--acc)' : hot ? '#fbbf24' : '#fff';
+  const w = label.length * 2.75 + 7; const ly = aim ? y + r + 4.5 : y + r / 2 + 6.5;
+  return (
+    <g role="button" tabIndex={0} aria-label={label} style={{ cursor: 'pointer', outline: 'none' }} onMouseEnter={() => setOn(true)} onMouseLeave={() => setOn(false)} onFocus={() => setOn(true)} onBlur={() => setOn(false)} onClick={onPick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } }}>
+      {on && from && <path d={`M${from[0]} ${from[1]} Q${(from[0] + x) / 2} ${Math.min(from[1], y) - (aim ? 4 : 22)} ${x} ${y}`} fill="none" stroke="var(--acc)" strokeWidth="1.3" strokeDasharray="4 2.2" pointerEvents="none" />}
+      <rect x={x - r - 4} y={y - (aim ? r + 2 : 8)} width={2 * r + 8} height={aim ? 2 * r + 4 : r + 14} fill="transparent" />
+      {aim ? (
+        <>
+          <rect x={x - r} y={y - r} width={2 * r} height={2 * r} fill={on ? 'rgba(var(--acc-rgb),.35)' : 'rgba(8,10,30,.12)'} />
+          <path d={[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => `M${x + a * r * 0.45} ${y + b * r} H${x + a * r} V${y + b * r * 0.45}`).join(' ')} fill="none" stroke={col} strokeWidth="1.5" />
+          <path d={`M${x - 1.4} ${y} h2.8 M${x} ${y - 1.4} v2.8`} stroke={col} strokeWidth="1" />
+        </>
+      ) : (
+        <>
+          <path d={`M${x - r} ${y} L${x} ${y - r / 2} L${x + r} ${y} L${x} ${y + r / 2} Z`} fill={on ? 'rgba(var(--acc-rgb),.45)' : 'rgba(8,10,30,.55)'} stroke={col} strokeWidth="1.1" />
+          <path d={`M${x - r * 0.4} ${y} L${x} ${y - r * 0.2} L${x + r * 0.4} ${y} L${x} ${y + r * 0.2} Z`} fill={col} />
+        </>
+      )}
+      {(!aim || on) && (
+        <g pointerEvents="none">
+          <path d={`M${x - w / 2 + 2} ${ly - 4} H${x + w / 2 + 2} L${x + w / 2 - 2} ${ly + 3.4} H${x - w / 2 - 2} Z`} fill={on ? 'var(--acc)' : 'rgba(8,10,30,.82)'} />
+          <text x={x} y={ly + 1.8} textAnchor="middle" fontSize="5.8" fontWeight="700" style={{ fontFamily: "'Barlow Condensed','Barlow',sans-serif", textTransform: 'uppercase' }} fill={on ? 'var(--acc-ink)' : '#fff'}>{label}</text>
+        </g>
+      )}
+      {used > 0 && <g pointerEvents="none"><path d={`M${x + r - 1} ${y - r / 2 - 5} h9 l-1.5 6.4 h-9 Z`} fill="#fbbf24" /><text x={x + r + 2.7} y={y - r / 2 - 0.1} textAnchor="middle" fontSize="5" fontWeight="700" fill="#0b1020">{used}×</text></g>}
+    </g>
+  );
+}
+/* hráč v dresu; x = střed, y = kde stojí, h = výška */
+function SpMan({ x, y, h, kit, keeper }) {
+  const k = h / 40;
+  return (
+    <g transform={`translate(${x} ${y}) scale(${k})`} pointerEvents="none">
+      <path d="M-11 1 L0 -2 L11 1 L0 4 Z" fill="rgba(0,0,0,.4)" />
+      <path d="M-5 -16 H-0.8 L-1.2 0 H-4.6 Z M5 -16 H0.8 L1.2 0 H4.6 Z" fill="#c99b7c" />
+      <path d="M-5 -8 H-1 L-1.2 0 H-4.6 Z M5 -8 H1 L1.2 0 H4.6 Z" fill={kit[1]} />
+      <path d="M-6 -19 H6 L5.8 -11 H0.8 L0 -14 L-0.8 -11 H-5.8 Z" fill={kit[1]} />
+      {keeper ? <path d="M-6 -32 L-17 -27 L-18 -30 L-6 -35 H6 L18 -30 L17 -27 L6 -32 Z" fill={kit[0]} /> : <path d="M-5.5 -33 L-9 -20 L-6.8 -19.4 L-5 -27 M5.5 -33 L9 -20 L6.8 -19.4 L5 -27" fill={kit[0]} />}
+      {keeper && <path d="M-21 -31.5 L-17 -31.5 L-16.6 -26.5 L-20.6 -26.5 Z M21 -31.5 L17 -31.5 L16.6 -26.5 L20.6 -26.5 Z" fill="#fff" />}
+      <path d="M-6 -34 L-2 -33 H2 L6 -34 V-18 H-6 Z" fill={kit[0]} /><path d="M1 -33 H2 L6 -34 V-18 H1 Z" fill="rgba(0,0,0,.16)" />
+      <path d="M-2.6 -40 H2.6 L3 -36 L1.5 -33.4 H-1.5 L-3 -36 Z" fill="#d8ab8b" /><path d="M-3 -37.4 L-2.6 -41 H2.6 L3 -37.4 L2 -39 H-2 Z" fill="#2a1c14" />
+    </g>
+  );
+}
+/* pohled na bránu: tribuna, mantinel, trávník v barvách hry, vápno a branka */
+function SpScene({ H, line, gx, gw, gh, box = true, children }) {
+  const cx = 100; const w = 2 * (cx - gx); const depth = H - line;
+  return (
+    <svg viewBox={`0 0 200 ${H}`} className="block w-full select-none" style={{ maxHeight: '62vh', background: '#0b1020' }}>
+      <defs>
+        <linearGradient id="spSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0b1020" /><stop offset="1" stopColor="#232b57" /></linearGradient>
+        <linearGradient id="spGrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1f5a3c" /><stop offset="1" stopColor="#123a2b" /></linearGradient>
+      </defs>
+      <g pointerEvents="none">
+        <rect width="200" height={line} fill="url(#spSky)" />
+        <rect width="200" height={line} fill="rgba(var(--c1-rgb),.16)" />
+        {Array.from({ length: 5 }, (_, i) => <line key={i} x1="0" x2="200" y1={3 + (i * (line - 9)) / 5} y2={3 + (i * (line - 9)) / 5} stroke="rgba(255,255,255,.1)" strokeWidth="2" strokeDasharray={`1.6 ${1.5 + (i % 3) * 0.8}`} strokeDashoffset={i * 1.7} />)}
+        <rect y={line - 7} width="200" height="7" fill="rgb(var(--c1-rgb))" /><rect y={line - 7} width="200" height="7" fill="rgba(8,10,30,.35)" />
+        {box && [22, 178].map((x) => <text key={x} x={x} y={line - 1.9} textAnchor="middle" fontSize="5" fontWeight="800" fontStyle="italic" fill="rgba(255,255,255,.8)" style={{ fontFamily: "'Barlow Condensed','Barlow',sans-serif" }}>PRO POSTUP!</text>)}
+        <rect y={line} width="200" height={depth} fill="url(#spGrass)" />
+        {Array.from({ length: 9 }, (_, i) => (i % 2 ? null : <path key={i} d={`M${cx + (i - 4.5) * 24} ${line} h24 L${cx + (i - 3.5) * 40} ${H} h-40 Z`} fill="rgba(255,255,255,.045)" />))}
+        <g fill="none" stroke="rgba(255,255,255,.65)" strokeWidth="0.9">
+          <path d={`M0 ${line} H200`} />
+          {box && <><path d={`M${gx - 13} ${line} L${gx - 19} ${line + depth * 0.22} H${gx + w + 19} L${gx + w + 13} ${line}`} /><path d={`M20 ${line} L4 ${line + depth * 0.66} H196 L180 ${line}`} /><path d={`M74 ${line + depth * 0.66} Q100 ${line + depth * 0.86} 126 ${line + depth * 0.66}`} /></>}
+        </g>
+        <g stroke="rgba(255,255,255,.2)" strokeWidth="0.35">
+          {Array.from({ length: 19 }, (_, i) => <line key={`v${i}`} x1={gx + ((i + 1) * gw) / 20} x2={gx + ((i + 1) * gw) / 20} y1={line - gh} y2={line} />)}
+          {Array.from({ length: 7 }, (_, i) => <line key={`h${i}`} x1={gx} x2={gx + gw} y1={line - gh + ((i + 1) * gh) / 8} y2={line - gh + ((i + 1) * gh) / 8} />)}
+        </g>
+        <path d={`M${gx} ${line + 0.5} V${line - gh} H${gx + gw} V${line + 0.5}`} fill="none" stroke="#fff" strokeWidth="2" />
+      </g>
+      {children}
+    </svg>
+  );
+}
+const SpBall = ({ x, y, r = 2.2 }) => <g pointerEvents="none"><path d={`M${x - r * 1.6} ${y + r} L${x} ${y + r * 0.5} L${x + r * 1.6} ${y + r} L${x} ${y + r * 1.5} Z`} fill="rgba(0,0,0,.45)" /><circle cx={x} cy={y} r={r} fill="#fff" stroke="#0b1020" strokeWidth="0.4" /><path d={`M${x} ${y - r * 0.45} l${r * 0.45} ${r * 0.35} l${-r * 0.18} ${r * 0.5} h${-r * 0.54} l${-r * 0.18} ${-r * 0.5} Z`} fill="#0b1020" /></g>;
 function SpDecisionDialog({ match, onDecide }) {
   const ask = match.spAsk;
   const us = match.userSide;
-  const T = match.teams[ask.side]; const O = match.teams[other(ask.side)];
-  const U = match.teams[us];
+  const T = match.teams[ask.side]; const U = match.teams[us];
   const sp = setpOf(U);
-  const field = active(U).filter((e) => e.slot !== 'BR');
   const attack = ask.side === us;
-  const [stop, setStop] = useState(false);
-  const [asking, setAsking] = useState(!!ask.prompt);
-  const isPen = ask.kind === 'pen';
-  const autoTaker = isPen ? (() => { const tk = active(T).filter((e) => e.slot !== 'BR'); const ch = tk.find((e) => e.id === setpOf(T).pk); return ch || tk.reduce((b, e) => ((SHOOT_W[e.slot] || 1) * effRating(e, e.slot) > (SHOOT_W[b.slot] || 1) * effRating(b, b.slot) ? e : b), tk[0]); })() : null;
-  const [pen, setPen] = useState({ dir: null, high: false, dive: null, taker: autoTaker && attack ? autoTaker.id : null });
-  const routines = (sp.routines || []).filter((r) => r.kind === ask.kind);
-  const [r, setR] = useState(() => ({ ...(routines[0] ? routines[0] : basicRoutine(sp, ask.kind)), kind: ask.kind, fkType: ask.kind === 'fk' ? ((routines[0] && routines[0].fkType) || 'strela') : undefined, aim: (routines[0] && routines[0].aim) || 'kolem', deliv: (routines[0] && routines[0].deliv) || basicRoutine(sp, ask.kind).deliv || 'vysoky', zone: (routines[0] && routines[0].zone) || basicRoutine(sp, ask.kind).zone || 'zadni', swing: (routines[0] && routines[0].swing) || 'ven' }));
-  const set = (patch) => setR((c) => ({ ...c, ...patch }));
-  const used = match.spUse || {};
-  const go = (choice) => onDecide({ ...choice, stop });
-  const title = isPen ? (attack ? `Penalta pro nás! (${match.minute}. min)` : `Penalta proti nám (${match.minute}. min)`) : ask.kind === 'fk' ? `Přímý kop pro nás (${match.minute}. min)` : `Rohový kop pro nás (${match.minute}. min)`;
-  const shooter = !attack && isPen ? autoTaker : null;
-  const ownGk = active(U).find((e) => e.slot === 'BR');
-  const pref = shooter ? penPref(shooter) : null;
-  const ukey = !isPen ? `${us}:${ask.kind}:${r.kind === 'fk' ? r.fkType || '' : ''}:${r.zone}:${r.deliv}:${r.aim || ''}` : null;
-  const seen = ukey ? used[ukey] || 0 : 0;
-  if (asking) {
-    return (
-      <div className="fixed inset-0 z-[96] flex items-center justify-center bg-black/60 p-2 text-sm backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={title} data-spprompt>
-        <div className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'rgba(11,15,23,.98)' }}>
-          <div className="flex items-center gap-3 px-4 py-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-500/15 text-amber-300">{isPen ? <Target className="h-5 w-5" /> : <Flag className="h-5 w-5" />}</span>
-            <div className="min-w-0 leading-tight"><div className="fm-display text-lg font-bold text-white">{title}</div><div className="text-sm text-slate-300">Chceš hráčům poradit, jak to zahrát?</div></div>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-2.5">
-            <label className="flex items-center gap-2 text-xs text-slate-400"><input type="checkbox" checked={stop} onChange={(e) => setStop(e.target.checked)} className="h-4 w-4 accent-emerald-500" />V tomto zápase se už neptat</label>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => go({})} className={btnGhost}>Nechat na hráčích</button>
-              <button type="button" disabled={stop} onClick={() => setAsking(false)} className={btnPrimary}><Hand className="h-4 w-4" />Radit</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const isPen = ask.kind === 'pen'; const fk = ask.kind === 'fk';
+  const field = active(T).filter((e) => e.slot !== 'BR' && !e.injured);
+  const score = (e) => (isPen ? spPenScore(AT(e)) : fk ? spShotScore(AT(e)) : spCrossScore(AT(e)));
+  const top = [...field].sort((a, b) => score(b) - score(a)).slice(0, 3);
+  const set = field.find((e) => e.id === (isPen ? setpOf(T).pk : fk ? sp.fkt : sp.ck))
+    || (isPen ? field.reduce((b, e) => (!b || (SHOOT_W[e.slot] || 1) * effRating(e, e.slot) > (SHOOT_W[b.slot] || 1) * effRating(b, b.slot) ? e : b), null) : null); // stejný výběr jako resolvePenalty
+  const takers = set && !top.includes(set) ? [set, ...top.slice(0, 2)] : top;
+  const [taker, setTaker] = useState((set || top[0] || {}).id || null);
+  const routines = isPen ? [] : (sp.routines || []).filter((r) => r.kind === ask.kind);
+  const pref = isPen && !attack && set ? penPref(set) : null;
+  const go = (choice) => onDecide({ taker, ...choice });
+  const used = (type, zone, aim) => Object.entries(match.spUse || {}).reduce((t, [k, n]) => { const p = k.split(':'); return t + (p[0] === us && p[1] === ask.kind && p[2] === type && (aim ? p[5] === aim : p[3] === zone) ? n : 0); }, 0);
+  const zone = (k, type) => { const q = SP_PLAY[k]; go({ zone: q.zone || k, deliv: q.deliv, swing: q.swing, fkType: type || undefined }); };
+  const title = isPen ? (attack ? 'Penalta' : 'Penalta proti nám') : fk ? 'Přímý kop' : 'Roh';
+  const kits = kitColors(match.homeId, match.awayId);
+  const mine = kits[ask.side]; const opp = kits[other(ask.side)];
+  const club = CLUB_BY_ID[ask.side === 'home' ? match.homeId : match.awayId];
+  const gkKit = [kits.gk[other(ask.side)], '#0f172a'];
+  const spot = (k) => ({ predni: [58, 55], stred: [100, 56], zadni: [142, 55], penalta: [100, 76], hranice: [100, 103] }[k]);
   return (
-    <div className="fixed inset-0 z-[96] flex items-center justify-center bg-black/70 p-2 text-sm backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={title} data-spdecision>
-      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'rgba(11,15,23,.98)' }}>
-        <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-500/15 text-amber-300">{isPen ? <Target className="h-5 w-5" /> : <Flag className="h-5 w-5" />}</span>
-          <div className="min-w-0 flex-1 leading-tight"><div className="fm-display text-lg font-bold text-white">{title}</div><div className="text-xs text-slate-400">{T.nick} {match.score.home}:{match.score.away} {O.nick}, rozhodni, jak se to zahraje</div></div>
-        </header>
-        <div className="fm-scroll min-h-0 flex-1 overflow-y-auto p-4">
-          {isPen && attack && (
-            <div className="space-y-3">
-              <label className="block max-w-xs"><span className="mb-0.5 block text-xs font-semibold text-slate-400">Kdo kope</span>
-                <select value={pen.taker || ''} onChange={(e) => setPen((c) => ({ ...c, taker: e.target.value }))} className="w-full rounded-md border border-white/15 bg-slate-950 px-2 py-1.5 text-sm text-white">
-                  {field.map((e) => <option key={e.id} value={e.id}>{e.name} – {attr50(spPenScore(AT(e)))}{e.fitness < 50 ? ' (unavený)' : ''}</option>)}
-                </select>
-              </label>
-              <GoalPicker mode="shot" value={pen} onPick={(v) => setPen((c) => ({ ...c, ...v }))} />
-              <p className="text-xs text-slate-500">Po zemi k tyči je jistota, když brankář skočí jinam. Nahoru se hůř chytá, ale častěji letí vedle. Doprostřed vyjde, když brankář skočí, ale když zůstane stát, je to snadný zákrok.</p>
-            </div>
-          )}
-          {isPen && !attack && (
-            <div className="space-y-3">
-              <p className="text-slate-300">Kope <b className="text-white">{shooter ? shooter.name : 'soupeř'}</b>, chytá <b className="text-white">{ownGk ? ownGk.name : 'náš brankář'}</b>.{pref ? <> Podle videa nejčastěji kope <b className="text-amber-200">{pref === 'C' ? 'doprostřed' : pref === 'L' ? 'vlevo' : 'vpravo'}</b> (z jeho pohledu).</> : null}</p>
-              <GoalPicker mode="dive" value={pen} onPick={(v) => setPen((c) => ({ ...c, ...v }))} />
-            </div>
-          )}
-          {!isPen && (
-            <div className="space-y-3">
-              {routines.length > 0 && (
-                <div>
-                  <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Nacvičené varianty</div>
-                  <div className="flex flex-wrap gap-1">{routines.map((x) => <button key={x.id} type="button" onClick={() => setR({ ...x })} className={`rounded-md px-2 py-1 text-xs font-semibold ${r.id === x.id ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{x.name}</button>)}</div>
-                </div>
-              )}
-              <RoutineForm r={r} set={(patch) => set({ ...patch, id: null })} list={field} />
-              {seen > 0 && <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200"><Info className="h-3.5 w-3.5 shrink-0" />Tuhle variantu jsme dnes hráli už {seen}×, soupeř ji čeká a brání ji líp.</div>}
-            </div>
-          )}
-        </div>
-        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-2.5">
-          <label className="flex items-center gap-2 text-xs text-slate-400"><input type="checkbox" checked={stop} onChange={(e) => setStop(e.target.checked)} className="h-4 w-4 accent-emerald-500" />V tomto zápase se už neptat</label>
-          <div className="flex gap-2">
-            <button type="button" onClick={() => go({})} className={btnGhost}>Nech to na hráčích</button>
-            {isPen ? (
-              <button type="button" disabled={attack ? !pen.dir : !pen.dive} onClick={() => go(attack ? { dir: pen.dir, high: pen.high, taker: pen.taker } : { dive: pen.dive })} className={btnPrimary}><Check className="h-4 w-4" />{attack ? 'Kopnout' : 'Chytat'}</button>
-            ) : (
-              <button type="button" onClick={() => go({ deliv: r.deliv, zone: r.zone, swing: r.swing, fkType: r.fkType, aim: r.aim, taker: r.taker, target: r.target, blocker: r.blocker, edge: r.edge })} className={btnPrimary}><Check className="h-4 w-4" />Zahrát</button>
-            )}
+    <div className="fixed inset-0 z-[96] flex items-center justify-center bg-black/60 p-2 text-sm" role="dialog" aria-modal="true" aria-label={title} data-spdecision>
+      <div className="fm-card fm-scroll max-h-[96vh] w-full max-w-3xl overflow-y-auto">
+        <header className="fm-card-hero flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" style={{ border: 0 }}>
+          <div className="relative flex items-center gap-3">
+            {club && <ClubBadge club={club} size="md" />}
+            <div><div className="fm-display text-3xl font-bold uppercase italic leading-none text-white">{title}</div><div className="mt-1 text-slate-300">{match.minute}. minuta, {match.score.home}:{match.score.away}</div></div>
           </div>
+          {attack && (
+            <div className="relative grid w-full grid-cols-3 gap-1.5 sm:ml-auto sm:w-auto" role="radiogroup" aria-label="Kdo kope">
+              {takers.map((e) => <button key={e.id} type="button" role="radio" aria-checked={taker === e.id} onClick={() => setTaker(e.id)} className={`fm-pick flex min-w-0 items-center justify-between gap-2 px-3 py-1.5 sm:min-w-[104px] ${taker === e.id ? 'fm-pick-on' : ''}`}><span className="truncate font-semibold text-white">{surname(e.name)}</span><b className="fm-display text-xl leading-none" style={{ color: taker === e.id ? 'var(--acc)' : '#cbd5e1' }}>{attr50(score(e))}</b></button>)}
+            </div>
+          )}
+          {pref && <div className="relative ml-auto flex items-center gap-2 text-slate-200"><span className="h-3.5 w-3.5 border-2 border-amber-400" />{surname(set.name)} sem kope nejčastěji</div>}
+        </header>
+        {isPen ? (
+          <SpScene H={112} line={82} gx={28} gw={144} gh={66} box={false}>
+            <SpMan x={100} y={83} h={50} kit={gkKit} keeper />
+            {attack
+              ? [['L', true, 46, 32, 'Vlevo nahoru'], ['C', false, 100, 32, 'Doprostřed'], ['R', true, 154, 32, 'Vpravo nahoru'], ['L', false, 46, 66, 'Vlevo dolů'], ['R', false, 154, 66, 'Vpravo dolů']].map(([dir, high, x, y, l]) => <SpSpot key={l} kind="aim" r={10} x={x} y={y} label={l} from={[100, 102]} onPick={() => go({ dir, high })} />)
+              : [['L', 50, 'Skočit vlevo'], ['C', 100, 'Zůstat stát'], ['R', 150, 'Skočit vpravo']].map(([dive, x, l]) => <SpSpot key={dive} kind="aim" r={13} x={x} y={52} hot={pref === dive} label={l} onPick={() => onDecide({ dive })} />)}
+            <SpBall x={100} y={102} r={3} />
+          </SpScene>
+        ) : (
+          <SpScene H={fk ? 136 : 121} line={fk ? 58 : 44} gx={fk ? 52 : 70} gw={fk ? 96 : 60} gh={fk ? 42 : 27}>
+            <SpMan x={fk ? 124 : 100} y={fk ? 59 : 45} h={fk ? 31 : 21} kit={gkKit} keeper />
+            {fk && (
+              <>
+                {[0, 1, 2, 3].map((i) => <SpMan key={i} x={70 + i * 9} y={60} h={25} kit={opp} />)}
+                {[['kolem', 60.5, 30, 'Kolem zdi'], ['pres', 84, 25, 'Přes zeď'], ['pod', 84, 53, 'Pod zeď'], ['brankar', 140, 30, 'K brankáři']].map(([aim, x, y, l]) => <SpSpot key={aim} kind="aim" r={5.5} x={x} y={y} label={l} from={[88, 122]} used={used('strela', null, aim)} onPick={() => go({ fkType: 'strela', aim })} />)}
+              </>
+            )}
+            {Object.entries(SP_ZONE).filter(([k]) => !fk || k !== 'hranice').map(([k, z]) => { const [x, y] = spot(k); return <SpSpot key={k} x={fk && k === 'predni' ? 38 : fk && k === 'zadni' ? 162 : x} y={y + (fk ? 16 : 0)} label={{ penalta: 'Puntík', hranice: 'Před vápno' }[k] || z.label} from={fk ? [88, 122] : [12, 47]} used={used(fk ? 'centr' : '', k)} onPick={() => zone(k, fk ? 'centr' : null)} />; })}
+            {fk
+              ? <><SpMan x={76} y={128} h={30} kit={mine} /><SpBall x={88} y={123} r={2.6} /><SpSpot x={132} y={118} label="Nakrátko" from={[88, 122]} used={used('nakratko', 'hranice')} onPick={() => go({ fkType: 'nakratko', zone: 'hranice' })} /></>
+              : <><path d="M4 45 V28 l9 3 l-9 3" fill="#fbbf24" stroke="#fff" strokeWidth="0.9" pointerEvents="none" /><SpBall x={12} y={47} /><SpSpot x={24} y={72} label="Nakrátko" from={[12, 47]} used={used('', 'penalta')} onPick={() => zone('kratce')} /></>}
+          </SpScene>
+        )}
+        <footer className="fm-dock flex flex-wrap items-stretch justify-end">
+          <div className="mr-auto flex flex-wrap items-center gap-1.5 px-3 py-2">
+            {routines.map((r) => <button key={r.id} type="button" onClick={() => onDecide({ deliv: r.deliv, zone: r.zone, swing: r.swing, fkType: r.fkType, aim: r.aim, taker: r.taker || taker, target: r.target, blocker: r.blocker, edge: r.edge })} className="fm-pick px-3 py-1.5 font-semibold text-white">{r.name}</button>)}
+            <button type="button" onClick={() => onDecide({ stop: true })} className="px-2 py-1.5 text-slate-300 hover:text-white">Dnes už se neptat</button>
+          </div>
+          <button type="button" onClick={() => onDecide({})} className="fm-go">Nechat na hráčích</button>
         </footer>
       </div>
     </div>
@@ -15978,7 +16011,7 @@ function MatchReportDialog({ match, onClose }) {
             <StatCompare label="Střely na branku" h={st.home.onTarget} a={st.away.onTarget} />
             <div>
               <div className="flex items-center justify-between text-sm"><span className="w-12 font-bold tabular-nums text-white">{(st.home.xg || 0).toFixed(2).replace('.', ',')}</span><span className="text-xs text-slate-400">Očekávané góly (xG)</span><span className="w-12 text-right font-bold tabular-nums text-white">{(st.away.xg || 0).toFixed(2).replace('.', ',')}</span></div>
-              <div className="mt-1 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full bg-emerald-400" style={{ width: `${((st.home.xg || 0) / ((st.home.xg || 0) + (st.away.xg || 0) || 1)) * 100}%` }} /><div className="h-full flex-1 bg-sky-400" /></div>
+              <div className="mt-1 flex h-1.5 gap-0.5 overflow-hidden bg-slate-800"><div className="h-full bg-emerald-400" style={{ width: `${((st.home.xg || 0) / ((st.home.xg || 0) + (st.away.xg || 0) || 1)) * 100}%` }} /><div className="h-full flex-1 bg-sky-400" /></div>
             </div>
             <StatCompare label="Rohy" h={st.home.corners} a={st.away.corners} />
             <StatCompare label="Fauly" h={st.home.fouls} a={st.away.fouls} />
@@ -16257,7 +16290,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
                 </div>
               )}
               {note3d && <div className="pointer-events-auto flex max-w-lg items-start gap-2 rounded-xl bg-slate-950/85 px-3 py-2 text-xs text-amber-200 ring-1 ring-amber-500/40">{note3d}<button type="button" onClick={() => setNote3d(null)} aria-label="Zavřít"><X className="h-3.5 w-3.5" /></button></div>}
-              {live && !running && !drawer && <span className="rounded-full bg-amber-400/95 px-3 py-1 text-xs font-bold text-slate-950 shadow">POZASTAVENO</span>}
+              {live && !running && !drawer && <span className=" bg-amber-400/95 px-3 py-1 text-xs font-bold text-slate-950 shadow">POZASTAVENO</span>}
             </div>
             <TvCaption cap={cap} />
             {!clean && <div className="flex flex-col gap-1.5 xl:flex-row xl:items-stretch xl:gap-2">
@@ -16557,7 +16590,7 @@ function AHelpScreen({ game, act, locked }) {
         </div>
         <div className="w-full sm:w-64">
           <div className="flex justify-between text-xs"><span className="text-slate-400">Vztah s trenérem A-týmu</span><b className="tabular-nums text-white">{rel}/100</b></div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full ${relTone}`} style={{ width: `${rel}%` }} /></div>
+          <div className="mt-1 h-2 overflow-hidden  bg-white/10"><div className={`h-full  ${relTone}`} style={{ width: `${rel}%` }} /></div>
         </div>
       </section>
       <section className={`${cardCls} p-4`}>
@@ -16895,7 +16928,7 @@ function StatsScreen({ game }) {
                       <button key={D.k} type="button" onClick={() => setStatK(D.k)} aria-pressed={statK === D.k} className={`grid w-full grid-cols-12 items-center gap-2 px-1.5 py-1.5 text-left text-sm hover:bg-white/[0.04] ${statK === D.k ? 'bg-white/[0.06]' : ''}`}>
                         <span className="col-span-5 truncate text-slate-200">{D.l}</span>
                         <span className="col-span-2 text-right font-bold tabular-nums text-white">{fmtStat(D, r.v)}</span>
-                        <span className="col-span-3"><span className="block h-1.5 overflow-hidden rounded-full bg-white/10"><i className={`block h-full rounded-full ${(D.hi ? w >= 66 : w <= 34) ? 'bg-emerald-400' : (D.hi ? w <= 34 : w >= 66) ? 'bg-rose-400' : 'bg-sky-400'}`} style={{ width: `${Math.max(4, w)}%` }} /></span><span className="mt-0.5 block text-[11px] text-slate-500">průměr {fmtStat(D, avgOf(D.k))}</span></span>
+                        <span className="col-span-3"><span className="block h-1.5 overflow-hidden  bg-white/10"><i className={`block h-full  ${(D.hi ? w >= 66 : w <= 34) ? 'bg-emerald-400' : (D.hi ? w <= 34 : w >= 66) ? 'bg-rose-400' : 'bg-sky-400'}`} style={{ width: `${Math.max(4, w)}%` }} /></span><span className="mt-0.5 block text-[11px] text-slate-500">průměr {fmtStat(D, avgOf(D.k))}</span></span>
                         <span className="col-span-2 text-right"><span className={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold tabular-nums ring-1 ${tone(r.rank)}`}>{r.rank}. z {n}</span></span>
                       </button>
                     );
@@ -16914,7 +16947,7 @@ function StatsScreen({ game }) {
                     <span className="w-6 text-right tabular-nums text-slate-500">{x.rank}.</span>
                     <ClubBadge club={CLUB_BY_ID[x.id]} size="sm" />
                     <span className={`min-w-0 flex-1 truncate ${me ? 'font-bold text-white' : 'text-slate-200'}`}>{CLUB_BY_ID[x.id].name}</span>
-                    <span className="hidden w-20 sm:block"><span className="block h-1.5 overflow-hidden rounded-full bg-white/10"><i className="block h-full rounded-full bg-sky-400" style={{ width: `${Math.max(4, w)}%` }} /></span></span>
+                    <span className="hidden w-20 sm:block"><span className="block h-1.5 overflow-hidden  bg-white/10"><i className="block h-full  bg-sky-400" style={{ width: `${Math.max(4, w)}%` }} /></span></span>
                     <span className="w-16 text-right font-bold tabular-nums text-white">{fmtStat(statD, x.v)}</span>
                   </button>
                 </li>
@@ -17219,7 +17252,7 @@ function CupTable({ game, k, onClub }) {
             const zone = r.pos <= 8 ? 'bg-emerald-400' : r.pos <= 24 ? 'bg-sky-400' : 'bg-rose-500';
             return (
               <tr key={r.id} onClick={() => onClub(r.id)} className={`cursor-pointer ${me ? 'bg-emerald-500/10' : cz ? 'bg-sky-500/5 hover:bg-slate-800/40' : 'hover:bg-slate-800/40'}`}>
-                <td className={tdCls}><div className="flex items-center gap-2"><span className={`h-5 w-1 rounded-full ${zone}`} /><span className="tabular-nums text-slate-300">{r.pos}.</span></div></td>
+                <td className={tdCls}><div className="flex items-center gap-2"><span className={`h-5 w-1  ${zone}`} /><span className="tabular-nums text-slate-300">{r.pos}.</span></div></td>
                 <td className={`${tdCls} w-full max-w-0`}><div className="flex min-w-0 items-center gap-2"><ClubBadge club={c} size="sm" /><span className={`truncate ${me ? 'font-bold text-white' : cz ? 'font-semibold text-sky-200' : 'text-slate-200'}`}>{c.name}</span><span className="hidden shrink-0 text-xs text-slate-500 sm:inline">{c.country || 'CZE'}</span></div></td>
                 <td className={`${tdCls} text-right tabular-nums text-slate-400`}>{r.p}</td>
                 <td className={`${tdCls} hidden whitespace-nowrap text-right tabular-nums text-slate-400 sm:table-cell`}>{r.w}-{r.d}-{r.l}</td>
@@ -17460,9 +17493,9 @@ function EuroScreen({ game, act }) {
               <SectionTitle icon={Trophy} right={<span className="text-xs text-slate-400">{E.md >= Cdef.lp ? 'konečné pořadí' : `${E.md}/${Cdef.lp} kol`}</span>}>{Cdef.short}, ligová fáze</SectionTitle>
               <CupTable game={game} k={sel} onClub={setClubOpen} />
               <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-400">
-                <span className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-full bg-emerald-400" />1.–8. přímo do osmifinále</span>
-                <span className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-full bg-sky-400" />9.–24. play-off</span>
-                <span className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-full bg-rose-500" />25.–36. konec</span>
+                <span className="flex items-center gap-1.5"><span className="h-3 w-1  bg-emerald-400" />1.–8. přímo do osmifinále</span>
+                <span className="flex items-center gap-1.5"><span className="h-3 w-1  bg-sky-400" />9.–24. play-off</span>
+                <span className="flex items-center gap-1.5"><span className="h-3 w-1  bg-rose-500" />25.–36. konec</span>
               </div>
             </section>
             <div className="min-w-0 space-y-4">
@@ -17595,7 +17628,7 @@ function LeagueScreen({ game, table: userTable, act }) {
                   const me = r.id === game.clubId;
                   return (
                     <tr key={r.id} onClick={() => setClubOpen(r.id)} className={`cursor-pointer ${me ? 'bg-emerald-500/10' : 'hover:bg-slate-800/40'}`}>
-                      <td className={tdCls}><div className="flex items-center gap-2"><span className={`h-5 w-1 rounded-full ${zone(r.pos)}`} /><span className="tabular-nums text-slate-300">{r.pos}.</span></div></td>
+                      <td className={tdCls}><div className="flex items-center gap-2"><span className={`h-5 w-1  ${zone(r.pos)}`} /><span className="tabular-nums text-slate-300">{r.pos}.</span></div></td>
                       <td className={tdCls}><div className="flex items-center gap-2"><ClubBadge club={c} size="sm" /><span className={`truncate ${me ? 'font-bold text-white' : 'text-slate-200'}`}>{c.name}</span></div></td>
                       <td className={`${tdCls} text-right tabular-nums text-slate-400`}>{r.p}</td>
                       <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{r.w}</td>
@@ -17614,11 +17647,11 @@ function LeagueScreen({ game, table: userTable, act }) {
           <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-400">
             {L.tier === 1 ? (
               <>
-                <span className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-full bg-amber-400" />Mistr ligy</span>
-                {euroN > 0 && <span className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-full bg-sky-400" />Evropské poháry</span>}
+                <span className="flex items-center gap-1.5"><span className="h-3 w-1  bg-amber-400" />Mistr ligy</span>
+                {euroN > 0 && <span className="flex items-center gap-1.5"><span className="h-3 w-1  bg-sky-400" />Evropské poháry</span>}
               </>
-            ) : <span className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-full bg-fuchsia-400" />Postup{RESERVE_PARENT && table.some((r) => RESERVE_PARENT[r.id]) ? ' (rezervy nemohou postoupit do soutěže svého A-týmu)' : ''}</span>}
-            {rel > 0 ? <span className="flex items-center gap-1.5"><span className="h-3 w-1 rounded-full bg-rose-500" />Sestupové pásmo{L.tier >= 3 && L.country === 'CZE' ? ' (počet sestupujících se řídí postupy a sestupy z vyšších soutěží)' : ''}</span> : <span>{LEAGUE_DEFS.some((x) => x.upTo === L.pool) ? 'Bez sestupu (uzavřená soutěž)' : 'Bez sestupu – nejnižší soutěž této země ve hře'}</span>}
+            ) : <span className="flex items-center gap-1.5"><span className="h-3 w-1  bg-fuchsia-400" />Postup{RESERVE_PARENT && table.some((r) => RESERVE_PARENT[r.id]) ? ' (rezervy nemohou postoupit do soutěže svého A-týmu)' : ''}</span>}
+            {rel > 0 ? <span className="flex items-center gap-1.5"><span className="h-3 w-1  bg-rose-500" />Sestupové pásmo{L.tier >= 3 && L.country === 'CZE' ? ' (počet sestupujících se řídí postupy a sestupy z vyšších soutěží)' : ''}</span> : <span>{LEAGUE_DEFS.some((x) => x.upTo === L.pool) ? 'Bez sestupu (uzavřená soutěž)' : 'Bez sestupu – nejnižší soutěž této země ve hře'}</span>}
             <span className="text-slate-500">Kliknutím na klub zobrazíš jeho kádr.</span>
           </div>
         </section>
@@ -18389,7 +18422,7 @@ function PlayerSearchPanel({ game, act, locked, onOffer, onProfile, onLoad }) {
       {SHADOW.total > 0 && built < SHADOW.total && (
         <div className="mb-3 text-xs text-slate-400" data-shadow-progress="">
           <div className="mb-1">Načítám databázi všech hráčů… {Math.round((built / SHADOW.total) * 100)} %</div>
-          <div className="h-1 overflow-hidden rounded-full bg-white/10"><div className="fm-acc-bg h-full" style={{ width: `${(built / SHADOW.total) * 100}%` }} /></div>
+          <div className="h-1 overflow-hidden  bg-white/10"><div className="fm-acc-bg h-full" style={{ width: `${(built / SHADOW.total) * 100}%` }} /></div>
         </div>
       )}
       <div className="mb-2 flex flex-wrap gap-1 text-xs">

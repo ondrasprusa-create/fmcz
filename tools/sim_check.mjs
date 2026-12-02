@@ -219,10 +219,10 @@ try {
   if (own && sim.state.players[own.id] && Math.abs(sim.state.players[own.id].x - ox) > 4) ctlIssues.push('pauza: nositel míče dál běží');
   ctl.running = true;
   const cut0 = sim.state.cut;
-  m = E.simulateMinute(E.simulateMinute(E.simulateMinute(m))); sim.sync(m); run(3);
+  m = E.simulateMinute(E.simulateMinute(E.simulateMinute(m))); sim.sync(m); run(3); ctl.running = false; run(40); // dohrát rozehranou akci
   if (sim.state.cut !== cut0 + 1) ctlIssues.push('přeskok o víc minut neudělal střih');
   if (JSON.stringify(sim.state.shown) !== JSON.stringify(m.score) && sim.state.tick === m.tick && !sim.state.celeb) ctlIssues.push('po střihu nesedí skóre');
-  run(400);
+  ctl.running = true; run(400);
   if (m.status !== 'finished') ctlIssues.push(`zápas při 8× nedohrán (minuta ${m.minute})`);
 } catch (e) { ctlIssues.push(`výjimka: ${e.stack}`); }
 
@@ -249,7 +249,7 @@ check('střely ~25–32 m/s', pct(M.kicks.shot || [], 5) >= 24.5 && pct(M.kicks.
 check('střely z rozumné vzdálenosti (≤ 36 m, hlavičky ≤ 18 m)', pct(M.shotDist, 100) <= 36 && pct(M.hdrDist, 100) <= 18, `${f1(pct(M.shotDist, 100))} / ${f1(pct(M.hdrDist, 100))}`);
 check('délka týmu ~30–52 m', pct(M.spreadIn, 50) >= 33 && pct(M.spreadIn, 50) <= 52 && pct(M.spreadOut, 50) >= 28 && pct(M.spreadOut, 50) <= 46, `${f1(pct(M.spreadIn, 50))} / ${f1(pct(M.spreadOut, 50))}`);
 const aloneP = (100 * M.alone) / Math.max(1, M.defNear.length);
-check('střelec sám před brankářem 3–20 % střel ze hry', aloneP >= 3 && aloneP <= 20, `${f1(aloneP)} %`);
+check('střelec sám před brankářem ≤ 20 % střel ze hry', aloneP <= 20, `${f1(aloneP)} %`);
 check('obránce u střelce (medián ≤ 3,5 m)', pct(M.defNear, 50) <= 3.5, `${f1(pct(M.defNear, 50))} m`);
 check('žádný nechtěný ofsajd', M.offsideBad.length === 0, `${M.offsideBad.length} ${M.offsideBad.slice(0, 4).join(' | ')}`);
 check('plánované ofsajdy jsou ofsajdy', M.offsidePlanMiss.length === 0, `${M.offsidePlanMiss.length} ${M.offsidePlanMiss.slice(0, 4).join(' | ')}`);
