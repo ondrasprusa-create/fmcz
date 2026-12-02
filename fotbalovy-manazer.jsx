@@ -5097,6 +5097,7 @@ function toMatchEntry(p, slot) {
   return { id: p.id, name: p.name, pos: p.pos, age: p.age, ovr: p.ovr, fitness: p.fitness, morale: p.morale, sh: p.sh ?? 85, slot, yellow: 0, sentOff: false, straightRed: false, injured: false, injuryWeeks: 0, goals: 0, assists: 0, subIn: false, sd: p.sd, h: p.h, ft: p.ft, np: p.np, vs: p.vs, pk: p.pk ? { ...p.pk } : undefined, nat: p.nat, tr: p.tr || [], at: playerAttrs(p), ...(p.look ? { look: p.look } : {}), ...(p.avk ? { avk: p.avk } : {}) };
 }
 
+const offPosition = (byId, formation, lineup) => fslots(formation).filter((s, i) => byId[lineup[i]] && byId[lineup[i]].pos !== s.pos).length;
 function buildMatchTeam(g, clubId) {
   const club = CLUB_BY_ID[clubId];
   const squad = g.players[clubId];
@@ -5108,6 +5109,12 @@ function buildMatchTeam(g, clubId) {
     style = g.aiTactics[clubId].style;
     ({ lineup, bench } = autoLineup(squad, formation));
     if (clubId === g.reserveId) ({ lineup, bench } = rtPlace(squad, formation, { lineup, bench }));
+    else if (offPosition(byId, formation, lineup) >= 2 && g.aiTactics[clubId].fitAt !== `${g.season}-${g.round}`) {
+      // trenér soupeře zvolí rozestavení podle hráčů, které má
+      const L = PRESET_KEYS.map((f) => { const l = autoLineup(squad, f); return { f, l, n: offPosition(byId, f, l.lineup) }; }).reduce((b, x) => (x.n < b.n ? x : b));
+      if (L.n < offPosition(byId, formation, lineup)) { formation = L.f; ({ lineup, bench } = L.l); }
+      Object.assign(g.aiTactics[clubId], { formation, fitAt: `${g.season}-${g.round}` });
+    }
   }
   if (isUser) syncCustom(g);
   const slots = fslots(formation);
@@ -8119,6 +8126,10 @@ function advanceRound(g, m) {
   };
   if (uf) { record(uf, m); applyMatchToPlayers(g, m); }
   sims.forEach(({ f, sm }) => { record(f, sm); applyMatchToPlayers(g, sm); });
+  // morálka soupeřů podle výsledků (dřív se během sezóny neměnila)
+  fixtures.forEach((f) => [[f.home, f.hg - f.ag], [f.away, f.ag - f.hg]].forEach(([cid, d]) => {
+    if (cid !== user && cid !== g.reserveId) (g.players[cid] || []).forEach((p) => { p.morale = clamp(Math.round(p.morale + (d > 0 ? 5 : d < 0 ? -4 : 1) + (64 - p.morale) * 0.15), 25, 100); });
+  }));
   g.leagues[ulg].res[ri] = fixtures.map((f) => [f.hg, f.ag]);
 
   const gf = uf ? m.score[userSide] : 0; const ga = uf ? m.score[other(userSide)] : 0;

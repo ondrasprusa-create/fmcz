@@ -80,4 +80,13 @@ if (r.error) fail(r.error); else {
   const opp = g.leagues[E.userLeague(g)].clubs.find((c) => c !== cid && g.players[c]); g.players[opp].forEach((x) => { x.age = 18; x.pa = x.ovr + 20; x.apps = 10; x.tk = 0; }); const s0 = g.players[opp].reduce((t, x) => t + x.ovr, 0); E.developmentTick(g);
   if (!(g.players[opp].reduce((t, x) => t + x.ovr, 0) > s0)) fail('mladí soupeřů během sezóny nerostou');
 }
+// soupeři: morálka podle výsledků a rozestavení podle hráčů, které mají
+{
+  const c = E.createGame(cid, 'T'); const ids = c.leagues[E.userLeague(c)].clubs.filter((x) => x !== cid && c.players[x]); const avg = (id) => c.players[id].reduce((t, p) => t + p.morale, 0) / c.players[id].length;
+  for (let r = 0; r < 8; r++) { const f = c.fixtures[c.round].find((x) => x.home === cid || x.away === cid); E.advanceRound(c, f ? E.simulateToEnd(E.createMatch(c, f, true)) : null); }
+  const T = E.computeTable(c).filter((r) => ids.includes(r.id)); const top = (avg(T[0].id) + avg(T[1].id)) / 2; const low = (avg(T[T.length - 1].id) + avg(T[T.length - 2].id)) / 2;
+  if (!(top > low + 5)) fail(`morálka vedoucích soupeřů ${top.toFixed(0)} není vyšší než posledních ${low.toFixed(0)}`);
+  ids.forEach((o) => { c.players[o] = c.players[o].filter((p) => p.pos !== 'OBR').concat(c.players[o].filter((p) => p.pos === 'OBR').slice(0, 3)); c.aiTactics[o].formation = '5-3-2'; }); const off = ids.map((o) => E.createMatch(c, { id: 'f', home: cid, away: o }, true).teams.away.onPitch.filter((p) => p.pos !== p.slot).length);
+  if (off.reduce((a, b) => a + b, 0) / off.length > 1.2) fail(`soupeři se třemi obránci dál hrají na pět vzadu: ${off.join(',')}`);
+}
 console.log(errs ? `${errs} chyb` : 'OK – 0 chyb');

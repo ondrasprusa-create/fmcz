@@ -454,3 +454,5 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Dospělý kádr (A-tým a B-tým) roste tréninkem i v `developmentTick` pomaleji: od 6. úrovně níž ×0,5, 4.–5. úroveň ×0,75 (`amateurGrowthK`). Akademie a letní skok beze změny.
 - `developmentTick` platí i pro mladé soupeřů v naší soutěži, dřív rostli jen v létě.
 - Měření 9. úroveň, do 19 let za sezónu: výchozí trénink +4,0 → +1,7, tři tréninky s vysokou intenzitou +6,6 → +3,1. Výhry a tempo postupů zůstaly podobné.
+- Soupeři v naší lize mají morálku podle výsledků (`advanceRound`, dřív celou sezónu stejnou) a když by hráli se dvěma a víc hráči mimo pozici, trenér zvolí vhodnější rozestavení (`offPosition` v `buildMatchTeam`).
+- Rozbor uložené hry (8. úroveň, 14 výher ze 17): rozdíl dělá přestavba kádru (volní hráči, brankář 25 → 36), výhoda formy a aktivní řízení. Očekávané výhry 70 %, zbytek náhoda.
