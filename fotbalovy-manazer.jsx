@@ -3156,7 +3156,7 @@ function buyPlayer(g, entryId, opts = {}) {
   return { ok: `${p.name} je novou posilou týmu!` };
 }
 
-function sellPlayer(g, playerId, price, toClubId = null) {
+function sellPlayer(g, playerId, price, toClubId = null, terms = {}) {
   const tw = transferWindow(g);
   if (!tw.open) return { error: `Přestupní okno je zavřené. ${tw.text}` };
   const squad = g.players[g.clubId];
@@ -3181,6 +3181,10 @@ function sellPlayer(g, playerId, price, toClubId = null) {
   if (p.j) p.edu = g.clubId;
   if (edu) addMsg(g, 'finance', `Výchovné za odchovance: ${fmtMoney(edu)}`, `${p.name} vyrostl v naší mládeži. ${dest} doplácí výchovné ${fmtFull(edu)} a z jeho dalšího prodeje dostaneme 15 %.`);
   price += edu;
+  if (terms.sellOn && buyerId) p.ourCut = terms.sellOn;
+  const later = terms.split ? Math.round(price / 2) : 0; // druhá splátka od kupce přijde příští sezónu
+  if (later) g.receivables = [...(g.receivables || []), { amount: later, name: p.name, season: g.season + 1 }];
+  price -= later;
   g.balance += price;
   if (g.budget) g.budget.transfer += Math.round(price * 0.75);
   finAdd(g, 'tin', price);
@@ -3188,7 +3192,7 @@ function sellPlayer(g, playerId, price, toClubId = null) {
   g.inbox.forEach((m) => { if (m.offer && m.offer.playerId === playerId && m.offer.status === 'pending') m.offer.status = 'expired'; });
   g.market = g.market.filter((e) => e.player.id !== playerId);
   socialTransfer(g, p, 'out', price, dest);
-  addMsg(g, 'prestupy', `${p.name} odchází`, `${p.name} přestoupil do klubu ${dest}. Do pokladny přibylo ${fmtFull(price)}.${g.budget ? ` Přestupový rozpočet se navýšil o ${fmtFull(Math.round(price * 0.75))}.` : ''}`);
+  addMsg(g, 'prestupy', `${p.name} odchází`, `${p.name} přestoupil do klubu ${dest}. Do pokladny přibylo ${fmtFull(price)}.${later ? ` Druhou splátku ${fmtFull(later)} pošle kupec příští sezónu.` : ''}${terms.sellOn ? ` Z jeho dalšího prodeje dostaneme ${terms.sellOn} %.` : ''}${g.budget ? ` Přestupový rozpočet se navýšil o ${fmtFull(Math.round(price * 0.75))}.` : ''}`);
   return { ok: `${p.name} prodán za ${fmtMoney(price)}.` };
 }
 
@@ -3443,6 +3447,12 @@ function aiMovePlayer(g, p, from, to, fee) {
     const cut = roundMoney(fee * 0.15);
     g.balance += cut; finAdd(g, 'tin', cut);
     addMsg(g, 'finance', `Podíl z prodeje odchovance: ${fmtMoney(cut)}`, `${p.name} přestoupil z klubu ${CLUB_BY_ID[from] ? CLUB_BY_ID[from].name : 'svého klubu'} do ${CLUB_BY_ID[to] ? CLUB_BY_ID[to].name : 'nového klubu'} za ${fmtFull(fee)}. Jako jeho mateřský klub dostáváme 15 %.`);
+  }
+  if (p.ourCut && fee > 0 && from !== g.clubId) { // dohodnutý podíl z dalšího prodeje, platí jednou
+    const cut = roundMoney(fee * p.ourCut / 100);
+    g.balance += cut; finAdd(g, 'tin', cut);
+    addMsg(g, 'finance', `Podíl z dalšího prodeje: ${fmtMoney(cut)}`, `${p.name} přestoupil do ${CLUB_BY_ID[to] ? CLUB_BY_ID[to].name : 'nového klubu'} za ${fmtFull(fee)}. Podle dohody dostáváme ${p.ourCut} %.`);
+    delete p.ourCut;
   }
   if (from && g.players[from]) g.players[from] = g.players[from].filter((x) => x.id !== p.id);
   if (from === null) g.freeAgents = (g.freeAgents || []).filter((x) => x.id !== p.id);
@@ -4342,8 +4352,106 @@ function talkLeave(g, bidId) {
   return {};
 }
 
+/* Prodej v jednací místnosti: manažer kupujícího přidává k nejvyšší částce, kterou si klub může dovolit (T.max, hráč ji nevidí) */
+const SELL_TOP = { tvrdy: 1.18, ferovy: 1.35, chudy: 1.12 };
+const SELL_LINES = {
+  hello: ['Dobrý den. Za hráče {p} nabízíme {x}. Co vy na to?', 'Hráč {p} by se k nám hodil. Dáváme {x}.', 'Chceme hráče {p}. Naše nabídka je {x}.'],
+  insult: ['Za {o}? To je mimo realitu.', 'Tolik za něj nikdo nedá. To snad nemyslíte vážně.'],
+  counter: ['To je moc. Můžeme přidat na {x}.', 'Dobře, přidáme. {x} a plácneme si.', 'Posuneme se na {x}, víc to nejde.'],
+  stale: ['Chcete pořád skoro to samé. Takhle se nedohodneme.', 'Musíte slevit, jinak končíme.'],
+  accept: ['Platí, dohodnuto.', 'Dobře, beru to. {p} jde k nám.'],
+  insistNo: ['Na tom trvat nemůžete. Dáme {x}, víc ne.', 'Ne. Naše nabídka je {x}.'],
+  walk: ['Tohle nemá cenu. Končím.', 'Ztrácíme čas. Sbohem.'],
+};
+function sellSay(o, key, vars = {}) {
+  const arr = SELL_LINES[key];
+  let t = arr[(o.talk.log.length + (strHash(o.playerId) >>> 0)) % arr.length];
+  Object.entries(vars).forEach(([k, v]) => { t = t.split(`{${k}}`).join(v); });
+  o.talk.log.push({ who: 'them', t });
+}
+function sellCtx(g, msgId) {
+  const m = g.inbox.find((x) => x.id === msgId);
+  if (!m || !m.offer || m.offer.status !== 'pending') return { error: 'Nabídka už neplatí.' };
+  const p = g.players[g.clubId].find((x) => x.id === m.offer.playerId);
+  if (!p) return { error: 'Hráč už v kádru není.' };
+  return { m, o: m.offer, p };
+}
+const sellCost = (P, x) => x.amount * (x.split ? P.split : 1) * (1 + (x.sellOn || 0) / 100 * 0.4); // co nás požadavek stojí v očích kupce
+function sellTalkOpen(g, msgId) {
+  const c = sellCtx(g, msgId); if (c.error) return c;
+  const { m, o, p } = c;
+  m.read = true;
+  if (o.talk) return {};
+  const persona = talkPersona(o.clubId);
+  o.talk = { persona, mood: 100, rounds: 0, cur: o.amount, max: roundMoney(o.amount * SELL_TOP[persona] * rand(0.92, 1.08)), last: 0, log: [], mgr: talkPerson(`m:${o.clubId}`, clubNation(o.clubId)) };
+  sellSay(o, 'hello', { p: p.name, x: fmtFull(o.amount) });
+  return {};
+}
+function sellDeal(g, m, o, p, x) {
+  sellSay(o, 'accept', { p: p.name });
+  Object.assign(o, { amount: x.amount, split: !!x.split, sellOn: x.sellOn || 0 });
+  const r = sellPlayer(g, p.id, x.amount, o.clubId, { split: x.split, sellOn: x.sellOn });
+  if (r.error) return r;
+  o.status = 'accepted';
+  return r;
+}
+function sellTalkEnd(g, o) {
+  sellSay(o, 'walk');
+  o.status = 'withdrawn'; o.note = `${o.talk.mgr} odešel od stolu.`;
+  return { warn: `${o.talk.mgr} z klubu ${CLUB_BY_ID[o.clubId].name} odešel od jednacího stolu.` };
+}
+/* náš požadavek: { amount, split, sellOn } */
+function sellTalkAsk(g, msgId, x = {}) {
+  const c = sellCtx(g, msgId); if (c.error) return c;
+  const { m, o, p } = c; const T = o.talk;
+  if (!T) return { error: 'Jednání ještě nezačalo.' };
+  const P = TALK_PERSONA[T.persona] || TALK_PERSONA.ferovy;
+  const pro = proClub(g, g.clubId);
+  const ask = { amount: roundMoney(Math.max(0, x.amount || 0)), split: pro && !!x.split, sellOn: pro ? clamp(Math.round(x.sellOn || 0), 0, 30) : 0 };
+  const cost = sellCost(P, ask);
+  if (T.last && cost > T.last + 1) return { error: 'Nový požadavek nemůže být vyšší než předchozí.' };
+  talkMe(o, `Chci ${[fmtFull(ask.amount), ask.split ? 've dvou splátkách' : null, ask.sellOn ? `${ask.sellOn} % z dalšího prodeje` : null].filter(Boolean).join(', ')}.`);
+  T.rounds += 1;
+  const drop = T.last ? T.last - cost : Infinity;
+  T.last = cost;
+  if (cost <= T.cur * 1.005) return sellDeal(g, m, o, p, ask);
+  const r = cost / T.max;
+  const stale = T.rounds > 1 && drop <= T.max * 0.01;
+  if (r > 1.6) { T.mood -= 45; sellSay(o, 'insult', { o: fmtFull(ask.amount) }); }
+  else {
+    T.mood -= (r > 1.25 ? 22 : 10) + (stale ? 18 : 0);
+    T.cur = roundMoney(Math.min(T.max, T.cur + (cost - T.cur) * P.give));
+    if (r <= 1.03 && cost - T.cur <= T.max * 0.03) return sellDeal(g, m, o, p, ask);
+    if (stale) sellSay(o, 'stale');
+    sellSay(o, 'counter', { x: fmtFull(T.cur) });
+    o.amount = T.cur;
+  }
+  if (T.mood <= 0 || T.rounds >= TALK_MAX_ROUNDS) return sellTalkEnd(g, o);
+  return {};
+}
+function sellTalkInsist(g, msgId) {
+  const c = sellCtx(g, msgId); if (c.error) return c;
+  const { m, o, p } = c; const T = o.talk;
+  if (!T || !T.last) return { error: 'Nejdřív musíš něco požadovat.' };
+  const P = TALK_PERSONA[T.persona] || TALK_PERSONA.ferovy;
+  talkMe(o, 'Levněji ho nedám. Tohle je moje poslední cena.');
+  T.rounds += 1;
+  if (T.last <= T.max * 1.05 && rnd() < P.insist) return sellDeal(g, m, o, p, { amount: roundMoney(T.last), split: false, sellOn: 0 });
+  T.mood -= 30;
+  sellSay(o, 'insistNo', { x: fmtFull(T.cur) });
+  if (T.mood <= 0 || T.rounds >= TALK_MAX_ROUNDS) return sellTalkEnd(g, o);
+  return {};
+}
+
 /* splátky přestupů na začátku sezóny */
 function payInstallments(g) {
+  const inc = (g.receivables || []).filter((x) => x.season <= g.season);
+  if (inc.length) {
+    const sum = inc.reduce((s, x) => s + x.amount, 0);
+    g.balance += sum; finAdd(g, 'tin', sum);
+    g.receivables = g.receivables.filter((x) => x.season > g.season);
+    addMsg(g, 'finance', `Splátky za prodané hráče: ${fmtMoney(sum)}`, `Kupci poslali druhé splátky za: ${inc.map((x) => `${x.name} (${fmtMoney(x.amount)})`).join(', ')}.`);
+  }
   const due = (g.installments || []).filter((x) => x.season <= g.season);
   if (!due.length) return;
   const sum = due.reduce((s, x) => s + x.amount, 0);
@@ -6728,38 +6836,6 @@ function resolvePress(g, key, gf, ga) {
   g.players[g.clubId].forEach((p) => { p.morale = clamp(p.morale + mor, 5, 100); });
   g.board = clamp(g.board + board, 0, 100);
   addMsg(g, 'media', win || (!lose && pr.type === 'nolose') ? 'Média: slovo dodrženo' : 'Média připomínají vaše slova', `${txt}\n\nDůvěra vedení ${signed(board)}, morálka týmu ${signed(mor)}.`);
-}
-
-/* Vyjednávání o přestupní částce */
-function negotiateOffer(g, msgId, pct) {
-  const m = g.inbox.find((x) => x.id === msgId);
-  if (!m || !m.offer || m.offer.status !== 'pending') return { error: 'Nabídka už neplatí.' };
-  const o = m.offer;
-  if ((o.neg || 0) >= 2) return { error: 'Klub už o ceně dál jednat nechce.' };
-  const p = g.players[g.clubId].find((x) => x.id === o.playerId);
-  if (!p) return { error: 'Hráč už v kádru není.' };
-  m.read = true;
-  const buyer = CLUB_BY_ID[o.clubId];
-  const ask = Math.round((o.amount * (1 + pct)) / 10000) * 10000;
-  const r = ask / Math.max(10000, p.value);
-  const prob = clamp(1.6 - r * 0.72, 0.04, 0.9) * (o.neg ? 0.75 : 1);
-  o.neg = (o.neg || 0) + 1;
-  if (rnd() < prob) {
-    o.amount = ask; o.expDate = addDays(g.date, 3);
-    o.note = `${buyer.name} přistoupil na tvůj požadavek ${fmtFull(ask)}. Stačí prodej potvrdit.`;
-    return { ok: `${buyer.nick} souhlasí s částkou ${fmtMoney(ask)}.` };
-  }
-  if (rnd() < 0.55) {
-    const mid = Math.round((o.amount + ask) / 2 / 10000) * 10000;
-    if (mid > o.amount) {
-      o.amount = mid; o.neg = 2; o.expDate = addDays(g.date, 3);
-      o.note = `${buyer.name} tvůj požadavek odmítl, ale poslal protinávrh ${fmtFull(mid)}. Víc už nabídnout nechce.`;
-      return { ok: `Protinávrh od klubu ${buyer.nick}: ${fmtMoney(mid)}.` };
-    }
-  }
-  o.status = 'withdrawn';
-  o.note = `${buyer.name} považuje požadavek za přehnaný a od jednání odstoupil.`;
-  return { ok: `${buyer.nick} od jednání odstoupil.` };
 }
 
 /* Simulace jednoho dne */
@@ -10152,10 +10228,10 @@ function MedView({ game, med }) {
 
 function OfferView({ game, m, onOffer, onNegotiate }) {
   const o = m.offer;
+  const [room, setRoom] = useState(false);
   const p = game.players[game.clubId].find((x) => x.id === o.playerId);
   const buyer = CLUB_BY_ID[o.clubId];
   const st = { accepted: 'Nabídka přijata, hráč odešel.', declined: 'Nabídku jsi odmítl.', expired: 'Nabídka vypršela.', withdrawn: 'Klub od jednání odstoupil.' };
-  const round10k = (v) => Math.round(v / 10000) * 10000;
   return (
     <div className="mt-5 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4">
       <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -10173,16 +10249,81 @@ function OfferView({ game, m, onOffer, onNegotiate }) {
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => onOffer(m.id, true)} className={btnPrimary}><Check className="h-4 w-4" />Přijmout {fmtMoney(o.amount)}</button>
             <button type="button" onClick={() => onOffer(m.id, false)} className={btnGhost}><X className="h-4 w-4" />Odmítnout</button>
+            <button type="button" onClick={() => { onNegotiate((g) => sellTalkOpen(g, m.id)); setRoom(true); }} className={btnGhost}><Handshake className="h-4 w-4" />{o.talk ? 'Pokračovat v jednání' : 'Jednat'}</button>
           </div>
-          {(o.neg || 0) < 2 && (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="flex items-center gap-1 font-semibold text-amber-200"><Handshake className="h-4 w-4" />Vyjednat vyšší částku:</span>
-              {[0.1, 0.25, 0.5].map((x) => <button key={x} type="button" onClick={() => onNegotiate(m.id, x)} className="rounded-lg border border-amber-400/40 px-2.5 py-1 text-xs font-semibold text-amber-100 hover:bg-amber-400/15">+{Math.round(x * 100)} % ({fmtMoney(round10k(o.amount * (1 + x)))})</button>)}
+        </div>
+      ) : <span className="text-sm font-semibold text-slate-300">{st[o.status] || ''}</span>}
+      {room && <SellTalkRoom game={game} m={m} act={onNegotiate} onClose={() => setRoom(false)} />}
+    </div>
+  );
+}
+
+/* Jednací místnost pro prodej: manažer kupujícího přidává, my slevujeme z požadavku */
+function SellTalkRoom({ game, m, act, onClose }) {
+  const o = m.offer; const T = o.talk;
+  const p = game.players[game.clubId].find((x) => x.id === o.playerId) || (T && { name: '' });
+  const buyer = CLUB_BY_ID[o.clubId];
+  const pro = proClub(game, game.clubId);
+  const logRef = useRef(null);
+  const [amount, setAmount] = useState(() => roundMoney((T ? T.cur : o.amount) * 1.3));
+  const [split, setSplit] = useState(false);
+  const [sellOn, setSellOn] = useState(0);
+  const n = T ? T.log.length : 0;
+  useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; }, [n]);
+  if (!T) return null;
+  const live = o.status === 'pending';
+  const P = TALK_PERSONA[T.persona];
+  const mood = clamp(T.mood, 0, 100);
+  return (
+    <Modal title={`Jednací místnost: ${p ? p.name : ''}`} onClose={onClose} wide actions={(
+      <>
+        <button type="button" onClick={onClose} className={live ? btnGhost : btnPrimary}>Zavřít</button>
+        {live && <button type="button" onClick={() => act((g) => respondOffer(g, m.id, true))} className={btnGhost}><Check className="h-4 w-4" />Přijmout {fmtMoney(o.amount)}</button>}
+        {live && <button type="button" disabled={!T.last} onClick={() => act((g) => sellTalkInsist(g, m.id))} className={btnGhost}>Trvám na ceně</button>}
+        {live && <button type="button" onClick={() => act((g) => sellTalkAsk(g, m.id, { amount, split, sellOn }))} className={btnPrimary}><Handshake className="h-4 w-4" />Požadovat</button>}
+      </>
+    )}>
+      <div className="space-y-3" data-sell-room="">
+        <div className="flex flex-wrap items-center gap-3">
+          {buyer && <ClubBadge club={buyer} size="md" />}
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-semibold text-white">{T.mgr}</div>
+            <div className="truncate text-xs text-slate-400">{buyer ? buyer.name : ''}{P ? `, ${P.label.toLowerCase()}` : ''}</div>
+          </div>
+          {live && (
+            <div className="w-40">
+              <div className="mb-1 flex justify-between text-xs text-slate-400"><span>Trpělivost</span><span>{Math.round(mood)} %</span></div>
+              <div className="h-2 bg-white/10"><div className={`h-2 ${mood > 60 ? 'bg-emerald-400' : mood > 30 ? 'bg-amber-400' : 'bg-rose-500'}`} style={{ width: `${mood}%` }} /></div>
             </div>
           )}
         </div>
-      ) : <span className="text-sm font-semibold text-slate-300">{st[o.status] || ''}</span>}
-    </div>
+        <div ref={logRef} className="max-h-72 min-h-[10rem] space-y-2 overflow-y-auto bg-black/25 p-3" aria-live="polite">
+          {T.log.map((x, i) => (
+            <div key={i} className={`flex ${x.who === 'me' ? 'justify-end' : 'justify-start'}`}>
+              <div className={`max-w-[80%] px-3 py-2 text-sm ${x.who === 'me' ? 'fm-acc-soft' : 'fm-card text-slate-100'}`}>
+                <div className="mb-0.5 text-[11px] font-semibold text-slate-400">{x.who === 'me' ? 'Ty' : T.mgr}</div>
+                {x.t}
+              </div>
+            </div>
+          ))}
+          {!live && <div className="text-center text-xs font-semibold uppercase tracking-wide fm-acc">{o.status === 'accepted' ? 'Hráč prodán' : 'Jednání skončilo'}</div>}
+        </div>
+        {live && (
+          <div className="space-y-3">
+            <div>
+              <div className="mb-1.5 flex justify-between text-xs"><span className="font-semibold text-slate-300">Požadovaná částka</span><span className="text-slate-400">Nabízejí {fmtMoney(o.amount)}, hodnota hráče {fmtMoney(p.value || 0)}</span></div>
+              <MoneySlider value={amount} onChange={setAmount} lo={o.amount} hi={roundMoney(Math.max(o.amount * 2.5, (p.value || 0) * 2))} label="Požadovaná částka" />
+            </div>
+            {pro && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex items-center gap-2 text-sm text-slate-200"><input type="checkbox" checked={split} onChange={(x) => setSplit(x.target.checked)} />Ve dvou splátkách</label>
+                <Segmented options={[0, 10, 20].map((v) => ({ value: v, label: v ? `${v} % z prodeje` : 'Bez podílu' }))} value={sellOn} onChange={setSellOn} />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }
 
@@ -16688,7 +16829,7 @@ export default function FotbalovyManazer() {
           <SectionNav game={game} tab={tab} setTab={setTab} match={match} unread={unread} onRestart={restart} onSettings={() => setSettingsOpen(true)} storageOk={storageOk} />
           <main className={`fm-scroll min-h-0 flex-1 overflow-y-auto p-3 ${FILL_TABS.has(tab) ? 'lg:overflow-hidden' : ''}`}>
           <div key={currency} className={FILL_TABS.has(tab) ? 'lg:h-full' : 'mx-auto max-w-screen-2xl'}>
-            {tab === 'schranka' && <InboxScreen game={game} sel={inboxSel} setSel={setInboxSel} onTalk={(id, i) => act((g) => respondTalk(g, id, i))} onRead={(id) => act((g) => { const m = g.inbox.find((x) => x.id === id); if (m) m.read = true; })} onOffer={(id, accept) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondOffer(g, id, accept)); }} onNegotiate={(id, pct) => { if (locked) { notify('Během zápasu nelze vyjednávat.', 'error'); return; } act((g) => negotiateOffer(g, id, pct)); }} onPress={(id, idx) => act((g) => respondPress(g, id, idx))} onYouthDec={(mid, pid, a) => { if (locked) { notify('Během zápasu nelze měnit smlouvy.', 'error'); return; } act((g) => youthDecide(g, mid, pid, a)); }} onJob={(id, a) => { if (locked) { notify('Během zápasu nelze měnit angažmá.', 'error'); return; } act((g) => respondJob(g, id, a)); }} onScout={(rid, dest) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => buyScouted(g, rid, dest)); }} onScoutDismiss={(rid) => act((g) => dismissReport(g, rid))} locked={locked} />}
+            {tab === 'schranka' && <InboxScreen game={game} sel={inboxSel} setSel={setInboxSel} onTalk={(id, i) => act((g) => respondTalk(g, id, i))} onRead={(id) => act((g) => { const m = g.inbox.find((x) => x.id === id); if (m) m.read = true; })} onOffer={(id, accept) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondOffer(g, id, accept)); }} onNegotiate={(fn) => { if (locked) { notify('Během zápasu nelze vyjednávat.', 'error'); return; } act(fn); }} onPress={(id, idx) => act((g) => respondPress(g, id, idx))} onYouthDec={(mid, pid, a) => { if (locked) { notify('Během zápasu nelze měnit smlouvy.', 'error'); return; } act((g) => youthDecide(g, mid, pid, a)); }} onJob={(id, a) => { if (locked) { notify('Během zápasu nelze měnit angažmá.', 'error'); return; } act((g) => respondJob(g, id, a)); }} onScout={(rid, dest) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => buyScouted(g, rid, dest)); }} onScoutDismiss={(rid) => act((g) => dismissReport(g, rid))} locked={locked} />}
             {tab === 'klub' && <ClubScreen game={game} setTab={setTab} act={act} onSettings={() => setSettingsOpen(true)} />}
             {tab === 'taktika' && <TacticsScreen game={game} act={act} locked={locked} notify={notify} />}
             {tab === 'prehled' && (

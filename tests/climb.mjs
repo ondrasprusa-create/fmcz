@@ -38,4 +38,38 @@ if (r.error) fail(r.error); else {
   console.log('absolvent do A-týmu:', r.ok || r.error, 'plat', y.wage, 'průměr kádru', Math.round(avg));
   if (r.error || !(y.wage < 400 && y.wage <= avg * 1.5)) fail('absolvent v okresu má přemrštěný plat');
 }
+// prodej v jednací místnosti: rozumné snižování požadavku vede k vyšší ceně, přehnané požadavky k odchodu kupce
+{
+  const pro = Object.keys(lgOf).find((id) => E.LEAGUE_BY_ID[lgOf[id]].tier === 2 && E.LEAGUE_BY_ID[lgOf[id]].country === 'CZE');
+  const mk = (h, i, amount) => { const p = h.players[h.clubId][i]; h.inbox.unshift({ id: 'neg' + i, offer: { playerId: p.id, clubId: Object.keys(h.players).find((id) => id !== h.clubId && id !== h.reserveId && h.clubs[id]), amount, status: 'pending' } }); return p; };
+  let sold = 0; let higher = 0; let walked = 0;
+  for (let i = 0; i < 12; i++) {
+    const h = E.createGame(pro, 'T'); h.date = h.date || '2026-07-10';
+    const p = mk(h, i, 1000000); const o = h.inbox[0].offer;
+    E.sellTalkOpen(h, 'neg' + i);
+    let ask = 1400000;
+    while (o.status === 'pending') { const r = E.sellTalkAsk(h, 'neg' + i, { amount: ask }); if (r.error) { fail(r.error); break; } ask = Math.round(ask * 0.95); }
+    if (o.status === 'accepted') { sold++; if (o.amount > 1000000) higher++; if (h.players[h.clubId].some((x) => x.id === p.id)) fail('prodaný hráč zůstal v kádru'); }
+    if (o.status === 'withdrawn') walked++;
+  }
+  console.log(`prodej: prodáno ${sold}, z toho dráž ${higher}, kupec odešel ${walked}`);
+  if (!higher) fail('vyjednávání nikdy nezvedlo cenu');
+  // urážka: 5× požadavek trojnásobku
+  const h = E.createGame(pro, 'T'); mk(h, 0, 1000000); const o = h.inbox[0].offer; E.sellTalkOpen(h, 'neg0');
+  for (let k = 0; k < 5 && o.status === 'pending'; k++) E.sellTalkAsk(h, 'neg0', { amount: 3000000 });
+  if (o.status !== 'withdrawn') fail('kupec po přehnaných požadavcích neodešel');
+  // splátky a podíl z dalšího prodeje
+  const h2 = E.createGame(pro, 'T'); const p2 = mk(h2, 1, 1000000); const o2 = h2.inbox[0].offer; E.sellTalkOpen(h2, 'neg1');
+  const b0 = h2.balance; E.sellTalkAsk(h2, 'neg1', { amount: 1000000, split: true, sellOn: 10 });
+  if (o2.status !== 'accepted') fail('kupec nepřijal svou vlastní cenu se splátkami');
+  else {
+    const got = h2.balance - b0; const rec = (h2.receivables || []).reduce((t, x) => t + x.amount, 0);
+    console.log('splátky: teď', got, 'později', rec, 'podíl', p2.ourCut);
+    if (rec <= 0 || got >= 1000000) fail('druhá splátka se neodložila');
+    h2.season += 1; const b1 = h2.balance; E.payInstallments(h2);
+    if (h2.balance - b1 !== rec) fail('druhá splátka nepřišla');
+    const holder = Object.keys(h2.players).find((id) => h2.players[id].some((x) => x.id === p2.id));
+    if (holder) { const b2 = h2.balance; E.aiMovePlayer(h2, p2, holder, Object.keys(h2.players).find((id) => id !== holder && id !== h2.clubId && h2.clubs[id]), 2000000); if (h2.balance - b2 < 200000) fail('podíl 10 % z dalšího prodeje nepřišel'); }
+  }
+}
 console.log(errs ? `${errs} chyb` : 'OK – 0 chyb');
