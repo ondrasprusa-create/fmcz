@@ -299,8 +299,8 @@ function tickWorld(W, h) {
 function targetScale(W, ctl) {
   const sp = Math.max(0.5, ctl.speed || 1);
   const slow = W.slowNow || (W.S.focus && W.S.t < W.S.focus.until);
-  if (ctl.vmode === 'key') return slow ? 1 : sp * 1.6;
-  if (ctl.vmode === 'ext') return slow ? sp : sp * 1.4;
+  if (ctl.vmode === 'key') return slow ? 1 : sp * 2.4; // sestřih: klidné pasáže výrazně rychleji, ať je rozdíl proti celému zápasu znát
+  if (ctl.vmode === 'ext') return slow ? sp : sp * 1.7;
   return sp;
 }
 

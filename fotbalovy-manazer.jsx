@@ -5,7 +5,7 @@ import { cloudOn, signInGoogle, signOut, onUser, loadCloud, saveCloud, deleteClo
 import {
   Trophy, Users, Shirt, ArrowLeftRight, Calendar, LayoutDashboard, Play, Pause, FastForward,
   Inbox, Wallet, TrendingUp, TrendingDown, Shield, Swords, HeartPulse, Activity, RotateCcw, X, Check,
-  CalendarDays, CalendarPlus, Hand, Plus, Eye, Handshake, Plane, Medal, Globe, Sun, Snowflake,
+  CalendarDays, CalendarPlus, Hand, Plus, Eye, EyeOff, Maximize2, Minimize2, Handshake, Plane, Medal, Globe, Sun, Snowflake,
   Home, Building2, PiggyBank, MailOpen, ChevronsRight, Gauge, Goal, LineChart,
   Search, Mic, Flame, Sprout, Hourglass, Lock, UserRound, SlidersHorizontal,
   ChevronRight, ChevronLeft, Star, Flag, AlertTriangle, Repeat, UserPlus, UserMinus, Clock, Crown,
@@ -14546,9 +14546,9 @@ class Pitch3DBoundary extends React.Component {
 }
 
 const SIM_MODES = [
-  { id: 'key', label: 'Klíčové momenty', short: 'Klíčové', hint: 'Nezáživné pasáže ve středu pole se přetáčí, šance a góly se zpomalí na 1×.' },
-  { id: 'ext', label: 'Rozšířené', short: 'Rozšířené', hint: 'Víc rozehrávky – běžné minuty dvojnásobnou rychlostí, šance zvolenou rychlostí.' },
-  { id: 'full', label: 'Celý zápas', short: 'Celý', hint: 'Přehrává se každá minuta zápasu zvolenou rychlostí.' },
+  { id: 'key', label: 'Sestřih', short: 'Sestřih', hint: 'Jen šance a góly naživo, zbytek rychle. Zápas asi za 10 minut.' },
+  { id: 'ext', label: 'Rozšířený', short: 'Rozšířený', hint: 'Víc rozehrávky, běžné pasáže zrychleně. Asi 14 minut.' },
+  { id: 'full', label: 'Celý zápas', short: 'Celý', hint: 'Každá minuta zvolenou rychlostí. Asi 25 minut.' },
 ];
 const VIEW_OPTS = [
   { id: 'tv', label: 'TV přenos', short: 'TV', icon: Video },
@@ -14563,7 +14563,9 @@ const ratingTone = (r) => (r >= 8 ? 'bg-sky-400 text-slate-950' : r >= 7 ? 'bg-e
 const lumOf = (hex) => hexRgb(hex).reduce((s, v, i) => s + v * [0.299, 0.587, 0.114][i], 0);
 const HUD_CSS = `
 .fm-stage{height:clamp(420px,calc(100vh - 7.6rem),980px);height:clamp(420px,calc(100dvh - 7.6rem),980px)}
-@media (min-width:768px){.fm-stage{height:clamp(440px,calc(100vh - 52px - 1.5rem),1100px);height:clamp(440px,calc(100dvh - 52px - 1.5rem),1100px)}}
+@media (min-width:768px){.fm-stage{height:clamp(440px,calc(100vh - 9.5rem),1100px);height:clamp(440px,calc(100dvh - 9.5rem),1100px)}}
+.fm-stage:fullscreen{height:100vh;height:100dvh;border-radius:0;border:0}
+.fm-stage.fm-kino{position:fixed;inset:0;z-index:60;height:100vh;height:100dvh;margin:0!important;border-radius:0;border:0}
 .fm-glass{background:rgba(7,11,22,.66);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 8px 28px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1)}
 @keyframes fmCapIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .fm-cap{animation:fmCapIn .35s ease-out}
@@ -15116,6 +15118,29 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
 
           <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-slate-900/80 ring-1 ring-white/10">
             <div className="fm-scroll min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 sm:px-2.5" data-drop-zone="table">
+              {head(`Lavička náhradníků (${benchRows.length})`, <span className="ml-2 text-[11px] font-normal text-slate-400">{left > 0 ? `zbývá ${left} ${plural(left, 'střídání', 'střídání', 'střídání')}` : 'už nelze střídat'}</span>)}
+              <div className="space-y-0.5 py-1">
+                {!benchRows.length && <p className="px-2 py-3 text-xs text-slate-500">Na lavičce už nikdo není.</p>}
+                {benchRows.map((e) => {
+                  const k = `bench:${e.id}`;
+                  return (
+                    <div key={e.id} data-drop={k} role="button" tabIndex={0} aria-pressed={sel === k} onPointerDown={(ev) => startDrag(ev, k)} onClick={() => clickKey(k)} onKeyDown={keyAct(k)} className={`${rowCls(k, e)} ${left <= 0 ? 'opacity-60' : ''}`}>
+                      <span data-handle className="flex cursor-grab touch-none items-center justify-center" title="Přetáhni na hráče na hřišti"><GripVertical className="-ml-1 h-4 w-4 text-slate-500" /><ShirtIcon kit={benchKit(e)} num={e.num || '–'} size={22} /></span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-slate-100">{e.name}</span>
+                        {selP && sel.startsWith('pitch:') && !selP.sentOff
+                          ? (() => { const su = suitFor(e, selP); return <span className="block truncate text-[11px] font-semibold" style={{ color: su.c }}>za {surname(selP.name)}: {su.short} {su.pct} %</span>; })()
+                          : <span className="block truncate text-[11px] text-slate-400">CA {e.ovr}, {e.age} let</span>}
+                      </span>
+                      <span className={`justify-self-center rounded border px-1 text-[11px] font-bold ${POS_STYLE[e.pos]}`}>{e.pos}</span>
+                      {fitCell(e)}
+                      <span className="text-center text-xs text-slate-500">–</span>
+                      <span className="text-center text-xs text-slate-500">–</span>
+                      {warnCell(e)}
+                    </div>
+                  );
+                })}
+              </div>
               {head(`Hráči na hřišti (${d.onPitch.filter((e) => !e.sentOff).length})`)}
               <div className="space-y-0.5 py-1">
                 {onRows.map((e) => {
@@ -15141,27 +15166,6 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
                       {fitCell(e)}
                       <span className="justify-self-center"><span className={`rounded px-1 text-[11px] font-bold tabular-nums ${ratingTone(r)}`}>{r.toFixed(1)}</span></span>
                       <span className="text-center text-xs tabular-nums text-slate-300">{e.goals || e.assists ? `${e.goals}/${e.assists}` : '–'}</span>
-                      {warnCell(e)}
-                    </div>
-                  );
-                })}
-              </div>
-              {head(`Lavička náhradníků (${benchRows.length})`, <span className="ml-2 text-[11px] font-normal text-slate-400">přetáhni na hráče</span>)}
-              <div className="space-y-0.5 py-1">
-                {!benchRows.length && <p className="px-2 py-3 text-xs text-slate-500">Na lavičce už nikdo není.</p>}
-                {benchRows.map((e) => {
-                  const k = `bench:${e.id}`;
-                  return (
-                    <div key={e.id} data-drop={k} role="button" tabIndex={0} aria-pressed={sel === k} onPointerDown={(ev) => startDrag(ev, k)} onClick={() => clickKey(k)} onKeyDown={keyAct(k)} className={`${rowCls(k, e)} ${left <= 0 ? 'opacity-60' : ''}`}>
-                      <span data-handle className="flex cursor-grab touch-none items-center justify-center" title="Přetáhni na hráče na hřišti"><GripVertical className="-ml-1 h-4 w-4 text-slate-500" /><ShirtIcon kit={benchKit(e)} num={e.num || '–'} size={22} /></span>
-                      <span className="min-w-0">
-                        <span className="block truncate font-semibold text-slate-100">{e.name}</span>
-                        <span className="block truncate text-[11px] text-slate-400">CA {e.ovr}, {e.age} let</span>
-                      </span>
-                      <span className={`justify-self-center rounded border px-1 text-[11px] font-bold ${POS_STYLE[e.pos]}`}>{e.pos}</span>
-                      {fitCell(e)}
-                      <span className="text-center text-xs text-slate-500">–</span>
-                      <span className="text-center text-xs text-slate-500">–</span>
                       {warnCell(e)}
                     </div>
                   );
@@ -15329,6 +15333,31 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
   const [statsOpen, setStatsOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 900);
   const [ctrlOpen, setCtrlOpen] = useState(false);
   const [drawer, setDrawer] = useState(null);
+  const [clean, setClean] = useState(false); // skryté panely, vidět je celé hřiště
+  const [full, setFull] = useState(false);
+  const stageRef = useRef(null);
+  useEffect(() => {
+    const on = () => { if (!document.fullscreenElement) setFull((f) => (f === 'api' ? false : f)); };
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
+  const toggleFull = () => {
+    const el = stageRef.current;
+    if (full === 'api') { document.exitFullscreen(); return; }
+    if (full) { setFull(false); return; }
+    if (el && el.requestFullscreen) el.requestFullscreen().then(() => setFull('api'), () => setFull('kino'));
+    else setFull('kino'); // telefony bez Fullscreen API: plocha přes celé okno
+  };
+  useEffect(() => {
+    const key = (e) => {
+      if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (e.key === 'h' || e.key === 'H') setClean((c) => !c);
+      if (e.key === 'f' || e.key === 'F') toggleFull();
+      if (e.key === 'Escape' && full === 'kino') setFull(false);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
   const resumeRef = useRef(false);
   const has3d = useMemo(() => can3D(), []);
   useEffect(() => { if (visual === '3d' && !has3d) setNote3d('3D zobrazení není v tomto prohlížeči dostupné (chybí WebGL nebo knihovna Three.js). Zobrazuji 2D přenos.'); }, [visual, has3d]);
@@ -15449,7 +15478,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
   return (
     <div className="space-y-4">
       <style>{HUD_CSS}</style>
-      <section className="fm-stage relative -mx-3 overflow-hidden border-y border-white/10 bg-slate-950 sm:mx-0 sm:rounded-2xl sm:border" aria-label="Zápasové rozhraní">
+      <section ref={stageRef} className={`fm-stage relative -mx-3 overflow-hidden border-y border-white/10 bg-slate-950 sm:mx-0 sm:rounded-2xl sm:border ${full === 'kino' ? 'fm-kino' : ''}`} aria-label="Zápasové rozhraní">
         <div className="absolute inset-0">
           {use3d ? (
             <Pitch3DBoundary onError={fail3d}>
@@ -15463,11 +15492,18 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
           {/* horní TV lišta + statistiky */}
           <div className="absolute left-2 top-2 flex max-w-[calc(100%-1rem)] flex-col items-start gap-2 sm:left-3 sm:top-3">
             <TvScoreBar match={match} shown={shown} settled={settled} />
-            <StatsWidget match={match} open={statsOpen} setOpen={setStatsOpen} />
+            {!clean && <StatsWidget match={match} open={statsOpen} setOpen={setStatsOpen} />}
           </div>
           {/* ovládací panel vpravo nahoře */}
           <div className="absolute right-2 top-[4.25rem] sm:right-3 sm:top-3">
-            <div className={`fm-glass pointer-events-auto space-y-1.5 rounded-xl p-1.5 sm:w-[348px] ${ctrlOpen ? 'w-[min(94vw,348px)]' : 'w-auto'}`}>
+            {clean ? (
+              <div className="fm-glass pointer-events-auto flex items-center gap-1 rounded-xl p-1.5">
+                {live && <button type="button" onClick={togglePause} className="rounded-md p-1.5 text-slate-100 hover:bg-white/10" aria-label={running ? 'Pozastavit zápas' : 'Pokračovat v zápase'}>{running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</button>}
+                <button type="button" onClick={toggleFull} className="rounded-md p-1.5 text-slate-100 hover:bg-white/10" aria-label={full ? 'Zmenšit' : 'Celá obrazovka'} title={full ? 'Zmenšit (F)' : 'Celá obrazovka (F)'}>{full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
+                <button type="button" onClick={() => setClean(false)} className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold text-slate-100 hover:bg-white/10" aria-label="Zobrazit panely" title="Zobrazit panely (H)"><Eye className="h-4 w-4" />Panely</button>
+              </div>
+            ) : (
+            <div className={`fm-glass pointer-events-auto space-y-1.5 rounded-xl p-1.5 ${ctrlOpen ? 'w-[min(94vw,400px)]' : 'w-auto'}`}>
               <div className="flex items-center gap-1">
                 {live && <button type="button" onClick={togglePause} className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold ${running ? 'text-slate-100 hover:bg-white/10' : 'bg-amber-400 text-slate-950'}`} aria-label={running ? 'Pozastavit zápas' : 'Pokračovat v zápase'}>{running ? <><Pause className="h-3.5 w-3.5" /><span className="hidden sm:inline">Pauza</span></> : <><Play className="h-3.5 w-3.5" /><span className="hidden sm:inline">Hrát</span></>}</button>}
                 <div className={`relative flex rounded-lg bg-black/30 p-0.5 ${autoOn ? 'ring-1 ring-amber-300/70' : ''}`} role="group" aria-label="Rychlost přehrávání">
@@ -15475,7 +15511,9 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
                   {autoOn && <span className="pointer-events-none absolute -right-1 -top-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-amber-400 text-[8px] font-black text-slate-950 ring-2 ring-slate-900" aria-hidden="true">A</span>}
                 </div>
                 {!finished && <button type="button" onClick={() => setMatch((m) => simulateToEnd(m))} title="Okamžitý výsledek" aria-label="Okamžitý výsledek" className="rounded-md p-1.5 text-slate-200 hover:bg-white/10"><SkipForward className="h-3.5 w-3.5" /></button>}
-                <button type="button" onClick={() => setCtrlOpen(!ctrlOpen)} aria-expanded={ctrlOpen} aria-label="Režim a kamera" className={`ml-auto rounded-md p-1.5 sm:hidden ${ctrlOpen ? 'bg-white/15 text-white' : 'text-slate-200'}`}><Settings2 className="h-4 w-4" /></button>
+                <button type="button" onClick={toggleFull} className="rounded-md p-1.5 text-slate-200 hover:bg-white/10" aria-label={full ? 'Zmenšit' : 'Celá obrazovka'} title={full ? 'Zmenšit (F)' : 'Celá obrazovka (F)'}>{full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
+                <button type="button" onClick={() => setClean(true)} className="rounded-md p-1.5 text-slate-200 hover:bg-white/10" aria-label="Skrýt panely" title="Skrýt panely a dívat se na celé hřiště (H)"><EyeOff className="h-4 w-4" /></button>
+                <button type="button" onClick={() => setCtrlOpen(!ctrlOpen)} aria-expanded={ctrlOpen} aria-label="Sestřih a kamera" title="Sestřih a kamera" className={`ml-auto flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-bold ${ctrlOpen ? 'bg-white/15 text-white' : 'text-slate-200 hover:bg-white/10'}`}><Settings2 className="h-4 w-4" /><span className="hidden sm:inline">{(SIM_MODES.find((x) => x.id === vmode) || SIM_MODES[0]).short}</span></button>
               </div>
               {autoOn && (
                 <div className="flex max-w-[min(80vw,348px)] items-center gap-1 rounded-lg border border-amber-300/50 bg-amber-400/15 p-0.5 pl-1.5 text-[11px] sm:max-w-none sm:text-xs" role="status" aria-live="polite" data-autoslow={autoSlow.ended ? 'ended' : 'active'} title={autoRevealed && autoSlow.text ? autoSlow.text : 'Rychlost byla automaticky snížena na 1× kvůli klíčovému momentu'}>
@@ -15485,7 +15523,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
                   <button type="button" onClick={clearAuto} className="shrink-0 rounded-md p-1 text-amber-100 hover:bg-white/10" aria-label="Zůstat na 1×" title="Zůstat na 1×"><X className="h-3 w-3" /></button>
                 </div>
               )}
-              <div className={`${ctrlOpen ? 'block' : 'hidden'} space-y-1.5 sm:block`}>
+              <div className={`${ctrlOpen ? 'block' : 'hidden'} space-y-1.5`}>
                 <div className="rounded-lg bg-black/30 p-0.5">
                   <div className="flex items-center gap-0.5">
                     <button type="button" role="switch" aria-checked={!!cfg.on} onClick={() => setCfg((c) => ({ ...c, on: !c.on }))} title="Při zrychleném přehrávání se rychlost u klíčových momentů automaticky přepne na 1×" className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[11px] font-bold text-slate-200 hover:bg-white/10 sm:text-xs"><SlowSwitch on={!!cfg.on} /><span className="truncate">Auto 1× u klíčových momentů</span></button>
@@ -15500,8 +15538,11 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
                     </div>
                   )}
                 </div>
-                <div className="flex rounded-lg bg-black/30 p-0.5" role="group" aria-label="Režim sestřihu">
-                  {SIM_MODES.map((x) => <button key={x.id} type="button" onClick={() => setVmode(x.id)} aria-pressed={vmode === x.id} title={x.hint} className={`${seg(vmode === x.id)} flex-1`}>{x.label}</button>)}
+                <div className="rounded-lg bg-black/30 p-0.5">
+                  <div className="flex" role="group" aria-label="Režim sestřihu">
+                    {SIM_MODES.map((x) => <button key={x.id} type="button" onClick={() => setVmode(x.id)} aria-pressed={vmode === x.id} title={x.hint} className={`${seg(vmode === x.id)} flex-1`}>{x.label}</button>)}
+                  </div>
+                  <div className="px-1.5 pb-1 pt-1 text-[11px] text-slate-300">{(SIM_MODES.find((x) => x.id === vmode) || SIM_MODES[0]).hint}</div>
                 </div>
                 <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-black/30 p-0.5" role="group" aria-label="Kamera">
                   {VIEW_OPTS.map((x) => {
@@ -15511,6 +15552,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
                 </div>
               </div>
             </div>
+            )}
           </div>
           {showEnd && (
             <div className="absolute inset-0 grid place-items-center bg-slate-950/40 p-4">
@@ -15547,9 +15589,9 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
               {live && !running && !drawer && <span className="rounded-full bg-amber-400/95 px-3 py-1 text-xs font-bold text-slate-950 shadow">POZASTAVENO</span>}
             </div>
             <TvCaption cap={cap} />
-            <div className="flex flex-col gap-1.5 xl:flex-row xl:items-stretch xl:gap-2">
+            {!clean && <div className="flex flex-col gap-1.5 xl:flex-row xl:items-stretch xl:gap-2">
               <div className="fm-glass fm-hud-scroll pointer-events-auto flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-xl p-1" role="list" aria-label="Hráči na hřišti">
-                {players.map((e) => {
+                {[...players].sort((a, b) => (a.sentOff - b.sentOff) || ((b.sy ?? 0) - (a.sy ?? 0)) || ((a.sx ?? 0) - (b.sx ?? 0))).map((e) => {
                   const r = ratingOf(e);
                   return (
                     <button key={e.id} type="button" role="listitem" disabled={finished} onClick={() => openDrawer(e.sentOff ? null : e.id)} title={`${e.name}, kondice ${Math.round(e.fitness)} %, hodnocení ${r.toFixed(1)}`} className={`flex min-w-[60px] max-w-[96px] flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 transition-colors hover:bg-white/10 ${e.sentOff ? 'opacity-40' : ''}`}>
@@ -15560,7 +15602,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
                         {e.injured && <HeartPulse className="absolute -left-1 top-0 h-3 w-3 text-rose-400" />}
                       </div>
                       <span className="w-full truncate text-center text-[11px] font-semibold leading-tight text-white">{surname(e.name)}</span>
-                      <span className={`rounded px-1 text-[11px] font-bold leading-4 tabular-nums ${ratingTone(r)}`}>{r.toFixed(1)}</span>
+                      <span className="flex items-center gap-1"><span className="text-[10px] font-bold text-slate-400">{e.slot}</span><span className={`rounded px-1 text-[11px] font-bold leading-4 tabular-nums ${ratingTone(r)}`}>{r.toFixed(1)}</span></span>
                     </button>
                   );
                 })}
@@ -15578,7 +15620,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
                   })}
                 </div>
               </div>
-            </div>
+            </div>}
           </div>
         </div>
         {drawer && <TacticalOverlay match={match} preset={drawer.presetOut} onCancel={closeDrawer} onConfirm={confirmPlan} game={game} act={act} />}
