@@ -350,3 +350,4 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Nabídky: isTalent (≤ 21 let, PA ≥ CA + 8), talentValue = calcValue(PA − 10, 21) × 0,15 (PA 80 asi 1,9 mil.), kupci z klubů se silou PA − 12 až PA + 4.
 - Výchovné: prodej odchovance (p.j) +15 % od kupce, p.edu = náš klub; při jeho dalším přestupu (aiMovePlayer s cenou) dostaneme 15 %.
 - Simulace 10 sezón jednoduchým trenérem z 8. ligy (6 běhů): jednou až do 1. ligy, jednou do 4., jinak 6.–8. liga nebo odvolání. Test: tests/climb.mjs.
+- seniorize(p, g, cid): plat absolventa akademie = min(starý vzorec s minimem 400, fairWage podle wageMult cílového klubu). Okresní kluby tak platí stovky, ne pevných 400. ensureV5 jednou (g.ywFix) opraví absolventy do 21 let s platem přesně 400 v amatérském klubu. U amatérů hláška „přechází do A-týmu, odměna X“ místo profesionální smlouvy.

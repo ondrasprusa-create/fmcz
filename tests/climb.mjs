@@ -30,4 +30,12 @@ if (r.error) fail(r.error); else {
   console.log('další prodej za 1 mil.: podíl', g.balance - b2);
   if (g.balance - b2 !== 150000) fail('podíl 15 % z dalšího prodeje nepřišel');
 }
+// absolvent akademie v okresním klubu nedostane pevných 400 týdně
+{
+  const h = E.createGame(cid, 'T'); const c = Object.keys(h.academy.sq).find((k) => h.academy.sq[k].length);
+  const y = h.academy.sq[c][0]; y.age = 17; y.wage = 0;
+  const r = E.promoteYouth(h, y.id, 'A'); const avg = h.players[cid].reduce((t, p) => t + p.wage, 0) / h.players[cid].length;
+  console.log('absolvent do A-týmu:', r.ok || r.error, 'plat', y.wage, 'průměr kádru', Math.round(avg));
+  if (r.error || !(y.wage < 400 && y.wage <= avg * 1.5)) fail('absolvent v okresu má přemrštěný plat');
+}
 console.log(errs ? `${errs} chyb` : 'OK – 0 chyb');

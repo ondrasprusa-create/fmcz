@@ -4,7 +4,7 @@ const E = await import('./engine.mjs');
 let errs = 0; const fail = (m) => { errs++; console.log('CHYBA:', m); };
 const fresh = () => { const g = E.createGame('cze-009', 'T'); g.budget.transfer = 1e9; g.balance = 2e9; g.budget.wage = 1e9; return g; };
 const bid = (g, id) => E.bidsOf(g).find((x) => x.id === id);
-const paid = (g) => g.market.filter((e) => e.price > 0 && e.source === 'league');
+const paid = (g) => g.market.filter((e) => e.price > 0 && e.source === 'league' && e.player.age < 33 && !E.talkOpen(structuredClone(g), e.id).error); // bez hvězd, které klub soupeři neprodá
 
 // 1) urážlivé nabídky: manažer odejde a hráč je do konce okna blokovaný
 {

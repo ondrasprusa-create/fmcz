@@ -1506,8 +1506,10 @@ function academyRounds(g) {
     while (L.r < target) { playYouthRound(g, c, L.r); L.r += 1; }
   });
 }
-function seniorize(p) {
-  p.wage = Math.max(400, Math.round((calcWage(p.ovr) * 0.45) / 100) * 100);
+function seniorize(p, g, cid) {
+  const mult = g && wageMult(g, cid); // plat podle soutěže klubu, okresní kluby platí stovky, ne pevných 400
+  const w = Math.max(400, Math.round((calcWage(p.ovr) * 0.45) / 100) * 100);
+  p.wage = mult ? Math.min(w, fairWage(p, mult)) : w;
   Object.assign(p, { bench: 0, fitness: 100, sh: p.sh ?? 70, injury: p.injury || 0, suspended: 0 });
   delete p.mentor;
   return p;
@@ -1517,12 +1519,14 @@ function signYouth(g, p, from, target) {
   if (target === 'B' && g.players[g.reserveId].length >= MAX_SQUAD) return { error: `B-tým je plný (maximálně ${MAX_SQUAD} hráčů).` };
   if (target === 'A' && g.players[g.clubId].length >= MAX_SQUAD) return { error: `A-tým je plný (maximálně ${MAX_SQUAD} hráčů).` };
   g.academy.sq[from] = g.academy.sq[from].filter((x) => x.id !== p.id);
-  if (!p.wage) seniorize(p); else delete p.mentor;
+  if (!p.wage) seniorize(p, g, target === 'A' ? g.clubId : g.reserveId); else delete p.mentor;
   p.morale = clamp(p.morale + 8, 5, 100);
   (target === 'A' ? g.players[g.clubId] : g.players[g.reserveId]).push(p);
   if (target === 'A') socialYouthUp(g, p);
   youthDecMark(g, p, target);
-  return { ok: `${p.name} (${p.age} let) podepsal profesionální smlouvu a míří do ${target === 'A' ? 'A-týmu' : 'B-týmu'}.` };
+  const tm = target === 'A' ? 'A-týmu' : 'B-týmu';
+  if (!proClub(g, g.clubId)) return { ok: `${p.name} (${p.age} let) přechází do ${tm}, odměna ${fmtMoney(p.wage)} týdně.` };
+  return { ok: `${p.name} (${p.age} let) podepsal profesionální smlouvu a míří do ${tm}.` };
 }
 function youthDecMark(g, p, how) {
   if (!p.ydec) return;
@@ -1608,12 +1612,12 @@ function academySeason(g) {
   [...grads].sort((a, b) => (b.ovr + (b.pa - b.ovr) * 0.5) - (a.ovr + (a.pa - a.ovr) * 0.5)).forEach((p) => {
     if (amateur) {
       // amatérský klub: dorostenci přecházejí rovnou mezi dospělé, kdo se nevejde, jde hrát jinam
-      if (moved.length < 4 && g.players[g.clubId].length < MAX_SQUAD) { g.players[g.clubId].push(seniorize(p)); moved.push(`${p.name} (CA ${p.ovr}) → A-tým`); } else left.push(p.name);
+      if (moved.length < 4 && g.players[g.clubId].length < MAX_SQUAD) { g.players[g.clubId].push(seniorize(p, g, g.clubId)); moved.push(`${p.name} (CA ${p.ovr}) → A-tým`); } else left.push(p.name);
       return;
     }
     const good = p.wk || p.ovr >= bar;
-    if (good && moved.length < 3 && B && B.length < MAX_SQUAD - 4) { B.push(p.wage ? p : seniorize(p)); delete p.mentor; moved.push(`${p.name} (CA ${p.ovr}) → B-tým`); return; }
-    if (good && moved.length < 3 && !B && g.players[g.clubId].length < MAX_SQUAD) { g.players[g.clubId].push(p.wage ? p : seniorize(p)); delete p.mentor; moved.push(`${p.name} (CA ${p.ovr}) → A-tým`); return; }
+    if (good && moved.length < 3 && B && B.length < MAX_SQUAD - 4) { B.push(p.wage ? p : seniorize(p, g, g.reserveId)); delete p.mentor; moved.push(`${p.name} (CA ${p.ovr}) → B-tým`); return; }
+    if (good && moved.length < 3 && !B && g.players[g.clubId].length < MAX_SQUAD) { g.players[g.clubId].push(p.wage ? p : seniorize(p, g, g.clubId)); delete p.mentor; moved.push(`${p.name} (CA ${p.ovr}) → A-tým`); return; }
     pend.push(p);
   });
   const fresh = [];
@@ -1813,7 +1817,7 @@ function ensureYouthV2(g) {
   const B = g.reserveId && g.players[g.reserveId];
   [...over].sort((a, b) => b.pa - a.pa).forEach((p) => {
     const dest = B && B.length < MAX_SQUAD - 2 ? B : g.players[g.clubId].length < MAX_SQUAD ? g.players[g.clubId] : null;
-    if (dest && moved.length < 3) { dest.push(p.wage ? p : seniorize(p)); delete p.mentor; moved.push(`${p.name} → ${dest === B ? 'B-tým' : 'A-tým'}`); } else cut.push(p.name);
+    if (dest && moved.length < 3) { dest.push(p.wage ? p : seniorize(p, g, dest === B ? g.reserveId : g.clubId)); delete p.mentor; moved.push(`${p.name} → ${dest === B ? 'B-tým' : 'A-tým'}`); } else cut.push(p.name);
   });
   g.inbox.forEach((m) => { if (m.youthDec && m.youthDec.status === 'pending') m.youthDec.status = 'done'; });
   all.forEach((p) => { delete p.ydec; });
@@ -6116,6 +6120,11 @@ function advanceFriendly(g, m, q) {
 
 function ensureV5(g) {
   if (!g.resCap) capReserve(g); // jednou i pro rozehrané kariéry
+  if (!g.ywFix) { // jednou: absolventi akademie v amatérském klubu dostali pevných 400 týdně
+    g.ywFix = 1;
+    const m = !proClub(g, g.clubId) && wageMult(g, g.clubId);
+    if (m) g.players[g.clubId].forEach((p) => { if (p.age <= 21 && p.wage === 400) p.wage = Math.min(400, fairWage(p, m)); });
+  }
   if (!g.coef) g.coef = { ...CUP_COEF };
   if (!g.friendlies) g.friendlies = [];
   if (g.pre === undefined) g.pre = null;
