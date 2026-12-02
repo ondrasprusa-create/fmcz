@@ -79,6 +79,18 @@ E.setSetp(g, { askCorner: true });
 m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live'; let cornerPrompt = 0; n = 0;
 while (m.status !== 'finished' && n < 400) { n += 1; m = E.simulateMinute(m); if (m.spAsk) { if (m.spAsk.kind === 'corner' && m.spAsk.prompt) cornerPrompt += 1; m = E.decideSetPiece(m, {}); } if (m.status === 'halftime') m.status = 'live'; }
 ok(cornerPrompt === 0, 'zaškrtnuté rohy jdou rovnou do rady bez předotázky');
+// obrázek v taktice: místa se zapínají klikem, hráč na místě platí i pro volbu v zápase
+{
+  const gs = E.createGame('cze-005', 'T'); const pl = gs.players[gs.clubId].filter((p) => gs.lineup.includes(p.id) && p.pos !== 'BR');
+  E.setSetp(gs, { corner: 'zadni' }); ok(E.spSpots(E.setpOfG(gs), 'corner').join() === 'zadni', 'starší výchozí rozehrání není vidět na obrázku');
+  E.toggleSpot(gs, 'corner', 'predni'); ok(E.spSpots(E.setpOfG(gs), 'corner').sort().join() === 'predni,zadni', 'přidání místa zahodilo to původní');
+  E.setSpotTarget(gs, 'corner', 'predni', pl[0].id); E.toggleSpot(gs, 'corner', 'zadni'); ok(E.spSpots(E.setpOfG(gs), 'corner').join() === 'predni', 'vypnutí místa');
+  ['kolem', 'pres', 'nakratko', 'penalta'].forEach((k) => E.toggleSpot(gs, 'fk', k)); ok(E.spSpots(E.setpOfG(gs), 'fk').length === 4, 'čtyři místa přímáku');
+  ['corner', 'fk'].forEach((kind) => (kind === 'fk' ? ['kolem', 'pod', 'nakratko', 'zadni'] : ['predni', 'hranice', 'kratce', 'penalta']).forEach((k) => ok(E.spotOf({ kind, ...E.spChoice(kind, k) }) === k, `místo ${kind} ${k} se nevrátí stejné`)));
+  const os = gs.leagues[E.userLeague(gs)].clubs.find((c) => c !== gs.clubId); const m1 = E.createMatch(gs, { home: gs.clubId, away: os }); m1.status = 'live';
+  const hit = (ch) => { let t = 0; let n2 = 0; for (let i = 0; i < 500; i++) { const c = JSON.parse(JSON.stringify(m1)); E.resolveSetPiece(c, 'home', { kind: 'corner', ...ch }); const e = c.events.find((x) => x.sp && ['goal', 'save', 'miss'].includes(x.kind)); if (e) { n2 += 1; if (e.p === pl[0].id) t += 1; } } return t / n2; };
+  const a = hit(E.spChoice('corner', 'predni')); const b = hit(E.spChoice('corner', 'zadni')); ok(a > 0.55 && b < 0.45, `hráč na místě: přední ${a.toFixed(2)}, zadní ${b.toFixed(2)}`);
+}
 // rohy „Mix“: střídají se různé varianty
 {
   const gm = E.createGame('cze-005', 'T'); E.setSetp(gm, { corner: 'mix' });

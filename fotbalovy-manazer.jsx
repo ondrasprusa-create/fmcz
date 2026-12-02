@@ -884,17 +884,11 @@ const SP_CORNER = {
   kratce: { label: 'Krátce rozehrát', desc: 'Krátká rozehrávka a centr nebo střela z lepšího úhlu. Spolehlivější, ale menší šance na hlavičku.' },
   mix: { label: 'Mix', desc: 'Každý roh jinak: zadní i přední tyč, malé vápno i krátká rozehrávka. Soupeř nic neodhadne.' },
 };
-const SP_FK = {
-  auto: { label: 'Podle situace', desc: 'Exekutor se rozhodne podle vzdálenosti: blízko střílí, daleko centruje.' },
-  strela: { label: 'Přímá střela', desc: 'Kdykoli to jde, pálí se na bránu. Potřebuje kvalitního exekutora.' },
-  centr: { label: 'Centr do vápna', desc: 'Míč do vápna na hlavičkáře, podobně jako roh.' },
-};
 const SP_DEF = {
   zona: { label: 'Zónová', desc: 'Každý brání svůj prostor. Dobrá proti míčům na přední tyč, slabší na zadní tyči.' },
   clovek: { label: 'Osobní', desc: 'Každý hlídá svého hráče. Dobrá proti hlavičkářům, zranitelná na přední tyči a krátkých rozehrávkách.' },
   kombinace: { label: 'Kombinovaná', desc: 'Zóna u brány a osobní obrana na nejlepší hlavičkáře. Bez slabin i bez výhod.' },
 };
-const SP_BACK = { 2: 'Dva vzadu (víc hráčů ve vápně, riziko brejku)', 3: 'Tři vzadu (vyvážené)', 4: 'Čtyři vzadu (bezpečné, méně hráčů ve vápně)' };
 // útočná varianta × obrana soupeře: >1 = výhoda útočníků
 const SP_MATCH = {
   zadni: { zona: 1.18, clovek: 0.86, kombinace: 1 },
@@ -955,8 +949,41 @@ const FK_AIM = {
   brankar: { label: 'Na stranu brankáře', desc: 'Překvapení na stranu, kterou brankář kryje sám.', onT: 1.04, pg: 0.97 },
 };
 const SP_ROUTINES_MAX = 6;
-const SP_POSTS = ['Nikdo na tyčích', 'Jeden na tyči', 'Dva na tyčích'];
-const SP_UP = ['Všichni brání', 'Jeden zůstane nahoře', 'Dva zůstanou nahoře'];
+const SP_PLAY = { // co hráči z vybraného místa udělají
+  predni: { deliv: 'prudky', swing: 'dovnitr' }, stred: { deliv: 'vysoky', swing: 'dovnitr' }, zadni: { deliv: 'vysoky', swing: 'ven' },
+  penalta: { deliv: 'vysoky', swing: 'ven' }, hranice: { deliv: 'zeme', swing: 'ven' }, kratce: { deliv: 'kratce', swing: 'ven', zone: 'penalta' },
+};
+// místo na obrázku standardky → co se zahraje, a zpátky
+function spChoice(kind, spot) {
+  if (kind === 'fk' && FK_AIM[spot]) return { fkType: 'strela', aim: spot };
+  if (kind === 'fk' && spot === 'nakratko') return { fkType: 'nakratko', zone: 'hranice' };
+  const q = SP_PLAY[spot]; return { zone: q.zone || spot, deliv: q.deliv, swing: q.swing, ...(kind === 'fk' ? { fkType: 'centr' } : {}) };
+}
+const spotOf = (r) => (r.kind === 'fk' && r.fkType === 'strela' ? r.aim || 'kolem' : r.kind === 'fk' && r.fkType === 'nakratko' ? 'nakratko' : r.deliv === 'kratce' ? 'kratce' : r.zone);
+const spotLabel = (kind, spot) => ({ penalta: 'Puntík', hranice: 'Před vápno', kratce: 'Nakrátko', nakratko: 'Nakrátko' }[spot] || (FK_AIM[spot] ? { kolem: 'Kolem zdi', pres: 'Přes zeď', pod: 'Pod zeď', brankar: 'K brankáři' }[spot] : SP_ZONE[spot].label));
+// místa, která tým hraje; prázdné = rozhodnou se hráči
+function spSpots(sp, kind) {
+  const on = [...new Set((sp.routines || []).filter((x) => x.kind === kind).map(spotOf))];
+  if (on.length) return on;
+  if (kind === 'corner') return sp.corner === 'mix' || !SP_CORNER[sp.corner] ? [] : [sp.corner];
+  return sp.fk === 'strela' ? ['kolem'] : sp.fk === 'centr' ? ['penalta'] : [];
+}
+// zapne nebo vypne místo; první úprava převede i starší výchozí rozehrání
+function toggleSpot(g, kind, spot) {
+  const sp = setpOfG(g); const on = spSpots(sp, kind); let list = [...(sp.routines || [])];
+  const add = (k) => { if (!list.some((x) => x.kind === kind && spotOf(x) === k)) list.push(cleanRoutine({ kind, ...spChoice(kind, k), id: `spot-${kind}-${k}`, name: spotLabel(kind, k), w: 2 })); };
+  on.forEach(add);
+  if (on.includes(spot)) list = list.filter((x) => x.kind !== kind || spotOf(x) !== spot);
+  else { if (list.filter((x) => x.kind === kind).length >= SP_ROUTINES_MAX) return { error: `Vybrat jde nejvýš ${SP_ROUTINES_MAX} míst.` }; add(spot); }
+  g.setp = { ...sp, routines: list, ...(kind === 'corner' ? { corner: 'mix' } : { fk: 'auto' }) };
+  return {};
+}
+function setSpotTarget(g, kind, spot, id) {
+  const sp = setpOfG(g);
+  if (!(sp.routines || []).some((x) => x.kind === kind && spotOf(x) === spot)) { const on = spSpots(sp, kind); if (!on.includes(spot)) return { error: 'Tohle místo nehrajeme.' }; toggleSpot(g, kind, spot); toggleSpot(g, kind, spot); }
+  g.setp = { ...g.setp, routines: g.setp.routines.map((x) => (x.kind === kind && spotOf(x) === spot ? { ...x, target: id || null } : x)) };
+  return {};
+}
 function basicRoutine(sp, kind) {
   if (kind === 'corner' && sp.corner === 'mix') return basicRoutine({ ...sp, corner: pick(['zadni', 'predni', 'stred', 'kratce']) }, kind);
   if (kind === 'corner') return { kind, ...({ zadni: { deliv: 'vysoky', zone: 'zadni', swing: 'ven' }, predni: { deliv: 'prudky', zone: 'predni', swing: 'dovnitr' }, stred: { deliv: 'vysoky', zone: 'stred', swing: 'dovnitr' }, kratce: { deliv: 'kratce', zone: 'penalta', swing: 'ven' } }[sp.corner] || { deliv: 'vysoky', zone: 'zadni', swing: 'ven' }) };
@@ -5495,7 +5522,9 @@ function resolveSetPiece(m, side, F = null) {
   if (field.length < 4 || !oField.length) { resolveShot(m, side); return; }
   const kind = F && F.kind ? F.kind : rnd() < 0.32 ? 'fk' : 'corner';
   if (kind === 'corner') m.stats[side].corners += 1;
-  const R = { ...((F && F.routine) || pickRoutine(sp, kind)) };
+  // vybrané místo v zápase: platí k němu nastavený hráč z taktiky, ne hráč z jiné varianty
+  const fs = F && (F.zone || F.fkType) ? spotOf({ kind, ...F }) : null;
+  const R = { ...((F && F.routine) || (fs ? (sp.routines || []).find((x) => x.kind === kind && spotOf(x) === fs) || { kind } : pickRoutine(sp, kind))) };
   if (F) ['deliv', 'zone', 'swing', 'fkType', 'aim', 'taker', 'target', 'blocker', 'edge'].forEach((k) => { if (F[k]) R[k] = F[k]; });
   const ready = (e) => !e.injured;
   const inXI = (id) => (id ? field.find((e) => e.id === id && ready(e)) : null);
@@ -12580,275 +12609,92 @@ function TacSlotsSection({ game, act, locked }) {
   );
 }
 
-/* ---- Standardní situace ---- */
-function SpOptions({ title, opts, value, onPick, disabled }) {
+/* ---- Standardní situace před zápasem: stejné obrázky jako v zápase, klikáním se místa zapínají ---- */
+function SpFigure({ x, y, h, kit, on, label, onPick }) {
   return (
-    <div>
-      <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">{title}</div>
-      <div className="grid gap-1.5 sm:grid-cols-2" role="radiogroup" aria-label={title}>
-        {Object.entries(opts).map(([k, o]) => <button key={k} type="button" role="radio" aria-checked={value === k} disabled={disabled} onClick={() => onPick(k)} className={`rounded-lg border px-2.5 py-2 text-left transition-colors disabled:opacity-40 ${value === k ? 'fm-acc-soft border-white/30' : 'border-white/10 bg-black/20 hover:bg-white/5'}`} style={value === k ? { boxShadow: 'inset 0 0 0 1px var(--acc)' } : undefined}><span className="block text-sm font-bold text-white">{o.label}</span><span className="mt-0.5 block text-xs leading-snug text-slate-400">{o.desc}</span></button>)}
-      </div>
-    </div>
+    <g role="switch" aria-checked={on} aria-label={label} tabIndex={0} style={{ cursor: 'pointer', outline: 'none' }} onClick={onPick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } }}>
+      <rect x={x - h * 0.4} y={y - h - 3} width={h * 0.8} height={h + 7} fill={on ? 'rgba(var(--acc-rgb),.22)' : 'rgba(8,10,30,.25)'} stroke={on ? 'var(--acc)' : 'rgba(255,255,255,.55)'} strokeWidth="0.9" strokeDasharray={on ? undefined : '2.4 1.6'} />
+      <g opacity={on ? 1 : 0.3}><SpMan x={x} y={y} h={h} kit={kit} /></g>
+    </g>
   );
 }
-/* Vápno shora (branka nahoře): výběr místa, kam míč poletí */
-function BoxPicker({ zone, onZone, marks = {}, corner = true, disabled }) {
-  return (
-    <svg viewBox="0 0 100 66" className="w-full max-w-md select-none rounded-lg" style={{ background: 'linear-gradient(180deg,#14532d,#166534)' }} role="radiogroup" aria-label="Kam poletí míč">
-      <g fill="none" stroke="rgba(255,255,255,.55)" strokeWidth="0.5">
-        <line x1="0" y1="4" x2="100" y2="4" />
-        <rect x="18" y="4" width="64" height="40" />
-        <rect x="36" y="4" width="28" height="13" />
-        <path d="M40 44 A12 12 0 0 0 60 44" />
-        <rect x="44" y="1" width="12" height="3" fill="rgba(255,255,255,.25)" />
-      </g>
-      <circle cx="50" cy="30" r="0.7" fill="#fff" />
-      {corner && <g><line x1="1.5" y1="4" x2="1.5" y2="0.5" stroke="#fbbf24" strokeWidth="0.6" /><path d="M1.5 0.5 L5 1.4 L1.5 2.3 Z" fill="#fbbf24" /></g>}
-      {Object.entries(SP_ZONE).map(([k, z]) => {
-        const on = zone === k;
-        return (
-          <g key={k} role="radio" aria-checked={on} aria-label={z.label} tabIndex={disabled ? -1 : 0} onClick={() => !disabled && onZone(k)} onKeyDown={(e) => { if (!disabled && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onZone(k); } }} style={{ cursor: disabled ? 'default' : 'pointer' }}>
-            <circle cx={z.x} cy={z.y} r={on ? 5 : 4.2} fill={on ? 'rgba(250,204,21,.85)' : 'rgba(0,0,0,.35)'} stroke={on ? '#fde047' : 'rgba(255,255,255,.6)'} strokeWidth="0.5" />
-            <text x={z.x} y={z.y + 8} textAnchor="middle" fontSize="3.2" fontWeight="700" fill={on ? '#fef08a' : 'rgba(255,255,255,.85)'}>{z.label}</text>
-            {marks[k] && <text x={z.x} y={z.y + 1.2} textAnchor="middle" fontSize="2.8" fontWeight="700" fill={on ? '#1c1917' : '#fff'}>{marks[k]}</text>}
-          </g>
-        );
-      })}
-      {marks.blk && <g><circle cx="50" cy="7" r="2.4" fill="#38bdf8" /><text x="56" y="8.2" fontSize="2.8" fill="#bae6fd" fontWeight="700">blok: {marks.blk}</text></g>}
-      {marks.edge && <g><circle cx="74" cy="52" r="2.4" fill="#a78bfa" /><text x="74" y="58.5" textAnchor="middle" fontSize="2.8" fill="#ddd6fe" fontWeight="700">dorážka: {marks.edge}</text></g>}
-    </svg>
-  );
-}
-function Chips({ opts, value, onPick, disabled, cols = 2 }) {
-  return (
-    <div className={`grid gap-1 ${cols === 4 ? 'grid-cols-2 sm:grid-cols-4' : cols === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-      {Object.entries(opts).map(([k, o]) => <button key={k} type="button" aria-pressed={value === k} disabled={disabled} title={o.desc} onClick={() => onPick(k)} className={`rounded-md px-2 py-1.5 text-left text-xs font-semibold transition-colors disabled:opacity-40 ${value === k ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{o.label}</button>)}
-    </div>
-  );
-}
-function PlayerPick({ label, value, onPick, list, score, autoLabel = 'Kdokoli', exclude = [] }) {
-  return (
-    <label className="block min-w-0">
-      <span className="mb-0.5 block text-xs font-semibold text-slate-400">{label}</span>
-      <select value={value || ''} onChange={(e) => onPick(e.target.value || null)} className="w-full rounded-md border border-white/15 bg-slate-950 px-2 py-1.5 text-sm text-white">
-        <option value="">{autoLabel}</option>
-        {list.filter((p) => !exclude.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}{score ? ` – ${attr50(score(p))}` : ''}</option>)}
-      </select>
-    </label>
-  );
-}
-const heaScore = (p) => (p.at || playerAttrs(p)).hea;
-const finScore = (p) => { const a = p.at || playerAttrs(p); return a.fin * 0.7 + a.fir * 0.3; };
-const crossScore = (p) => spCrossScore(p.at || playerAttrs(p));
-const fkScore = (p) => spShotScore(p.at || playerAttrs(p));
-/* Formulář jedné varianty (používá editor i rozhodnutí v zápase) */
-function RoutineForm({ r, set, list }) {
-  const fk = r.kind === 'fk';
-  const cross = !fk || r.fkType === 'centr';
-  const nm = (id) => { const p = list.find((x) => x.id === id); return p ? surname(p.name) : null; };
-  const marks = { ...(r.target && r.zone ? { [r.zone]: nm(r.target) } : {}), blk: nm(r.blocker), edge: r.zone !== 'hranice' ? nm(r.edge) : null };
-  return (
-    <div className="space-y-3">
-      {fk && <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Co se zahraje</div><Chips opts={FK_TYPE} value={r.fkType} onPick={(v) => set({ fkType: v })} cols={3} /><p className="mt-1 text-xs text-slate-500">{FK_TYPE[r.fkType].desc}</p></div>}
-      {fk && r.fkType === 'strela' && (
-        <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Kam mířit</div><Chips opts={FK_AIM} value={r.aim} onPick={(v) => set({ aim: v })} cols={4} /><p className="mt-1 text-xs text-slate-500">{FK_AIM[r.aim].desc}</p></div>
-      )}
-      {cross && (
-        <div className="grid gap-3 md:grid-cols-2">
-          <div>
-            <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Kam poletí míč</div>
-            <BoxPicker zone={r.zone} onZone={(v) => set({ zone: v })} marks={marks} corner={!fk} />
-          </div>
-          <div className="space-y-2.5">
-            <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Jak</div><Chips opts={SP_DELIV} value={r.deliv} onPick={(v) => set({ deliv: v })} /><p className="mt-1 text-xs text-slate-500">{SP_DELIV[r.deliv].desc}</p></div>
-            <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Rotace míče</div><Chips opts={SP_SWING} value={r.swing} onPick={(v) => set({ swing: v })} /></div>
-          </div>
-        </div>
-      )}
-      <div className="grid gap-2 sm:grid-cols-2">
-        <PlayerPick label="Kope" value={r.taker} onPick={(v) => set({ taker: v })} list={list} score={fk && r.fkType === 'strela' ? fkScore : crossScore} autoLabel="Určený exekutor" />
-        {(cross || r.fkType === 'nakratko') && <PlayerPick label={r.fkType === 'nakratko' ? 'Kdo vystřelí' : r.zone === 'hranice' ? 'Kdo zakončí z hranice' : `Na koho (${SP_ZONE[r.zone].label.toLowerCase()})`} value={r.target} onPick={(v) => set({ target: v })} list={list} score={r.zone === 'hranice' || r.fkType === 'nakratko' || r.deliv === 'zeme' || r.deliv === 'kratce' ? finScore : heaScore} exclude={[r.taker]} />}
-        {cross && <PlayerPick label="Blok brankáře" value={r.blocker} onPick={(v) => set({ blocker: v })} list={list} autoLabel="Nikdo" exclude={[r.taker, r.target]} />}
-        {cross && r.zone !== 'hranice' && <PlayerPick label="Na dorážku (hranice vápna)" value={r.edge} onPick={(v) => set({ edge: v })} list={list} score={finScore} autoLabel="Nikdo" exclude={[r.taker, r.target, r.blocker]} />}
-      </div>
-      {cross && <p className="text-xs text-slate-500">Blokař ztíží brankáři vyběhnutí (občas ale rozhodčí odpíská faul). Hráč na dorážce čeká na odražený míč a může vystřelit z dálky.</p>}
-    </div>
-  );
-}
-function RoutineDialog({ init, list, onSave, onClose }) {
-  const [r, setR] = useState(() => ({ ...cleanRoutine(init), id: init.id || null }));
-  const set = (patch) => setR((c) => ({ ...c, ...patch }));
-  useEscape(true, onClose);
-  return (
-    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-2 text-sm backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Nacvičená varianta" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'rgba(11,15,23,.98)' }}>
-        <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-500/15 text-amber-300"><Flag className="h-5 w-5" /></span>
-          <input value={r.name} maxLength={28} onChange={(e) => set({ name: e.target.value })} aria-label="Název varianty" className="min-w-0 flex-1 rounded-md border border-white/15 bg-slate-950 px-2 py-1.5 text-base font-bold text-white" />
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Zavřít"><X className="h-5 w-5" /></button>
-        </header>
-        <div className="fm-scroll min-h-0 flex-1 overflow-y-auto p-4">
-          <RoutineForm r={r} set={set} list={list} />
-          <div className="mt-3">
-            <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Jak často ji hrát</div>
-            <div className="grid grid-cols-3 gap-1 rounded-lg bg-black/30 p-1">{[[1, 'Občas'], [2, 'Normálně'], [3, 'Často']].map(([v, l]) => <button key={v} type="button" aria-pressed={r.w === v} onClick={() => set({ w: v })} className={`rounded-md px-2 py-1.5 text-sm font-semibold ${r.w === v ? 'fm-acc-bg' : 'text-slate-300 hover:bg-white/5'}`}>{l}</button>)}</div>
-            <p className="mt-1 text-xs text-slate-500">Když máš víc variant, tým je střídá podle téhle váhy. Soupeř si opakovanou variantu během zápasu zapamatuje a brání ji líp.</p>
-          </div>
-        </div>
-        <footer className="flex shrink-0 justify-end gap-2 border-t border-white/10 px-4 py-2.5">
-          <button type="button" onClick={onClose} className={btnGhost}>Zrušit</button>
-          <button type="button" onClick={() => onSave(r)} className={btnPrimary}><Save className="h-4 w-4" />Uložit variantu</button>
-        </footer>
-      </div>
-    </div>
-  );
-}
-const routineSummary = (r) => (r.kind === 'fk' && r.fkType !== 'centr' ? `${FK_TYPE[r.fkType].label}${r.fkType === 'strela' ? `, ${FK_AIM[r.aim].label.toLowerCase()}` : ''}` : `${SP_DELIV[r.deliv].label}, ${SP_ZONE[r.zone].label.toLowerCase()}, ${SP_SWING[r.swing].label.toLowerCase()}`);
-function RoutineList({ kind, sp, list, locked, onEdit, act }) {
-  const rs = (sp.routines || []).filter((r) => r.kind === kind);
-  const nm = (id) => { const p = list.find((x) => x.id === id); return p ? surname(p.name) : null; };
-  return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between gap-2"><span className="text-xs font-bold uppercase tracking-wide text-slate-400">Nacvičené varianty ({rs.length}/{SP_ROUTINES_MAX})</span>
-        <button type="button" disabled={locked || rs.length >= SP_ROUTINES_MAX} onClick={() => onEdit({ kind, name: kind === 'fk' ? `Přímák ${rs.length + 1}` : `Roh ${rs.length + 1}`, fkType: 'strela' })} className={`${btnGhost} px-2 py-1 text-xs`}><Plus className="h-3.5 w-3.5" />Nová varianta</button></div>
-      {rs.length ? (
-        <div className="space-y-1.5">
-          {rs.map((r) => (
-            <div key={r.id} className="flex items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2.5 py-2">
-              <div className="min-w-0 flex-1 leading-tight">
-                <div className="flex items-center gap-1.5"><span className="truncate text-sm font-bold text-white">{r.name}</span><span className="text-xs text-amber-300" title="Jak často">{'●'.repeat(r.w)}<span className="text-white/20">{'●'.repeat(3 - r.w)}</span></span></div>
-                <div className="truncate text-xs text-slate-400">{routineSummary(r)}{nm(r.target) ? `, na ${nm(r.target)}` : ''}{nm(r.blocker) ? `, blok ${nm(r.blocker)}` : ''}{nm(r.edge) ? `, dorážka ${nm(r.edge)}` : ''}</div>
-              </div>
-              <button type="button" disabled={locked} onClick={() => onEdit(r)} className={`${btnGhost} px-2 py-1 text-xs`}>Upravit</button>
-              <button type="button" disabled={locked} onClick={() => act((g) => deleteRoutine(g, r.id))} className="rounded-md p-1 text-slate-500 hover:bg-white/5 hover:text-rose-300 disabled:opacity-40" aria-label={`Smazat variantu ${r.name}`}><Trash2 className="h-3.5 w-3.5" /></button>
-            </div>
-          ))}
-        </div>
-      ) : <p className="rounded-lg border border-dashed border-white/10 px-3 py-2 text-xs text-slate-500">Zatím žádná. Tým hraje výchozí rozehrání. Nacvič si vlastní varianty: kam míč poletí, kdo kope, na koho, kdo blokuje brankáře a kdo čeká na dorážku.</p>}
-    </div>
-  );
-}
-/* Tabulka „Radit hráčům“: přímé kopy, rohy, penalty + vše / nic */
-const ADVICE_ROWS = [
-  ['fk', 'askFk', 'Radit hráčům při standardkách', 'Přímé kopy: zápas se zastaví a vybereš střelu, centr nebo rozehrávku, kam míč poletí a kdo kope.'],
-  ['corner', 'askCorner', 'Radit hráčům při rozích', 'Vybereš variantu, místo ve vápně, kdo kope, na koho a kdo blokuje brankáře.'],
-  ['pen', 'penAsk', 'Radit hráčům při penaltách', 'Určíš, kam se kope, nebo kam skočí náš brankář.'],
-];
-function AdviceTable({ sp, locked, set }) {
-  const A = spAdvice(sp);
-  const all = ADVICE_ROWS.every(([k]) => A[k]); const none = ADVICE_ROWS.every(([k]) => !A[k]);
-  const setAll = (v) => set({ askFk: v, askCorner: v, penAsk: v });
-  return (
-    <div className="overflow-hidden rounded-lg border border-white/10" data-advice>
-      <table className="w-full text-sm">
-        <thead className="bg-white/[0.04]">
-          <tr>
-            <th className={`${thCls} pl-3`}>Během zápasu</th>
-            <th className={`${thCls} w-24 text-center`}>
-              <label className="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" disabled={locked} checked={all} ref={(el) => { if (el) el.indeterminate = !all && !none; }} onChange={(e) => setAll(e.target.checked)} className="h-4 w-4 accent-emerald-500" aria-label="Radit hráčům ve všem" />Vše</label>
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-white/5">
-          {ADVICE_ROWS.map(([k, key, label, hint]) => (
-            <tr key={k} className="hover:bg-white/[0.03]">
-              <td className="px-3 py-2"><label htmlFor={`adv-${k}`} className="block cursor-pointer"><span className="block font-semibold text-slate-200">{label}</span><span className="block text-xs text-slate-500">{hint}</span></label></td>
-              <td className="px-2 py-2 text-center"><input id={`adv-${k}`} type="checkbox" disabled={locked} checked={A[k]} onChange={(e) => set({ [key]: e.target.checked })} className="h-5 w-5 accent-emerald-500" /></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-white/[0.02] px-3 py-1.5 text-xs text-slate-500">
-        <span>Zaškrtnuté situace zastaví zápas a rozhodneš za hráče.</span>
-        <span className="flex gap-1">
-          <button type="button" disabled={locked || all} onClick={() => setAll(true)} className="rounded px-2 py-0.5 font-semibold text-slate-300 hover:bg-white/10 disabled:opacity-40">Vše</button>
-          <button type="button" disabled={locked || none} onClick={() => setAll(false)} className="rounded px-2 py-0.5 font-semibold text-slate-300 hover:bg-white/10 disabled:opacity-40">Nic</button>
-        </span>
-      </div>
-    </div>
-  );
-}
+const SP_DEF_AT = { zona: [[76, 60], [92, 58], [108, 58], [124, 60], [88, 76], [112, 76]], clovek: [[62, 66], [86, 70], [106, 64], [128, 72], [94, 88], [118, 90]], kombinace: [[80, 59], [100, 58], [120, 59], [70, 76], [104, 82], [132, 78]] };
 function SetPiecesPanel({ game, act, locked }) {
   const sp = setpOfG(game);
-  const [edit, setEdit] = useState(null);
-  const squad = game.players[game.clubId] || [];
+  const [tab, setTab] = useState('corner'); const [cur, setCur] = useState(null);
+  const squad = game.players[game.clubId] || []; const club = CLUB_BY_ID[game.clubId];
   const xi = game.lineup.map((id) => squad.find((p) => p.id === id)).filter((p) => p && p.pos !== 'BR');
-  const pool = [...xi, ...squad.filter((p) => p.pos !== 'BR' && !game.lineup.includes(p.id))];
-  const set = (patch) => act((g) => setSetp(g, patch));
-  const ev = nextEventInfo(game);
-  const opp = ev && ev.opp && CLUB_BY_ID[ev.opp] ? ev.opp : null;
-  const oSp = opp ? aiSetp(opp) : null;
-  const oDef = oSp ? oSp.def : null;
-  const tip = oDef === 'zona' ? 'zadní tyč' : oDef === 'clovek' ? 'přední tyč' : null;
-  const st = game.spStats && game.spStats.s === game.season ? game.spStats : { f: 0, a: 0 };
-  const seg3 = (val, opts, onPick, danger) => (
-    <div className="grid grid-cols-3 gap-1 rounded-lg bg-black/30 p-1">
-      {opts.map(([v, l]) => <button key={v} type="button" aria-pressed={val === v} disabled={locked} onClick={() => onPick(v)} className={`rounded-md px-1.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 ${val === v ? (danger && danger(v) ? 'bg-rose-500 text-white' : 'fm-acc-bg') : 'text-slate-300 hover:bg-white/5'}`}>{l}</button>)}
-    </div>
-  );
-  const TakerSel = ({ label, k, score }) => {
-    const ranked = [...xi].sort((a, b) => score(playerAttrs(b)) - score(playerAttrs(a)));
-    const auto = ranked[0];
-    const curP = xi.find((p) => p.id === sp[k]);
+  const set = (patch) => act((g) => { setSetp(g, patch); });
+  const ev = nextEventInfo(game); const opp = ev && ev.opp && CLUB_BY_ID[ev.opp] ? ev.opp : null; const oDef = opp ? aiSetp(opp).def : null;
+  const tip = oDef === 'zona' ? 'zadni' : oDef === 'clovek' ? 'predni' : null;
+  const mine = [club.color, club.color2]; const other2 = opp ? kitColors(game.clubId, opp).away : ['#94a3b8', '#1f2937']; const gkKit = ['#fbbf24', '#0f172a'];
+  const att = tab === 'corner' || tab === 'fk'; const on = att ? spSpots(sp, tab) : [];
+  const sel = att && cur && on.includes(cur) ? cur : null;
+  const key = { corner: 'ck', fk: 'fkt', pen: 'pk' }[tab]; const score = { corner: spCrossScore, fk: spShotScore, pen: spPenScore }[tab];
+  const rank = (fn) => [...xi].sort((a, b) => fn(b) - fn(a));
+  const Picker = ({ title, list, fn, value, auto, onPick }) => {
+    const cp = xi.find((p) => p.id === value); const top = list.slice(0, 3); const shown = cp && !top.includes(cp) ? [cp, ...top.slice(0, 2)] : top; const rest = list.filter((p) => !shown.includes(p));
     return (
-      <label className="block">
-        <span className="mb-1 block text-xs font-semibold text-slate-400">{label}</span>
-        <select disabled={locked} value={curP ? curP.id : ''} onChange={(e) => set({ [k]: e.target.value || null })} className="w-full rounded-md border border-white/15 bg-slate-950 px-2 py-1.5 text-sm text-white">
-          <option value="">Automaticky{auto ? ` (${surname(auto.name)})` : ''}</option>
-          {ranked.map((p) => <option key={p.id} value={p.id}>{p.name} – {attr50(score(playerAttrs(p)))}</option>)}
-        </select>
-      </label>
+      <div className="min-w-0">
+        <div className="mb-1 text-sm font-semibold text-slate-300">{title}</div>
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" role="radiogroup" aria-label={title}>
+          <button type="button" role="radio" aria-checked={!cp} disabled={locked} onClick={() => onPick(null)} className={`fm-pick px-2 py-1.5 font-semibold text-white ${!cp ? 'fm-pick-on' : ''}`}>{auto}</button>
+          {shown.map((p) => <button key={p.id} type="button" role="radio" aria-checked={cp === p} disabled={locked} onClick={() => onPick(p.id)} className={`fm-pick flex min-w-0 items-center justify-between gap-1.5 px-2 py-1.5 ${cp === p ? 'fm-pick-on' : ''}`}><span className="truncate font-semibold text-white">{surname(p.name)}</span><b className="fm-display text-lg leading-none text-slate-300">{attr50(fn(p))}</b></button>)}
+          <select aria-label={`${title}, další hráči`} disabled={locked} value="" onChange={(e) => e.target.value && onPick(e.target.value)} className="min-w-0 px-2 py-1.5 text-sm"><option value="">Jiný</option>{rest.map((p) => <option key={p.id} value={p.id}>{surname(p.name)} {attr50(fn(p))}</option>)}</select>
+        </div>
+      </div>
     );
   };
-  const defHea = [...xi].map((p) => playerAttrs(p).hea).sort((a, b) => b - a).slice(0, 6);
-  const heaAvg = defHea.length ? attr50(defHea.reduce((t, x) => t + x, 0) / defHea.length) : 0;
+  const spot = (k) => {
+    const rt = (sp.routines || []).find((x) => x.kind === tab && spotOf(x) === k); const t = rt && rt.target && xi.find((p) => p.id === rt.target);
+    return { active: on.includes(k), hot: k === tip && !on.includes(k), sub: t ? surname(t.name) : undefined, onPick: () => { if (locked) return; if (on.includes(k) && sel !== k && !FK_AIM[k]) { setCur(k); return; } act((g) => toggleSpot(g, tab, k)); setCur(on.includes(k) ? null : k); } };
+  };
+  const selRt = sel && (sp.routines || []).find((x) => x.kind === tab && spotOf(x) === sel);
+  const feet = ['hranice', 'kratce', 'nakratko'].includes(sel); const tFn = (p) => { const a = playerAttrs(p); return feet ? a.fin * 0.7 + a.fir * 0.3 : a.hea; };
+  const askKey = { corner: 'askCorner', fk: 'askFk', pen: 'penAsk' }[tab]; const asks = spAdvice(sp);
+  const st = game.spStats && game.spStats.s === game.season ? game.spStats : { f: 0, a: 0 };
   return (
-    <div className="fm-scroll grid min-h-0 flex-1 content-start gap-3 overflow-y-auto p-3 xl:grid-cols-2" data-setpieces>
-      {locked && <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200 xl:col-span-2"><Info className="h-4 w-4 shrink-0" />Probíhá zápas. Standardky nastavíš po zápase.</div>}
-      <section className={`${cardCls} space-y-3 p-3`}>
-        <h2 className="fm-display flex items-center gap-2 text-base font-bold text-slate-100"><Flag className="fm-acc h-4 w-4" />Rohové kopy</h2>
-        <RoutineList kind="corner" sp={sp} list={pool} locked={locked} onEdit={setEdit} act={act} />
-        <SpOptions title="Výchozí rozehrání (bez nacvičené varianty)" opts={SP_CORNER} value={sp.corner} onPick={(k) => set({ corner: k })} disabled={locked} />
-      </section>
-      <div className="space-y-3">
-        <section className={`${cardCls} space-y-3 p-3`}>
-          <h2 className="fm-display flex items-center gap-2 text-base font-bold text-slate-100"><Target className="fm-acc h-4 w-4" />Přímé kopy</h2>
-          <RoutineList kind="fk" sp={sp} list={pool} locked={locked} onEdit={setEdit} act={act} />
-          <SpOptions title="Výchozí rozehrání" opts={SP_FK} value={sp.fk} onPick={(k) => set({ fk: k })} disabled={locked} />
+    <div className="fm-scroll min-h-0 flex-1 overflow-y-auto p-3" data-setpieces>
+      {locked && <div className="mb-3 flex items-center gap-2 bg-rose-500/10 p-3 text-sm text-rose-200"><Info className="h-4 w-4 shrink-0" />Probíhá zápas. Standardky nastavíš po zápase.</div>}
+      <div className="mb-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="tablist" aria-label="Standardky">
+        {[['corner', 'Rohy'], ['fk', 'Přímé kopy'], ['pen', 'Penalty'], ['def', 'Bránění']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setCur(null); }} className={`fm-pick fm-display px-3 py-2 text-xl font-bold uppercase italic text-white ${tab === k ? 'fm-pick-on' : ''}`}>{l}</button>)}
+      </div>
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <section className="fm-card overflow-hidden">
+          {att && <SpAttack key={tab} fk={tab === 'fk'} mine={mine} opp={other2} gkKit={gkKit} spot={spot} />}
+          {tab === 'pen' && <SpScene H={112} line={82} gx={28} gw={144} gh={66} box={false}><SpMan x={100} y={83} h={50} kit={gkKit} keeper /><SpMan x={84} y={110} h={44} kit={mine} /><SpBall x={100} y={102} r={3} /></SpScene>}
+          {tab === 'def' && (
+            <SpScene H={136} line={44} gx={70} gw={60} gh={27}>
+              <SpMan x={100} y={46} h={21} kit={gkKit} keeper />
+              <path d="M196 45 V28 l-9 3 l9 3" fill="#fbbf24" stroke="#fff" strokeWidth="0.9" pointerEvents="none" /><SpBall x={188} y={47} />
+              {[[66, 72], [90, 76], [110, 70], [132, 78], [98, 94], [122, 96]].map(([x, y], i) => <SpMan key={i} x={x} y={y} h={22} kit={other2} />)}
+              {(SP_DEF_AT[sp.def] || SP_DEF_AT.kombinace).map(([x, y], i) => <SpMan key={`d${i}`} x={x} y={y} h={22} kit={mine} />)}
+              {[0, 1].map((i) => <SpFigure key={`p${i}`} x={i ? 60 : 140} y={47} h={22} kit={mine} on={i < sp.posts} label={i ? 'Hráč na zadní tyči' : 'Hráč na přední tyči'} onPick={() => !locked && set({ posts: i < sp.posts ? sp.posts - 1 : sp.posts + 1 })} />)}
+              {[0, 1].map((i) => <SpFigure key={`u${i}`} x={i ? 118 : 82} y={131} h={26} kit={mine} on={i < sp.up} label={i ? 'Druhý hráč na brejk' : 'Hráč na brejk'} onPick={() => !locked && set({ up: i < sp.up ? sp.up - 1 : sp.up + 1 })} />)}
+            </SpScene>
+          )}
         </section>
-        <section className={`${cardCls} space-y-3 p-3`}>
-          <h2 className="fm-display flex items-center gap-2 text-base font-bold text-slate-100"><Users className="fm-acc h-4 w-4" />Exekutoři a hráči ve vápně</h2>
-          <div className="grid gap-2 sm:grid-cols-3">
-            <TakerSel label="Rohy" k="ck" score={spCrossScore} />
-            <TakerSel label="Přímé kopy" k="fkt" score={spShotScore} />
-            <TakerSel label="Penalty" k="pk" score={spPenScore} />
-          </div>
-          <div>
-            <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Kolik hráčů zůstane vzadu při našich standardkách</div>
-            {seg3(sp.back, [[2, '2 vzadu'], [3, '3 vzadu'], [4, '4 vzadu']], (v) => set({ back: v }), (v) => v === 2)}
-            <p className="mt-1 text-xs text-slate-400">{SP_BACK[sp.back]}</p>
-          </div>
+        <section className="fm-card space-y-4 p-4 text-sm">
+          {att && <div className="flex items-baseline justify-between gap-3"><span className="text-slate-300">{on.length ? (on.length === 1 ? 'Hrajeme vždy stejně, soupeř si zvykne' : 'Vybraná místa se střídají') : 'Nic nevybráno, rozhodnou se hráči'}</span><b className="fm-display text-2xl leading-none text-white">{on.length}</b></div>}
+          {key && <Picker title="Kdo kope" list={rank((p) => score(playerAttrs(p)))} fn={(p) => score(playerAttrs(p))} value={sp[key]} auto="Nejlepší" onPick={(id) => set({ [key]: id })} />}
+          {sel && !FK_AIM[sel] && <Picker title={`${spotLabel(tab, sel)}, na koho`} list={rank(tFn)} fn={tFn} value={selRt && selRt.target} auto="Kdokoli" onPick={(id) => act((g) => setSpotTarget(g, tab, sel, id))} />}
+          {tip && att && tab === 'corner' && <div className="flex items-center gap-2 text-slate-300"><span className="h-3 w-3 rotate-45 border-2 border-amber-400" />{CLUB_BY_ID[opp].nick} má slabší místo</div>}
+          {att && (
+            <div><div className="mb-1 text-sm font-semibold text-slate-300">Kolik hráčů zůstane vzadu</div>
+              <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Kolik hráčů zůstane vzadu">{[[2, 'riskujeme'], [3, 'vyváženě'], [4, 'jistíme']].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={sp.back === v} disabled={locked} onClick={() => set({ back: v })} className={`fm-pick px-2 py-1.5 text-center ${sp.back === v ? 'fm-pick-on' : ''}`}><b className="fm-display text-xl leading-none text-white">{v}</b><div className="text-xs text-slate-400">{l}</div></button>)}</div></div>
+          )}
+          {tab === 'def' && (
+            <>
+              <div><div className="mb-1 text-sm font-semibold text-slate-300">Jak bráníme</div>
+                <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Jak bráníme">{[['zona', 'Prostor', 'silní na přední tyči'], ['clovek', 'Hráče', 'silní na zadní tyči'], ['kombinace', 'Obojí', 'bez slabin']].map(([k, l, h]) => <button key={k} type="button" role="radio" aria-checked={sp.def === k} disabled={locked} onClick={() => set({ def: k })} className={`fm-pick px-2 py-2 text-center ${sp.def === k ? 'fm-pick-on' : ''}`}><div className="font-semibold text-white">{l}</div><div className="text-xs text-slate-400">{h}</div></button>)}</div></div>
+              <div className="space-y-1.5 text-slate-300"><div className="flex justify-between"><span>Na tyčích</span><b className="text-white">{sp.posts}</b></div><div className="flex justify-between"><span>Nahoře na brejk</span><b className="text-white">{sp.up}</b></div></div>
+              <div className="text-slate-400">Klikni na hráče u tyče nebo dole na brejk. V soubojích pak budou chybět.</div>
+            </>
+          )}
+          {askKey && <label className="flex cursor-pointer items-center justify-between gap-3 bg-black/20 px-3 py-2"><span className="font-semibold text-slate-200">Vybírat v zápase sám</span><input type="checkbox" disabled={locked} checked={asks[tab]} onChange={(e) => set({ [askKey]: e.target.checked })} className="h-5 w-5" data-ask={tab} /></label>}
+          <div className="flex justify-between gap-3 text-slate-300"><span>Góly ze standardek letos</span><span><b className="text-emerald-300">{st.f}</b> dané, <b className="text-rose-300">{st.a}</b> obdržené</span></div>
         </section>
       </div>
-      <section className={`${cardCls} space-y-3 p-3`}>
-        <h2 className="fm-display flex items-center gap-2 text-base font-bold text-slate-100"><Shield className="fm-acc h-4 w-4" />Bránění standardek</h2>
-        <SpOptions title="Systém" opts={SP_DEF} value={sp.def} onPick={(k) => set({ def: k })} disabled={locked} />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Hráči na tyčích</div>{seg3(sp.posts, [[0, 'Nikdo'], [1, 'Jeden'], [2, 'Dva']], (v) => set({ posts: v }))}<p className="mt-1 text-xs text-slate-500">Hráč na tyči vykopne míč z brány, ale chybí v soubojích.</p></div>
-          <div><div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Nechat nahoře na brejk</div>{seg3(sp.up, [[0, 'Nikdo'], [1, 'Jeden'], [2, 'Dva']], (v) => set({ up: v }), (v) => v === 2)}<p className="mt-1 text-xs text-slate-500">Hráči nahoře hrozí brejkem po odvrácení, ve vápně ale chybí.</p></div>
-        </div>
-      </section>
-      <section className={`${cardCls} space-y-3 p-3`} data-spask>
-        <h2 className="fm-display flex items-center gap-2 text-base font-bold text-slate-100"><Hand className="fm-acc h-4 w-4" />Rozhodování během zápasu</h2>
-        <AdviceTable sp={sp} locked={locked} set={set} />
-        <div className="grid grid-cols-3 gap-1.5 text-center text-xs">
-          <div className="rounded-lg bg-black/30 px-1 py-1.5"><div className="text-slate-500">Dané góly</div><div className="fm-display text-lg font-bold text-emerald-300">{st.f}</div></div>
-          <div className="rounded-lg bg-black/30 px-1 py-1.5"><div className="text-slate-500">Obdržené</div><div className="fm-display text-lg font-bold text-rose-300">{st.a}</div></div>
-          <div className="rounded-lg bg-black/30 px-1 py-1.5"><div className="text-slate-500">Hlavičky (top 6)</div><div className="fm-display text-lg font-bold text-white">{heaAvg}</div></div>
-        </div>
-        {opp && <div className="rounded-lg border border-white/10 bg-black/20 px-2.5 py-2 text-xs text-slate-300">Příští soupeř <b className="text-white">{CLUB_BY_ID[opp].nick}</b> brání standardky {SP_DEF[oDef].label.toLowerCase()} obranou{oSp.up ? `, ${oSp.up === 1 ? 'jednoho hráče' : 'dva hráče'} nechává nahoře` : ''}.{tip ? <> Nejvíc mu ublíží míče na <b className="text-white">{tip}</b>.</> : ' Žádné místo nemá výrazně slabší.'}</div>}
-      </section>
-      {edit && <RoutineDialog init={edit} list={pool} onClose={() => setEdit(null)} onSave={(r) => { if (act((g) => saveRoutine(g, r))) setEdit(null); }} />}
     </div>
   );
 }
@@ -12986,7 +12832,7 @@ function TacticsScreen({ game, act, locked, notify }) {
   const card = (p, onB) => <BenchCard key={p.id} p={p} club={club} onBench={onB} locked={locked} selected={selPid === p.id} dragging={drag && drag.pid === p.id && drag.moved} onDown={(ev) => startDrag(ev, p)} onClick={() => { setFocusId(p.id); onRowClick(p); }} onToggleBench={() => toggleB(p)} />;
   return (
     <div className="flex flex-col gap-3 lg:grid lg:h-full lg:grid-cols-12 lg:grid-rows-1">
-      <section className={`${cardCls} flex min-h-0 flex-col lg:col-span-7 xl:col-span-8`}>
+      <section className={`${cardCls} flex min-h-0 flex-col ${view === 'standardky' ? 'lg:col-span-12' : 'lg:col-span-7 xl:col-span-8'}`}>
         <div className="fm-tabs shrink-0" role="tablist" aria-label="Sestava a taktika">
           {[['sestava', 'Sestava'], ['taktika', 'Rozestavení a pokyny'], ['standardky', 'Standardky']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}>{l}</button>)}
           <span className="ml-auto flex items-center gap-2 px-3 text-xs">
@@ -13070,9 +12916,11 @@ function TacticsScreen({ game, act, locked, notify }) {
           </div>
         )}
       </section>
+      {view !== 'standardky' && (
       <div className="min-h-0 lg:col-span-5 xl:col-span-4">
         <PlayerInfoPanel game={game} p={focusP} cmp={cmpP} slotKey={focusKey} onProfile={setProfile} />
       </div>
+      )}
 
       {drag && drag.moved && dragP && ghost && (
         <div className="fm-ghost pointer-events-none fixed z-50 flex items-center gap-2 rounded-xl bg-slate-950 px-2.5 py-1.5 text-xs text-white" style={{ left: drag.x + 14, top: drag.y + 12 }}>
@@ -16048,18 +15896,14 @@ function SlowSwitch({ on }) {
 }
 
 /* Rozhodnutí trenéra o standardce / penaltě během zápasu: jeden obrázek, klik do něj situaci hned zahraje */
-const SP_PLAY = { // co hráči z vybraného místa udělají
-  predni: { deliv: 'prudky', swing: 'dovnitr' }, stred: { deliv: 'vysoky', swing: 'dovnitr' }, zadni: { deliv: 'vysoky', swing: 'ven' },
-  penalta: { deliv: 'vysoky', swing: 'ven' }, hranice: { deliv: 'zeme', swing: 'ven' }, kratce: { deliv: 'kratce', swing: 'ven', zone: 'penalta' },
-};
-function SpSpot({ x, y, kind = 'zone', r = 9, label, hot, used, from, onPick }) {
-  const [on, setOn] = useState(false);
+function SpSpot({ x, y, kind = 'zone', r = 9, label, hot, active, sub, used, from, onPick }) {
+  const [over, setOn] = useState(false); const on = over || !!active;
   const aim = kind === 'aim';
   const col = on ? 'var(--acc)' : hot ? '#fbbf24' : '#fff';
-  const w = label.length * 2.75 + 7; const ly = aim ? y + r + 4.5 : y + r / 2 + 6.5;
+  const cap = sub || label; const w = cap.length * 2.75 + 7; const ly = aim ? y + r + 4.5 : y + r / 2 + 6.5;
   return (
-    <g role="button" tabIndex={0} aria-label={label} style={{ cursor: 'pointer', outline: 'none' }} onMouseEnter={() => setOn(true)} onMouseLeave={() => setOn(false)} onFocus={() => setOn(true)} onBlur={() => setOn(false)} onClick={onPick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } }}>
-      {on && from && <path d={`M${from[0]} ${from[1]} Q${(from[0] + x) / 2} ${Math.min(from[1], y) - (aim ? 4 : 22)} ${x} ${y}`} fill="none" stroke="var(--acc)" strokeWidth="1.3" strokeDasharray="4 2.2" pointerEvents="none" />}
+    <g role="button" tabIndex={0} aria-label={label} aria-pressed={active === undefined ? undefined : !!active} style={{ cursor: 'pointer', outline: 'none' }} onMouseEnter={() => setOn(true)} onMouseLeave={() => setOn(false)} onFocus={() => setOn(true)} onBlur={() => setOn(false)} onClick={onPick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } }}>
+      {over && from && <path d={`M${from[0]} ${from[1]} Q${(from[0] + x) / 2} ${Math.min(from[1], y) - (aim ? 4 : 22)} ${x} ${y}`} fill="none" stroke="var(--acc)" strokeWidth="1.3" strokeDasharray="4 2.2" pointerEvents="none" />}
       <rect x={x - r - 4} y={y - (aim ? r + 2 : 8)} width={2 * r + 8} height={aim ? 2 * r + 4 : r + 14} fill="transparent" />
       {aim ? (
         <>
@@ -16076,7 +15920,7 @@ function SpSpot({ x, y, kind = 'zone', r = 9, label, hot, used, from, onPick }) 
       {(!aim || on) && (
         <g pointerEvents="none">
           <path d={`M${x - w / 2 + 2} ${ly - 4} H${x + w / 2 + 2} L${x + w / 2 - 2} ${ly + 3.4} H${x - w / 2 - 2} Z`} fill={on ? 'var(--acc)' : 'rgba(8,10,30,.82)'} />
-          <text x={x} y={ly + 1.8} textAnchor="middle" fontSize="5.8" fontWeight="700" style={{ fontFamily: "'Barlow Condensed','Barlow',sans-serif", textTransform: 'uppercase' }} fill={on ? 'var(--acc-ink)' : '#fff'}>{label}</text>
+          <text x={x} y={ly + 1.8} textAnchor="middle" fontSize="5.8" fontWeight="700" style={{ fontFamily: "'Barlow Condensed','Barlow',sans-serif", textTransform: 'uppercase' }} fill={on ? 'var(--acc-ink)' : '#fff'}>{cap}</text>
         </g>
       )}
       {used > 0 && <g pointerEvents="none"><path d={`M${x + r - 1} ${y - r / 2 - 5} h9 l-1.5 6.4 h-9 Z`} fill="#fbbf24" /><text x={x + r + 2.7} y={y - r / 2 - 0.1} textAnchor="middle" fontSize="5" fontWeight="700" fill="#0b1020">{used}×</text></g>}
@@ -16131,6 +15975,19 @@ function SpScene({ H, line, gx, gw, gh, box = true, children }) {
   );
 }
 const SpBall = ({ x, y, r = 2.2 }) => <g pointerEvents="none"><path d={`M${x - r * 1.6} ${y + r} L${x} ${y + r * 0.5} L${x + r * 1.6} ${y + r} L${x} ${y + r * 1.5} Z`} fill="rgba(0,0,0,.45)" /><circle cx={x} cy={y} r={r} fill="#fff" stroke="#0b1020" strokeWidth="0.4" /><path d={`M${x} ${y - r * 0.45} l${r * 0.45} ${r * 0.35} l${-r * 0.18} ${r * 0.5} h${-r * 0.54} l${-r * 0.18} ${-r * 0.5} Z`} fill="#0b1020" /></g>;
+/* Roh nebo přímý kop: branka, zeď a všechna místa. spot(klíč) vrací vlastnosti místa (onPick, active…). */
+const SP_AT = { corner: { predni: [58, 55], stred: [100, 56], zadni: [142, 55], penalta: [100, 76], hranice: [100, 103], kratce: [24, 72] }, fk: { kolem: [60.5, 30], pres: [84, 25], pod: [84, 53], brankar: [140, 30], predni: [38, 71], stred: [100, 72], zadni: [162, 71], penalta: [100, 92], nakratko: [132, 118] } };
+function SpAttack({ fk, mine, opp, gkKit, spot }) {
+  const kind = fk ? 'fk' : 'corner'; const from = fk ? [88, 122] : [12, 47];
+  return (
+    <SpScene H={fk ? 136 : 121} line={fk ? 58 : 44} gx={fk ? 52 : 70} gw={fk ? 96 : 60} gh={fk ? 42 : 27}>
+      <SpMan x={fk ? 124 : 100} y={fk ? 59 : 45} h={fk ? 31 : 21} kit={gkKit} keeper />
+      {fk ? <>{[0, 1, 2, 3].map((i) => <SpMan key={i} x={70 + i * 9} y={60} h={25} kit={opp} />)}<SpMan x={76} y={128} h={30} kit={mine} /><SpBall x={88} y={123} r={2.6} /></>
+        : <><path d="M4 45 V28 l9 3 l-9 3" fill="#fbbf24" stroke="#fff" strokeWidth="0.9" pointerEvents="none" /><SpBall x={12} y={47} /></>}
+      {Object.entries(SP_AT[kind]).map(([k, [x, y]]) => <SpSpot key={k} kind={FK_AIM[k] ? 'aim' : 'zone'} r={FK_AIM[k] ? 5.5 : 9} x={x} y={y} from={from} label={spotLabel(kind, k)} {...spot(k)} />)}
+    </SpScene>
+  );
+}
 function SpDecisionDialog({ match, onDecide }) {
   const ask = match.spAsk;
   const us = match.userSide;
@@ -16144,17 +16001,15 @@ function SpDecisionDialog({ match, onDecide }) {
   const set = spTaker(T, ask.kind);
   const takers = set && !top.includes(set) ? [set, ...top.slice(0, 2)] : top;
   const [taker, setTaker] = useState((set || top[0] || {}).id || null);
-  const routines = isPen ? [] : (sp.routines || []).filter((r) => r.kind === ask.kind);
+  const routines = isPen ? [] : (sp.routines || []).filter((r) => r.kind === ask.kind && !String(r.id).startsWith('spot-')); // starší pojmenované varianty
   const pref = isPen && !attack && set ? penPref(set) : null;
   const go = (choice) => onDecide({ taker, ...choice });
-  const used = (type, zone, aim) => Object.entries(match.spUse || {}).reduce((t, [k, n]) => { const p = k.split(':'); return t + (p[0] === us && p[1] === ask.kind && p[2] === type && (aim ? p[5] === aim : p[3] === zone) ? n : 0); }, 0);
-  const zone = (k, type) => { const q = SP_PLAY[k]; go({ zone: q.zone || k, deliv: q.deliv, swing: q.swing, fkType: type || undefined }); };
+  const used = (k) => { const q = spChoice(ask.kind, k); return Object.entries(match.spUse || {}).reduce((t, [u, n]) => { const p = u.split(':'); return t + (p[0] === us && p[1] === ask.kind && p[2] === (q.fkType || '') && (q.aim ? p[5] === q.aim : p[3] === q.zone && (p[4] === 'kratce') === (q.deliv === 'kratce')) ? n : 0); }, 0); };
   const title = isPen ? (attack ? 'Penalta' : 'Penalta proti nám') : fk ? 'Přímý kop' : 'Roh';
   const kits = kitColors(match.homeId, match.awayId);
   const mine = kits[ask.side]; const opp = kits[other(ask.side)];
   const club = CLUB_BY_ID[ask.side === 'home' ? match.homeId : match.awayId];
   const gkKit = [kits.gk[other(ask.side)], '#0f172a'];
-  const spot = (k) => ({ predni: [58, 55], stred: [100, 56], zadni: [142, 55], penalta: [100, 76], hranice: [100, 103] }[k]);
   return (
     <div className="fixed inset-0 z-[96] flex items-center justify-center bg-black/60 p-2 text-sm" role="dialog" aria-modal="true" aria-label={title} data-spdecision>
       <div className="fm-card fm-scroll max-h-[96vh] w-full max-w-3xl overflow-y-auto">
@@ -16179,19 +16034,7 @@ function SpDecisionDialog({ match, onDecide }) {
             <SpBall x={100} y={102} r={3} />
           </SpScene>
         ) : (
-          <SpScene H={fk ? 136 : 121} line={fk ? 58 : 44} gx={fk ? 52 : 70} gw={fk ? 96 : 60} gh={fk ? 42 : 27}>
-            <SpMan x={fk ? 124 : 100} y={fk ? 59 : 45} h={fk ? 31 : 21} kit={gkKit} keeper />
-            {fk && (
-              <>
-                {[0, 1, 2, 3].map((i) => <SpMan key={i} x={70 + i * 9} y={60} h={25} kit={opp} />)}
-                {[['kolem', 60.5, 30, 'Kolem zdi'], ['pres', 84, 25, 'Přes zeď'], ['pod', 84, 53, 'Pod zeď'], ['brankar', 140, 30, 'K brankáři']].map(([aim, x, y, l]) => <SpSpot key={aim} kind="aim" r={5.5} x={x} y={y} label={l} from={[88, 122]} used={used('strela', null, aim)} onPick={() => go({ fkType: 'strela', aim })} />)}
-              </>
-            )}
-            {Object.entries(SP_ZONE).filter(([k]) => !fk || k !== 'hranice').map(([k, z]) => { const [x, y] = spot(k); return <SpSpot key={k} x={fk && k === 'predni' ? 38 : fk && k === 'zadni' ? 162 : x} y={y + (fk ? 16 : 0)} label={{ penalta: 'Puntík', hranice: 'Před vápno' }[k] || z.label} from={fk ? [88, 122] : [12, 47]} used={used(fk ? 'centr' : '', k)} onPick={() => zone(k, fk ? 'centr' : null)} />; })}
-            {fk
-              ? <><SpMan x={76} y={128} h={30} kit={mine} /><SpBall x={88} y={123} r={2.6} /><SpSpot x={132} y={118} label="Nakrátko" from={[88, 122]} used={used('nakratko', 'hranice')} onPick={() => go({ fkType: 'nakratko', zone: 'hranice' })} /></>
-              : <><path d="M4 45 V28 l9 3 l-9 3" fill="#fbbf24" stroke="#fff" strokeWidth="0.9" pointerEvents="none" /><SpBall x={12} y={47} /><SpSpot x={24} y={72} label="Nakrátko" from={[12, 47]} used={used('', 'penalta')} onPick={() => zone('kratce')} /></>}
-          </SpScene>
+          <SpAttack fk={fk} mine={mine} opp={opp} gkKit={gkKit} spot={(k) => ({ used: used(k), onPick: () => go(spChoice(ask.kind, k)) })} />
         )}
         <footer className="fm-dock flex flex-wrap items-stretch justify-end">
           <div className="mr-auto flex flex-wrap items-center gap-1.5 px-3 py-2">

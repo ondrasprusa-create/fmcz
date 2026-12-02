@@ -442,3 +442,9 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Postavy: `footballBody` v assets.js zeštíhlí CC0 model a přidá atributy `aBind/aArm/aNeck`, dres s límcem, manžetami, pruhem a znakem kreslí shader v character.js.
 - Portréty (`portrait.js`) se fotí z 3D postavy, kreslené SVG je jen záloha. Fotky z balíčku mají přednost.
 - Knihovny: Three.js už používáme. Z Yuky je převzatý jen princip odstupu hráčů (`separate` v sim.js), knihovna samotná ne (od 2022 bez údržby, vlastní řízení musí přesně sedět s předpovědí přihrávek). PixiJS, React Three Fiber a D3-Soccer by jen nahradily to, co máme. DiceBear a Multiavatar dělají komiksové postavy.
+
+## Standardky v taktice na obrázku (prosinec 2026)
+- `SetPiecesPanel`: záložky Rohy, Přímé kopy, Penalty, Bránění. Obrázek `SpAttack` je společný s oknem v zápase. Klik zapne místo (`toggleSpot`), druhý klik na vybrané ho vypne, u místa jde určit hráč (`setSpotTarget`).
+- Místa se ukládají jako varianty v `setp.routines` (`id: spot-…`), engine je střídá. Starší výchozí rozehrání i vlastní varianty (blok, dorážka) platí dál, na obrázku je vidět jejich místo. Starší pojmenované varianty zůstávají jako tlačítka v okně v zápase.
+- Volba v zápase bere hráče nastaveného k tomu místu. Dřív se mohl přimíchat hráč z jiné varianty.
+- Pryč: formulář varianty, rotace, četnost, blokař a dorážka v ovládání.
