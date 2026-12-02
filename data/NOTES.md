@@ -408,3 +408,4 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - shape.js: společná linie obránců (lineU), poslední dva obránci nevystupují k míči dál než 4 m, po překonání návrat mezi míč a branku (obránci urg 0,9, záložníci 0,75). Výsledky dál určuje engine.
 - sim_check.mjs: dvě nové kontroly (střelec sám 3–20 %, obránce do 3,5 m) a přeskakování rozhodnutí a upozornění pro trenéra.
 - Další kroky plánu: standardky na nejvýš 3 kliknutí v obrázku, víc druhů šancí, taktika viditelná na hřišti (hřiště dnes čte jen tempo, šířku, výšku obrany a presink), role hráčů.
+- Kolo 42b – po zápase tlačítko „Statistiky“ vedle „Pokračovat“ (data-matchstats-btn) → MatchReportDialog (data-matchreport): skóre, střelci s minutou a asistencí, týmové statistiky (držení, střely, na branku, xG, rohy, fauly, karty), hráč zápasu, tabulky obou týmů (pozice, góly, asistence, karty z e.yellow/e.sentOff, známka, střídání ↑/↓ minuta z inMin/outMin).
