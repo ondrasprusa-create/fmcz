@@ -97,7 +97,11 @@ export function keyMoment(m, evts, cats) {
 export function autoSlowCheck(st, m, evts, ctl, tk, jump) {
   const S = ctl && ctl.slow;
   if (!S) return null;
-  if (jump > 1 || !m || m.status === 'pre') { st.slowTk = null; return null; }
+  if (jump > 1 || !m || m.status === 'pre') {
+    // akce skončila skokem (poločas, přeskočení): vrátit zrychlení
+    if (st.slowTk != null && S.isActive && S.isActive() && S.onKeyEnd) { const to = S.onKeyEnd(); if (to > 1) ctl.speed = to; }
+    st.slowTk = null; return null;
+  }
   const km = S.on ? keyMoment(m, evts, S.cats) : null;
   if (km) {
     st.slowTk = tk;
