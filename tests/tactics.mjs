@@ -74,5 +74,21 @@ ok(pens === 0 || pkOk === pens, `penaltu kope vybraný hráč (${pkOk}/${pens})`
   const bz = [...s.bench]; E.swapSquadSpots(s, bz[0], bz[5], [], true);
   ok(s.bench[5] === bz[0] && s.bench[0] === bz[1], 'přesun na lavičce');
 }
+// čísla dresů
+{
+  const s = E.createGame('cze-005', 'T');
+  const sq = s.players[s.clubId];
+  const nums = sq.map((p) => p.num);
+  ok(nums.every((n) => n >= 1 && n <= 99) && new Set(nums).size === nums.length, 'každý hráč má jiné číslo 1–99');
+  ok(sq.filter((p) => p.pos === 'BR').some((p) => p.num === 1), 'brankář má jedničku');
+  const a = sq[3]; const b = sq[5]; const nb = b.num; const na = a.num;
+  ok(E.setShirtNumber(s, a.id, nb).ok && a.num === nb && b.num === na, 'obsazené číslo se prohodí');
+  ok(E.setShirtNumber(s, a.id, 120).error, 'číslo nad 99 nejde');
+  E.setShirtNumber(s, a.id, 77);
+  const opp = s.leagues[E.userLeague(s)].clubs.find((c) => c !== s.clubId);
+  const m = E.createMatch(s, { home: s.clubId, away: opp });
+  const e = [...m.teams.home.onPitch, ...m.teams.home.bench].find((x) => x.id === a.id);
+  ok(!e || e.num === 77, 'v zápase hraje se svým číslem');
+}
 console.log(err ? `${err} chyb` : 'OK – 0 chyb');
 process.exit(err ? 1 : 0);

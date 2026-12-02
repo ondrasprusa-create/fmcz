@@ -1476,7 +1476,7 @@ function trainPlayer(g, p, opts = {}) {
   if (gap > 0) {
     const pts = 0.045 * ageF * clamp(gap / 10, 0.15, 1.6) * I.growth * (F.growth || 1) * injF * (opts.load ?? 1) * (opts.youth ? 1.15 : 1) * (opts.mentor ? 1.15 : 1) * (isSpec(g, 'mladez') && p.age <= 21 ? 1.25 : 1) * rand(0.6, 1.4);
     p.tp = Math.round(((p.tp || 0) + pts) * 1000) / 1000;
-    if (p.tp >= 1 && p.age <= 13 && p.ovr >= kidCap(p)) p.tp = 1;
+    if (p.tp >= 1 && (p.age <= 13 || (opts.youth && p.age <= 21)) && p.ovr >= youthCap(p)) p.tp = 1;
     else if (p.tp >= 1) {
       p.tp -= 1;
       p.ovr = Math.min(p.pa || 99, p.ovr + 1);
@@ -1526,6 +1526,9 @@ const KPOS = ['BR', 'OBR', 'OBR', 'OBR', 'OBR', 'ZÁL', 'ZÁL', 'ZÁL', 'ZÁL', 
 // děti: jaký podíl potenciálu mají v daném věku (ve 14 letech zhruba 40 %)
 const kidProg = (age) => clamp(0.2 + (age - 7) * 0.03, 0.18, 0.4);
 const kidCap = (p) => Math.round((p.pa || p.ovr) * kidProg((p.age || 10) + 1)) + 1;
+// dorost a U21: podíl potenciálu podle věku (14 let 40 %, 17 let 61 %, 19 let 75 %, 21 let 88 %)
+const youthProg = (age) => (age <= 13 ? kidProg(age) : clamp(0.4 + (age - 14) * 0.07, 0.4, 0.9));
+const youthCap = (p) => ((p.age || 10) <= 13 ? kidCap(p) : Math.round((p.pa || p.ovr) * youthProg((p.age || 14) + 1)) + 2);
 // YAGE = nejvyšší věk v kategorii (U21: hráči 19–21 let, přechodový stupeň mezi akademií a A/B-týmem)
 const YAGE = { U9: 9, U11: 11, U13: 13, U14: 14, U15: 15, U16: 16, U17: 17, U18: 18, U19: 19, U21: 21 };
 const YNEXT = { U9: 'U11', U11: 'U13', U13: 'U14', U14: 'U15', U15: 'U16', U16: 'U17', U17: 'U18', U18: 'U19', U19: 'U21', U21: null };
@@ -1578,7 +1581,7 @@ function youthOppStr(g, id, c) {
   const t = (g.clubs[id] && tierOf(g, id)) || 9;
   // soupeř má v družstvu stejné ročníky jako my → průměrná vyspělost podle věkového rozpětí kategorie
   const lo = g.academy && g.academy.cats ? yMinAge(g, c) : YAGE[c]; const age = (lo + YAGE[c]) / 2 + 0.5;
-  const prog = c === 'U21' ? 0.97 : age <= 13 ? kidProg(age) : clamp(0.4 + (age - 14) * 0.1, 0.4, 0.92);
+  const prog = youthProg(age);
   return Math.round((st - youthOff(t)) * prog + 3 + gauss() * 3);
 }
 function makeYouth(g, age, used, opts = {}) {
@@ -1586,7 +1589,7 @@ function makeYouth(g, age, used, opts = {}) {
   const wk = opts.wk !== undefined ? opts.wk : rnd() < (opts.wkChance ?? 0.03) * youthWkF(t);
   const pos = opts.pos || pick(YPOS);
   const pa = wk ? (t <= 2 ? randInt(90, 99) : Math.max(clamp(Math.round(lvl + randInt(16, 30)), 62, 96), t >= 4 ? randInt(68, 82) : 0)) : clamp(Math.round(lvl - youthOff(t) + gauss() * 8 + (isSpec(g, 'mladez') ? 3 : 0) + (opts.paBoost || 0)), 22, 93);
-  const prog = age <= 13 ? kidProg(age) : clamp(0.4 + (age - 14) * 0.1, 0.4, age >= 20 ? 0.96 : 0.92);
+  const prog = youthProg(age);
   const ovr = clamp(Math.round(pa * prog * (wk ? 1.08 : 1) + gauss() * 3), 10, pa);
   const p = makePlayer(pos, ovr, used, { age, ovr, ...natPick(clubNation(g.clubId), 0.92) });
   if (p.ovr !== ovr) { p.ovr = ovr; }
@@ -1611,7 +1614,7 @@ function youthPool(id) {
   const used = new Set();
   return [0, 1, 2, 3].map(() => uniqueName(used, np.first, np.last));
 }
-const yProg = (c) => (c === 'U21' ? 0.97 : isKidCat(c) ? kidProg(YAGE[c] - 0.5) : clamp(0.4 + (YAGE[c] - 14) * 0.1, 0.4, 0.92));
+const yProg = (c) => (isKidCat(c) ? kidProg(YAGE[c] - 0.5) : youthProg(YAGE[c] - 0.5));
 function setupYouthLeague(g, c, ids) {
   const rr = roundRobin(ids);
   g.academy.lg[c] = {
@@ -2063,6 +2066,19 @@ function openYouthCat(g, c) {
   return { ok: `Družstvo ${YLABEL[c]} založeno.` };
 }
 /* Převod starých akademií (10 kategorií, síla nezávislá na klubu) na kategorie a sílu podle úrovně klubu */
+// jednorázové srovnání akademie podle nové křivky (dorost byl silnější než B-tým)
+function ensureYouthCap(g) {
+  if (g.yCap2 || !g.academy || !g.academy.sq) return;
+  g.yCap2 = true;
+  const B = g.reserveId && g.players[g.reserveId] ? [...g.players[g.reserveId]].sort((a, b) => b.ovr - a.ovr) : null;
+  const bTop = B && B.length ? B[0].ovr : null;
+  Object.values(g.academy.sq).forEach((sq) => (sq || []).forEach((p) => {
+    if ((p.age || 0) < 14) return;
+    let cap = youthCap(p);
+    if (bTop && p.age <= 19) cap = Math.min(cap, bTop - 1);
+    if (p.ovr > cap) { p.ovr = Math.max(20, cap - randInt(0, 2)); p.value = calcValue(p.ovr, p.age); }
+  }));
+}
 function ensureYouthV2(g) {
   const A = g.academy;
   if (!A || A.v2) return;
@@ -2355,6 +2371,8 @@ function ensureV8(g) {
   if (!g.askV2) { g.askV2 = true; if (g.setp) g.setp = { ...g.setp, penAsk: true, askCorner: true, askFk: true, spAsk: 'all' }; } // výběr standardek je nově zapnutý vždy
   ensureMol(g);
   ensureCtV(g);
+  ensureYouthCap(g);
+  ensureShirtNumbers(g);
   // lavička 11: starší hry ji doplní při načtení
   if (g.players && g.players[g.clubId] && Array.isArray(g.bench) && g.bench.length < BENCH_SIZE && g.players[g.clubId].length > 11 + g.bench.length) repairLineup(g);
 }
@@ -5094,7 +5112,7 @@ const emptyStats = () => ({ poss: 0, shots: 0, onTarget: 0, corners: 0, fouls: 0
 const active = (T) => T.onPitch.filter((e) => !e.sentOff);
 
 function toMatchEntry(p, slot) {
-  return { id: p.id, name: p.name, pos: p.pos, age: p.age, ovr: p.ovr, fitness: p.fitness, morale: p.morale, sh: p.sh ?? 85, slot, yellow: 0, sentOff: false, straightRed: false, injured: false, injuryWeeks: 0, goals: 0, assists: 0, subIn: false, sd: p.sd, h: p.h, ft: p.ft, np: p.np, vs: p.vs, pk: p.pk ? { ...p.pk } : undefined, nat: p.nat, tr: p.tr || [], at: playerAttrs(p), ...(p.look ? { look: p.look } : {}), ...(p.avk ? { avk: p.avk } : {}) };
+  return { id: p.id, ...(p.num ? { num: p.num } : {}), name: p.name, pos: p.pos, age: p.age, ovr: p.ovr, fitness: p.fitness, morale: p.morale, sh: p.sh ?? 85, slot, yellow: 0, sentOff: false, straightRed: false, injured: false, injuryWeeks: 0, goals: 0, assists: 0, subIn: false, sd: p.sd, h: p.h, ft: p.ft, np: p.np, vs: p.vs, pk: p.pk ? { ...p.pk } : undefined, nat: p.nat, tr: p.tr || [], at: playerAttrs(p), ...(p.look ? { look: p.look } : {}), ...(p.avk ? { avk: p.avk } : {}) };
 }
 
 const offPosition = (byId, formation, lineup) => fslots(formation).filter((s, i) => byId[lineup[i]] && byId[lineup[i]].pos !== s.pos).length;
@@ -5116,7 +5134,7 @@ function buildMatchTeam(g, clubId) {
       Object.assign(g.aiTactics[clubId], { formation, fitAt: `${g.season}-${g.round}` });
     }
   }
-  if (isUser) syncCustom(g);
+  if (isUser) { syncCustom(g); ensureShirtNumbers(g); }
   const slots = fslots(formation);
   const onPitch = [];
   lineup.forEach((id, i) => { const p = byId[id]; if (p) onPitch.push({ ...toMatchEntry(p, slots[i].pos), role: slots[i].role, sx: slots[i].x, sy: slots[i].y }); });
@@ -5185,9 +5203,38 @@ function doShout(m, side, k) {
 function numberTeam(T) {
   let n = 2;
   const avg = T.onPitch.reduce((s, e) => s + e.ovr, 0) / Math.max(1, T.onPitch.length);
-  T.onPitch.forEach((e) => { e.num = e.slot === 'BR' ? 1 : n++; e.rt = Math.round((6.5 + clamp((e.ovr - avg) / 60, -0.25, 0.25)) * 100) / 100; });
+  // vlastní čísla dresů (naše soupiska) mají přednost
+  const used = new Set([...T.onPitch, ...T.bench].map((e) => e.num).filter(Boolean));
+  const next = () => { while (used.has(n)) n += 1; used.add(n); return n++; };
+  T.onPitch.forEach((e) => { if (!e.num) e.num = e.slot === 'BR' && !used.has(1) ? (used.add(1), 1) : next(); e.rt = Math.round((6.5 + clamp((e.ovr - avg) / 60, -0.25, 0.25)) * 100) / 100; });
   n = Math.max(n, 12);
-  T.bench.forEach((e) => { e.num = n++; });
+  T.bench.forEach((e) => { if (!e.num) e.num = next(); });
+}
+/* Čísla dresů našeho kádru: každý hráč má své číslo 1–99 */
+function ensureShirtNumbers(g) {
+  const sq = g.players[g.clubId];
+  if (!sq) return;
+  const used = new Set();
+  sq.forEach((p) => { if (p.num && !used.has(p.num)) used.add(p.num); else delete p.num; });
+  const free = (pref) => { for (const n of pref) if (!used.has(n)) { used.add(n); return n; } for (let n = 2; n <= 99; n++) if (!used.has(n)) { used.add(n); return n; } return null; };
+  [...sq].sort((a, b) => b.ovr - a.ovr).forEach((p) => {
+    if (p.num) return;
+    const pref = p.pos === 'BR' ? [1, 12, 30, 31, 33] : p.pos === 'OBR' ? [2, 3, 4, 5, 6, 13, 14, 15, 22, 23, 24, 25] : p.pos === 'ZÁL' ? [8, 6, 10, 7, 11, 14, 16, 17, 18, 20, 21] : [9, 11, 7, 10, 19, 17, 18, 27, 29];
+    const n = free(pref); if (n) p.num = n;
+  });
+}
+function setShirtNumber(g, pid, n) {
+  const sq = g.players[g.clubId] || [];
+  const p = sq.find((x) => x.id === pid);
+  if (!p) return { error: 'Hráč není v kádru.' };
+  n = Math.round(+n);
+  if (!(n >= 1 && n <= 99)) return { error: 'Číslo dresu musí být od 1 do 99.' };
+  if (p.num === n) return { ok: null };
+  const other = sq.find((x) => x.id !== pid && x.num === n);
+  if (other) { other.num = p.num || null; if (!other.num) delete other.num; }
+  p.num = n;
+  ensureShirtNumbers(g);
+  return { ok: other ? `${p.name} má číslo ${n}, ${other.name} dostal číslo ${other.num || 'nové'}.` : `${p.name} má číslo ${n}.` };
 }
 function addedTime(m, half) {
   const ev = m.events.filter((e) => (half === 1 ? e.minute <= 45 : e.minute > 45));
@@ -12318,6 +12365,12 @@ function TacticsPanel({ game, act, locked, part, compact }) {
   );
 }
 
+function NumInput({ value, onSave, disabled, label }) {
+  const [v, setV] = useState(value ? String(value) : '');
+  useEffect(() => { setV(value ? String(value) : ''); }, [value]);
+  const commit = () => { const n = parseInt(v, 10); if (n && n !== value) onSave(n); else setV(value ? String(value) : ''); };
+  return <input type="text" inputMode="numeric" maxLength={2} disabled={disabled} value={v} aria-label={label} title="Číslo dresu (1–99). Když ho má někdo jiný, čísla se prohodí." onChange={(e) => setV(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setV(value ? String(value) : ''); e.currentTarget.blur(); } }} className="fm-display w-11 rounded-md border border-white/15 bg-slate-950 px-1 py-0.5 text-center text-base font-bold text-white focus:border-sky-400 disabled:opacity-50" data-shirtnum />;
+}
 function SquadTactics({ game, act, locked, notify, view = 'tactics' }) {
   const [profile, setProfile] = useState(null);
   const [selSlot, setSelSlot] = useState(null);
@@ -12427,6 +12480,7 @@ function SquadTactics({ game, act, locked, notify, view = 'tactics' }) {
           <table className="w-full text-sm" style={{ minWidth: 760 }}>
             <thead className="fm-sticky-head sticky top-0 z-10 border-b border-slate-800">
               <tr>
+                <th className={`${thCls} w-14`} title="Číslo dresu">Č.</th>
                 <Th k="pos">Poz.</Th>
                 <Th k="name">Hráč</Th>
                 <Th k="age" right>Věk</Th>
@@ -12447,6 +12501,7 @@ function SquadTactics({ game, act, locked, notify, view = 'tactics' }) {
                 const avail = isAvailable(p);
                 return (
                   <tr key={p.id} className={`transition-colors ${selSlot !== null && avail ? 'cursor-pointer hover:bg-emerald-500/10' : 'hover:bg-slate-800/40'} ${!avail ? 'opacity-60' : ''}`} onClick={() => (selSlot !== null ? onPlayer(p) : setProfile(p.id))}>
+                    <td className={tdCls} onClick={(ev) => ev.stopPropagation()}><NumInput value={p.num} disabled={locked} onSave={(n) => act((g) => setShirtNumber(g, p.id, n))} label={`Číslo dresu – ${p.name}`} /></td>
                     <td className={tdCls}><PosKeyCell p={p} /></td>
                     <td className={tdCls}>
                       <div className="flex items-center gap-2.5">
