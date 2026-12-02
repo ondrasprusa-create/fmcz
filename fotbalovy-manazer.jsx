@@ -676,7 +676,7 @@ function computeExpect(g, cid = g.clubId) {
 function financeBase(g) {
   // referenční týdenní mzdový účet: férové mzdy 26 nejlepších hráčů A-týmu a B-týmu podle kvality kádru
   const mult = wageMult(g, g.clubId) || 1;
-  const fair = (p, k) => 1800 * Math.pow(1.135, p.ovr - 50) * k;
+  const fair = (p, k) => Math.max(100, 1800 * Math.pow(1.135, p.ovr - 50) * k); // stejné minimum jako fairWage, jinak amatérský klub s B-týmem platí víc, než dostane
   const A = [...g.players[g.clubId]].sort((a, b) => b.ovr - a.ovr).slice(0, 26);
   let s = A.reduce((t, p) => t + fair(p, mult), 0);
   if (A.length && A.length < 22) s *= 22 / A.length;
@@ -3680,7 +3680,7 @@ function respondTalk(g, msgId, idx) {
     else if (idx === 1) { mor = 4; p.prom = { type: 'wage', season: g.season, w: p.wage }; res = 'Slib platí do začátku příští sezóny – plat musí vzrůst.'; }
     else { mor = -6; res = 'Agent odchází s tím, že se ozve jiným klubům.'; }
   } else if (k === 'home') {
-    if (idx === 0) { const cost = roundMoney(Math.max(5000, p.wage * 2)); g.balance -= cost; finAdd(g, 'tout', cost); mor = 12; res = `Klub zaplatil ${fmtFull(cost)} za tlumočníka a bydlení.`; }
+    if (idx === 0) { const cost = roundMoney(Math.max(proClub(g, g.clubId) ? 5000 : 500, p.wage * 2)); g.balance -= cost; finAdd(g, 'tout', cost); mor = 12; res = `Klub zaplatil ${fmtFull(cost)} za tlumočníka a bydlení.`; }
     else { mor = -3; res = 'Hráč se dál trápí.'; }
   }
   p.morale = clamp((p.morale ?? 60) + mor, 5, 100);

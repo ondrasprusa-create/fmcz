@@ -341,3 +341,4 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - realSquad: pořadí v kádru podle FACR_STATS (starty/kola × 7, střídání × 2, góly podle pozice max +3, kapitán max +1,5) proti průměru kádru; hráč bez statistik −2,5; náhoda ±1,5 (bez statistik dál ±4,5). Ruční boost hvězd a věk zůstaly. Evropské a světové kluby mají ratingy z dat (EURO_SQUADS, WORLD_STARS), ty se nemění.
 - capReserve: hráči B-týmu nejvýš o 1–4 pod 11. nejlepším hráčem A-týmu (dřív v okresu i o 15 nad). Při založení kariéry a jednou pro rozehrané (g.resCap). Test: tests/reserve.mjs.
 - Transfermarkt se nestahuje (podmínky webu, prodávaná hra).
+- Finance amatérů: financeBase počítá férovou mzdu s minimem 100 Kč (jako fairWage). Dřív okresní kluby s B-týmem platily dvojnásobné mzdy, ale příjmy jim nerostly, a za sezónu prodělaly 50–90 tis. bez zásahu hráče. Tlumočník pro nešťastného cizince u amatérů nejméně 500 Kč (dřív 5000).
