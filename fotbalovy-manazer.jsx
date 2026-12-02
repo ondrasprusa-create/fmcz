@@ -6630,6 +6630,29 @@ function molTick(g, force = false) {
   }
 }
 
+/* Penaltový rozstřel: pět kopů, potom náhlá smrt. Kopou nejlepší střelci, kteří dohráli zápas. */
+function shootout(m) {
+  const K = {}; const G = {};
+  ['home', 'away'].forEach((s) => { const a = active(m.teams[s]); G[s] = a.find((e) => e.slot === 'BR') || a[0]; K[s] = [...a].sort((x, y) => (x.slot === 'BR') - (y.slot === 'BR') || spPenScore(AT(y)) - spPenScore(AT(x))); });
+  const first = rnd() < 0.5 ? 'home' : 'away'; const n = { home: 0, away: 0 }; const sc = { home: 0, away: 0 }; const kicks = [];
+  while (kicks.length < 60) {
+    const s = n[first] <= n[other(first)] ? first : other(first); const e = K[s][n[s] % K[s].length];
+    const ok = rnd() < clamp(0.76 + (effRating(e, e.slot) - effRating(G[other(s)], 'BR')) / 200, 0.58, 0.9);
+    n[s] += 1; if (ok) sc[s] += 1; kicks.push({ s, name: e.name, ok });
+    const left = (t) => Math.max(0, 5 - n[t]);
+    if (n.home >= 5 && n.away >= 5 ? n.home === n.away && sc.home !== sc.away : sc.home > sc.away + left('away') || sc.away > sc.home + left('home')) break;
+  }
+  return { first, kicks, home: sc.home, away: sc.away, w: sc.home > sc.away ? 'home' : 'away' };
+}
+// musí o postupu v tomhle zápase rozhodnout penalty?
+function needsShootout(g, m) {
+  const q = m && m.euro && m.userSide && dueExtra(g); if (!q) return false;
+  const gf = m.score[m.userSide]; const ga = m.score[other(m.userSide)];
+  if (q.src === 'mol' || q.src === 'pre') return gf === ga;
+  if (q.src !== 'cup' || q.kind === 'lp') return false;
+  const T = g.cups.user.tie; return !!T && q.leg >= (q.kind === 'q' ? 2 : T.legs) && T.us + gf === T.them + ga;
+}
+const soText = (so, us) => ` Penaltový rozstřel ${so[us]}:${so[other(us)]}${so.w === us ? ' pro nás.' : ' pro soupeře.'}`;
 function advanceMolMatch(g, m, q) {
   const M = g.mol; const U = M.user;
   const r = M.rounds.find((x) => x.id === q.round);
@@ -6638,13 +6661,14 @@ function advanceMolMatch(g, m, q) {
   if (!t) return;
   const us = m.userSide; const gf = m.score[us]; const ga = m.score[other(us)];
   let won = gf > ga; let pen = false;
-  if (gf === ga) { won = rnd() < clamp(0.5 + (clubStrength(g, g.clubId) - clubStrength(g, q.opp)) / 40, 0.3, 0.7); pen = true; }
+  const so = gf === ga ? m.so || shootout(m) : null;
+  if (so) { won = so.w === us; pen = true; }
   Object.assign(t, { hg: m.score.home, ag: m.score.away, w: won ? g.clubId : q.opp, pen });
   U.log.push({ key: q.key, label: q.label, home: m.homeId, away: m.awayId, hg: m.score.home, ag: m.score.away, kind: 'mol', after: q.after, pen, won, mol: true });
   const myT = molTier(g, g.clubId); const opT = molTier(g, q.opp);
   const gate = q.home && !q.neutral ? roundMoney(financeBase(g) * stadGateK(g) * (opT < myT ? 0.5 * (1 + myT - opT) : 0.35)) : 0;
   let prize = gate;
-  const penTxt = pen ? (won ? ' Rozhodl penaltový rozstřel v náš prospěch!' : ' V penaltovém rozstřelu jsme neuspěli.') : '';
+  const penTxt = so ? soText(so, us) : '';
   const res = `${CLUB_BY_ID[m.homeId].name} – ${CLUB_BY_ID[m.awayId].name} ${m.score.home}:${m.score.away}`;
   if (won) {
     prize += MOL_PRIZE[r.id] || 0;
@@ -6768,9 +6792,9 @@ function advanceCupMatch(g, m, q) {
       let won = T.us > T.them;
       let extra = '';
       if (T.us === T.them) {
-        const pa = clamp(0.5 + (clubStrength(g, g.clubId) - clubStrength(g, q.opp)) / 40, 0.3, 0.7);
-        won = rnd() < pa;
-        extra = won ? ' Rozhodl penaltový rozstřel v náš prospěch!' : ' V penaltovém rozstřelu jsme bohužel neuspěli.';
+        const so = m.so || shootout(m);
+        won = so.w === us;
+        extra = soText(so, us);
       }
       const agg = legs > 1 ? `Celkové skóre ${T.us}:${T.them}.` : `Finále skončilo ${gf}:${ga}.`;
       if (q.kind === 'q') {
@@ -6912,7 +6936,7 @@ function respondPre(g, accept) {
 function preResult(g, q, m) {
   const us = m.userSide; const gf = m.score[us]; const ga = m.score[other(us)];
   let won = gf > ga; let note = '';
-  if (gf === ga) { won = rnd() < clamp(0.5 + (clubStrength(g, g.clubId) - clubStrength(g, q.opp)) / 40, 0.3, 0.7); note = ' (pen.)'; }
+  if (gf === ga) { const so = m.so || shootout(m); won = so.w === us; note = ` (${so[us]}:${so[other(us)]} na penalty)`; }
   return { a: g.clubId, b: q.opp, sa: gf, sb: ga, w: won ? g.clubId : q.opp, note };
 }
 
@@ -16179,7 +16203,27 @@ function MatchReportDialog({ match, onClose }) {
     </div>
   );
 }
+/* Penaltový rozstřel po remíze: kopy se odkrývají jeden po druhém */
+function ShootoutPanel({ so, H, A, us }) {
+  const [n, setN] = useState(0); const all = n >= so.kicks.length;
+  useEffect(() => { if (all) return undefined; const t = setTimeout(() => setN(n + 1), n ? 850 : 500); return () => clearTimeout(t); }, [n, all]);
+  const shown = so.kicks.slice(0, n); const last = shown[n - 1];
+  const row = (s, T) => { const k = shown.filter((x) => x.s === s); return (
+    <div className="flex items-center gap-2"><span className="w-24 truncate text-left font-semibold text-white">{T.nick}</span>
+      <span className="flex flex-1 flex-wrap gap-1.5">{k.map((x, i) => <span key={i} title={x.name} className="h-4 w-4 rounded-full" style={{ background: x.ok ? '#34d399' : 'transparent', border: `2px solid ${x.ok ? '#34d399' : '#fb7185'}` }} />)}{Array.from({ length: Math.max(0, 5 - k.length) }, (_, i) => <span key={`e${i}`} className="h-4 w-4 rounded-full border-2 border-white/20" />)}</span>
+      <b className="fm-display text-2xl leading-none tabular-nums text-white">{k.filter((x) => x.ok).length}</b></div>); };
+  return (
+    <div className="mt-3 space-y-2 bg-black/30 px-3 py-3 text-sm" data-shootout aria-live="polite">
+      <div className="fm-display text-lg font-bold uppercase italic text-amber-300">Penaltový rozstřel</div>
+      {row('home', H)}{row('away', A)}
+      <div className="h-5 text-slate-200">{all ? <b className={so.w === us ? 'text-emerald-300' : 'text-rose-300'}>{so.w === us ? 'Rozstřel jsme vyhráli' : `Rozstřel vyhrál ${(so.w === 'home' ? H : A).nick}`}</b> : last ? `${surname(last.name)} ${last.ok ? 'proměnil' : 'neproměnil'}` : 'Začínáme'}</div>
+      {!all && <button type="button" onClick={() => setN(so.kicks.length)} className="text-xs text-slate-400 hover:text-white">Přeskočit</button>}
+    </div>
+  );
+}
 function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, onFinish, onPlay, setTab, visual, setVisual, vmode, setVmode, cam3d, setCam3d, slowCfg, setSlowCfg, autoSlow, setAutoSlow }) {
+  // remíza ve vyřazovacím zápase: rozstřel hned po konci
+  useEffect(() => { if (match && match.status === 'finished' && !match.so && needsShootout(game, match)) setMatch((m) => (m && !m.so ? { ...m, so: shootout(m) } : m)); }, [match && match.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const [showAll, setShowAll] = useState(true);
   const [note3d, setNote3d] = useState(null);
   const [hud, setHud] = useState(null);
@@ -16417,8 +16461,8 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
             )}
           </div>
           {showEnd && (
-            <div className="absolute inset-0 grid place-items-center bg-slate-950/40 p-4">
-              <div className={`fm-glass pointer-events-auto w-full ${finished ? 'max-w-md' : 'max-w-sm'} rounded-2xl p-5 text-center`}>
+            <div className={`absolute inset-0 flex items-center justify-center bg-slate-950/40 p-4 ${finished ? 'z-10' : ''}`}>
+              <div className={`fm-glass pointer-events-auto max-h-full w-full overflow-y-auto ${finished ? 'max-w-md' : 'max-w-sm'} rounded-2xl p-5 text-center`}>
                 <div className="text-xs font-bold uppercase tracking-widest text-emerald-300">{finished ? 'Konec zápasu' : 'Poločas'}</div>
                 <div className="mt-2 flex items-center justify-center gap-3">
                   <ClubBadge club={CLUB_BY_ID[H.clubId]} size="md" />
@@ -16426,6 +16470,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
                   <ClubBadge club={CLUB_BY_ID[A.clubId]} size="md" />
                 </div>
                 {!finished && <div className="mt-1 text-xs text-slate-300">xG {(st.home.xg || 0).toFixed(2)} – {(st.away.xg || 0).toFixed(2)}, střely {st.home.shots}:{st.away.shots}</div>}
+                {finished && match.so && <ShootoutPanel so={match.so} H={H} A={A} us={us} />}
                 {finished && pom && <div className="mt-3 rounded-xl bg-black/30 px-3 py-2 text-sm"><Star className="mr-1 inline h-4 w-4 text-amber-300" />Hráč zápasu: <b className="text-white">{pom.name}</b> <span className={`ml-1 rounded px-1 text-xs font-bold ${ratingTone(ratingOf(pom))}`}>{ratingOf(pom).toFixed(1)}</span></div>}
                 {finished && <MiniMatchStats match={match} onAll={() => setReport(true)} />}
                 <div className="mt-4 flex flex-wrap justify-center gap-2">

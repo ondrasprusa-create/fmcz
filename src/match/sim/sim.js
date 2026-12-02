@@ -130,7 +130,7 @@ function separate(W, h) {
     const p = L[i].P; const q = L[j].P; const dx = p.x - q.x; const dz = p.z - q.z;
     if (Math.abs(dx) > SEP || Math.abs(dz) > SEP) continue;
     const d = hyp(dx, dz); if (d >= SEP) continue;
-    const k = Math.min(0.5, h * 9) * (SEP - d); const ux = d > 1e-3 ? dx / d : 1; const uz = d > 1e-3 ? dz / d : 0;
+    const k = Math.min(0.5, h * 6) * (SEP - d); const ux = d > 1e-3 ? dx / d : 1; const uz = d > 1e-3 ? dz / d : 0;
     const wp = p.id === own ? 0.15 : q.id === own ? 0.85 : 0.5; // hráč s míčem skoro neuhne
     p.x += ux * k * wp * 2; p.z += uz * k * wp * 2; q.x -= ux * k * (1 - wp) * 2; q.z -= uz * k * (1 - wp) * 2;
   }
@@ -183,6 +183,7 @@ function receive(W, id, how) {
   const a = W.A[id]; if (!a) return;
   const B = W.S.ball; const bi = W.bi;
   const fast = hyp(B.vx, B.vz) > 4;
+  if (W.won && W.won.side !== a.side) W.won = { side: a.side, t: W.setpiece ? -99 : W.S.t }; else if (!W.won) W.won = { side: a.side, t: -99 };
   B.owner = id; bi.target = null; bi.dest = null; bi.noTrap = false; bi.out = null; bi.inNet = 0; bi.place = null; bi.plane = null; bi.held = how === 'hands' ? 'hands' : null; bi.noCollect = false; bi.noGoal = false;
   bi.lastTouch = id; bi.lastSide = a.side;
   W.poss = a.side; W.ownT = W.S.t;

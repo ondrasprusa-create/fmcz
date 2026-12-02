@@ -1,5 +1,6 @@
 // Rozestavení týmů: formace + fáze hry (v držení / bez míče), výška a šíře bloku z taktiky,
 // ofsajdová linie, presink 1–2 nejbližších, krytí, nabídky k přihrávce, náběhy, brankář, standardní situace.
+import { breaking } from './port.js';
 import { HL, HW, BOX_D, CIRCLE, PEN_D, clamp, hyp, lerp, other, dirOf } from './pitch.js';
 
 export const agentsOf = (W, side) => Object.values(W.A).filter((a) => a.side === side && !a.leaving);
@@ -106,9 +107,13 @@ export function computeTargets(W) {
             if (!a.spt || S.t > a.sptT) { a.spt = supportPoint(W, a, owner, tgt, oppList); a.sptT = S.t + 0.8 + W.rng() * 0.4; }
             tgt = { u: lerp(tgt.u, a.spt.u, 0.65), l: lerp(tgt.l, a.spt.l, 0.65) };
           }
+          if (breaking(W, side) && !run && a.slot !== 'OBR') { tgt.u += a.slot === 'ÚTO' ? 14 : 9; urg = 0.92; } // po zisku míče se vyráží
           if (!(run && run.off)) tgt.u = Math.min(tgt.u, Math.max(offL - 1.3, bu - 0.3));
         } else {
           ({ tgt, urg } = defTarget(W, a, jobs, tgt, urg, me));
+          // na protiútok se čeká: útočníci se nevracejí a drží se u poslední řady soupeře
+          // bez protiútoků se útočníci vracejí pomáhat
+          if (a.slot === 'ÚTO' && jobs && jobs.first !== a.P.id) { tgt = W.tacs[side].counter ? { u: Math.max(tgt.u, Math.min(16, offLine(W, side) - 2)), l: tgt.l } : { u: Math.min(tgt.u, bu + 9), l: tgt.l }; urg = 0.5; }
           // plynulý přechod na nový cíl, aby hráč neškubal
           const dt = S.t - (a.defT ?? -9); a.defT = S.t;
           if (dt < 0.3 && !(jobs && jobs.first === a.P.id)) { const k = 1 - Math.exp(-dt / 0.3); tgt = { u: lerp(a.defU, tgt.u, k), l: lerp(a.defL, tgt.l, k) }; }
@@ -182,17 +187,21 @@ function defTarget(W, a, jobs, shape, shapeUrg, me) {
   const run = clamp((vu - 2) / 3, 0, 1);
   const behind = me.u > ru - 0.5 - vu * 0.9;
   const late = W.beaten && W.beaten.ids.includes(id) && W.S.t < W.beaten.until ? 0.45 : 1;
-  const press = W.tacs[a.side].press;
+  const T = W.tacs[a.side]; const press = T.press; const hard = T.tackle === 'tvrde' ? 1 : T.tackle === 'mirne' ? -1 : 0;
+  const calm = clamp((ru + 25) / 20, 0, 1); // dál od vlastní branky rozhoduje presink, u vápna se napadá vždy
   if (id === jobs.first) { // zpomaluje hráče s míčem, stojí mu na vnitřní straně a nechává mu cestu ven
-    const p = between(3.6 - press / 70); const inner = -Math.sign(rl || 1) * 1.5;
-    return { tgt: { u: p.u, l: p.l + inner }, urg: (behind ? 0.95 : Math.max(0.4 + press / 300, 0.75 * run)) * late };
+    const p = between(Math.max(1.1, lerp(2.4, 9 - press * 0.08, calm) - hard * 0.7)); const inner = -Math.sign(rl || 1) * 1.5;
+    return { tgt: { u: p.u, l: p.l + inner }, urg: (behind ? 0.95 : Math.max(0.3 + press * 0.007, 0.75 * run)) * late };
   }
-  if (id === jobs.cover) return { tgt: between(9), urg: (behind ? 0.95 : Math.max(0.55, 0.75 * run)) * late };
+  if (id === jobs.cover) return { tgt: between(lerp(8, 15 - press * 0.12, calm)), urg: (behind ? 0.95 : Math.max(0.55, 0.75 * run)) * late };
   const obr = a.slot === 'OBR';
   // společná linie: kus za míčem, u vápna se zastaví a neustupuje až do brány
-  const lineU = clamp(ru - 9, Math.min(-38, Math.max(ru - 3, -HL + 6)), -4 + (W.tacs[a.side].line - 50) * 0.3);
+  const trap = !!T.trap; const step = trap && W.kick && W.A[W.kick.by] && W.A[W.kick.by].side !== a.side ? 3.5 : 0; // past: při přihrávce soupeře celá řada vystoupí
+  const lineU = step + clamp(ru - (trap ? 6 : 9), Math.min(-38, Math.max(ru - 3, -HL + 6)), -4 + (trap ? 5 : 0) + (W.tacs[a.side].line - 50) * 0.3);
   // vysoká obrana nechala za sebou prostor: linie neustupuje, dokud za ni nejde míč
   if (obr && W.high && W.high.side === a.side && W.S.t < W.high.until) return { tgt: { u: clamp(ru - 4, -24, -10), l: lerp(shape.l, rl, 0.2) }, urg: 0.6 };
+  // vysoký presink: celý tým se stahuje k míči, nízký: zalezlý blok
+  if (!obr && shape && calm > 0) { const k = (press - 50) / 50; shape = k > 0 ? { u: lerp(shape.u, ru - 4, 0.45 * k * calm), l: lerp(shape.l, rl, 0.4 * k * calm) } : { u: shape.u + k * 8 * calm, l: shape.l }; shapeUrg = Math.max(shapeUrg, 0.4 + Math.max(0, k) * 0.4); }
   let tgt = obr ? { u: lineU, l: lerp(shape.l, rl, 0.2) } : shape;
   let urg = shapeUrg;
   const o = W.A[jobs.mark[id]];
@@ -200,9 +209,10 @@ function defTarget(W, a, jobs, shape, shapeUrg, me) {
     const ou = o.P.x * a.d; const ol = o.P.z * a.d;
     const danger = clamp((-ru - 8) / 22, 0, 1); // čím blíž naší brance, tím těsněji
     const m = { u: Math.max(ou - 2.4, -HL + 4), l: ol + clamp(rl - ol, -1.2, 1.2) };
-    tgt = { u: lerp(tgt.u, m.u, obr ? 0.2 + 0.5 * danger : 0.35 * danger), l: lerp(tgt.l, m.l, 0.35 + 0.4 * danger) };
+    tgt = { u: lerp(tgt.u, m.u, obr ? (trap ? 0 : 0.2 + 0.5 * danger) : 0.35 * danger), l: lerp(tgt.l, m.l, 0.35 + 0.4 * danger) };
     urg = Math.max(urg, 0.5 + 0.35 * danger);
   }
+  if (trap && obr) return { tgt: { u: Math.min(lineU, Math.max(ru - 3 - vu * 0.6, -38)), l: tgt.l }, urg: Math.max(urg, 0.8) * late }; // celá řada ve stejné výšce
   if (behind && ru < 8 && a.slot !== 'ÚTO') { tgt = { u: Math.min(tgt.u, Math.max(ru - 4 - vu, -HL + 6)), l: tgt.l }; urg = Math.max(urg, obr ? 0.95 : 0.88); }
   return { tgt, urg: urg * late };
 }
@@ -215,7 +225,7 @@ function ownerDefault(W, a, oppList) {
     if (du > -1 && du < 9 && Math.abs(dl) < 6) near = Math.min(near, hyp(du, dl));
   }
   if (W.S.done) setUL(a, u, l, 0); // fáze doběhla (pauza / čekání na další minutu): jen si drží míč
-  else if (near > 7 && u < HL - 18) setUL(a, u + 5, l + (a.tz * d - l) * 0.15, 0.42);
+  else if (near > (breaking(W, a.side) ? 4 : 7) && u < HL - 18) setUL(a, u + 5, l + (a.tz * d - l) * 0.15, breaking(W, a.side) ? 0.66 : 0.42);
   else setUL(a, u + 0.6, l, 0.12);
 }
 

@@ -1,5 +1,6 @@
 // Rozhodování s míčem: komu přihrát (volné linie, prostor, směr k bráně), výpočet přihrávky
 // s předstihem na náběh, hledání bodu zachycení přihrávky obráncem.
+import { breaking, wasting } from './port.js';
 import { HL, HW, G, clamp, hyp, segDist, other } from './pitch.js';
 import { DEC, groundKick, airKick, groundAt, airAt } from './ball.js';
 import { agentsOf, isOffside } from './shape.js';
@@ -22,6 +23,9 @@ export function choosePass(W, ownerId, opts = {}) {
   if (!o) return null;
   const ou = o.P.x * o.d;
   const ex = new Set([ownerId, ...(opts.exclude || [])]);
+  // pokyny trenéra: délka přihrávek, kudy útočit, protiútok a zdržování
+  const tac = W.tacs[o.side]; const len = 9 + tac.passing * 0.19; const push = (opts.fwd ?? 0.5) + (breaking(W, o.side) ? 0.9 : 0) - (wasting(W, o.side) ? 0.9 : 0);
+  const lane0 = tac.through === 'kridla' ? 1 : tac.through === 'stred' ? -1 : 0;
   let best = null; let bs = -1e9;
   for (const a of agentsOf(W, o.side)) {
     if (ex.has(a.P.id) || a.down) continue;
@@ -32,8 +36,8 @@ export function choosePass(W, ownerId, opts = {}) {
     if (!opts.allowOff && isOffside(W, a.P.id, 0.9)) continue;
     const lane = laneOpen(W, o.side, o.P.x, o.P.z, a.P.x, a.P.z) / 8;
     const space = spaceAt(W, o.side, a.P.x, a.P.z) / 9;
-    const fwd = ((a.P.x * a.d - ou) / 20) * (opts.fwd ?? 0.5);
-    const s = 1.2 * lane + 0.8 * space + fwd - Math.abs(d - 17) / 30 + W.rng() * 0.45 + (opts.prefer && opts.prefer.includes(a.P.id) ? 0.6 : 0);
+    const fwd = ((a.P.x * a.d - ou) / 20) * push;
+    const s = 1.2 * lane + 0.8 * space + fwd + lane0 * 1.4 * clamp((Math.abs(a.P.z) - 15) / 8, -1, 1) - Math.abs(d - len) / 13 + W.rng() * 0.45 + (opts.prefer && opts.prefer.includes(a.P.id) ? 0.6 : 0);
     if (s > bs) { bs = s; best = a.P.id; }
   }
   if (!best) {

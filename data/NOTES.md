@@ -456,3 +456,9 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Měření 9. úroveň, do 19 let za sezónu: výchozí trénink +4,0 → +1,7, tři tréninky s vysokou intenzitou +6,6 → +3,1. Výhry a tempo postupů zůstaly podobné.
 - Soupeři v naší lize mají morálku podle výsledků (`advanceRound`, dřív celou sezónu stejnou) a když by hráli se dvěma a víc hráči mimo pozici, trenér zvolí vhodnější rozestavení (`offPosition` v `buildMatchTeam`).
 - Rozbor uložené hry (8. úroveň, 14 výher ze 17): rozdíl dělá přestavba kádru (volní hráči, brankář 25 → 36), výhoda formy a aktivní řízení. Očekávané výhry 70 %, zbytek náhoda.
+
+## Taktika na hřišti, rozstřel v poháru
+- **Pokyny v přenosu:** každý taktický pokyn mění chování hráčů v `src/match/sim` (tempo, délka přihrávek, směr útoku, šířka, presink, linie, protiútoky, tvrdost, ofsajdová past, zdržování, střely z dálky). O výsledku dál rozhoduje engine. Viditelnost měří `node tools/tac_check.mjs [zápasů] [výraz]`.
+- **Ofsajdová past** vytáhne obranu výš (i nad strop daný linií), drží ji v jedné řadě a při přihrávce soupeře vystoupí.
+- **Remíza v poháru:** dřív rozhodl skrytý náhodný los. Teď `shootout(m)` zahraje penalty se jmény střelců, uloží se do `match.so`, ukáže je `ShootoutPanel` a podle stejného výsledku se postupuje.
+- **Pozor v `MatchScreen`:** komponenta má předčasný `return` (PreMatch). Hook za ním znamená černou obrazovku po výkopu. Hlídá to `node tests/hooks.mjs`.

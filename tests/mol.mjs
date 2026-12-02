@@ -42,4 +42,19 @@ for (let s = 0; s < seasons; s++) {
   console.log(`  Vítěz v další sezóně v Evropě: ${ent ? ent.start : 'ne'} (${L ? L.short : '?'})`);
   if (!ent && L && L.tier <= 2) fail('vítěz poháru nedostal evropský pohár');
 }
+// penaltový rozstřel: platná pravidla, o postupu rozhodne přesně to, co hráč viděl
+{
+  const h = E.createGame('cze-005', 'T'); const opp = Object.keys(h.players).find((c) => c !== h.clubId && c !== h.reserveId && h.clubs[c]); const m = E.createMatch(h, { id: 'p', home: h.clubId, away: opp }, true); let wins = 0; let goals = 0; let shots = 0;
+  for (let i = 0; i < 600; i++) {
+    const so = E.shootout(m); const n = { home: 0, away: 0 }; so.kicks.forEach((k) => { n[k.s]++; shots++; if (k.ok) goals++; }); if (so.w === 'home') wins++;
+    if (so.home === so.away || so[so.w] < so[so.w === 'home' ? 'away' : 'home'] || Math.abs(n.home - n.away) > 1 || (Math.max(n.home, n.away) > 5 && n.home !== n.away)) { fail(`rozstřel ${so.home}:${so.away} po ${n.home}/${n.away} kopech`); break; }
+  }
+  console.log(`rozstřel: proměněno ${Math.round((100 * goals) / shots)} %, vyhráli jsme ${Math.round(wins / 6)} %`); if (goals / shots < 0.62 || goals / shots > 0.88) fail('nereálná úspěšnost penalt');
+  for (const w of ['home', 'away']) {
+    let g2 = null; let q = null; for (let t = 0; t < 12 && !(q && q.src === 'mol'); t++) { g2 = E.createGame('cze-005', 'T'); let k = 0; while (k++ < 80 && !((q = E.dueExtra(g2)) && q.src === 'mol') && !g2.seasonOver) { if (q) E.advanceEuro(g2, E.simulateToEnd(E.createMatch(g2, { ...E.euroFixture(g2), euro: true }))); else E.advanceRound(g2, null); } }
+    if (!q || q.src !== 'mol') { fail('nenašel se pohárový zápas'); break; }
+    const c = E.simulateToEnd(E.createMatch(g2, { ...E.euroFixture(g2), euro: true })); c.score = { home: 1, away: 1 }; if (!E.needsShootout(g2, c)) fail('remíza v poháru nevyvolá penalty'); c.so = { ...E.shootout(c), home: w === 'home' ? 4 : 2, away: w === 'home' ? 2 : 4, w };
+    E.advanceEuro(g2, c); if (g2.mol.user.alive !== (c.userSide === w) && g2.mol.user.result !== 'VÍTĚZ') fail('o postupu nerozhodl zobrazený rozstřel'); c.score = { home: 2, away: 1 }; if (E.needsShootout(g2, c) && c.score.home !== c.score.away) fail('penalty i bez remízy');
+  }
+}
 console.log(errs ? `${errs} chyb` : 'OK – 0 chyb');

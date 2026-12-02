@@ -32,8 +32,14 @@ export const FORMATIONS = Object.fromEntries(Object.entries(RAW).map(([k, arr]) 
 })]));
 export const fslots = (f) => FORMATIONS[f] || FORMATIONS['4-4-2'];
 
-export const DEFAULT_TAC = { passing: 45, tempo: 50, width: 50, line: 50, press: 50, counter: false };
+export const DEFAULT_TAC = { passing: 45, tempo: 50, width: 50, line: 50, press: 50, counter: false, through: 'mix', tackle: 'normal', trap: false, waste: false };
 export const tacOf = (T) => ({ ...DEFAULT_TAC, ...((T && T.tac) || {}) });
+/** Tým zdržuje: má to v pokynech a po 65. minutě vede (stejná podmínka jako v enginu). */
+export const wasting = (W, side) => { const m = W.m; return !!(m && m.score && W.tacs[side].waste && m.minute >= 65 && m.score[side] > m.score[side === 'home' ? 'away' : 'home']); };
+/** Jak dlouho hráči drží míč před přihrávkou (1 = běžně): tempo, protiútok po zisku, zdržování. */
+export const holdK = (W, side) => (wasting(W, side) ? 2.2 : 1.7 - W.tacs[side].tempo * 0.014) * (breaking(W, side) ? 0.4 : 1);
+/** Protiútok: prvních 6 s po zisku míče. */
+export const breaking = (W, side) => !!(W.tacs[side].counter && W.won && W.won.side === side && W.S.t - W.won.t < 6);
 export const active = (T) => ((T && T.onPitch) || []).filter((e) => !e.sentOff);
 export const mTick = (m) => (m.tick ?? m.minute);
 
