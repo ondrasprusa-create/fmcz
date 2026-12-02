@@ -683,6 +683,8 @@ function financeBase(g) {
   const B = g.reserveId && g.players[g.reserveId] ? g.players[g.reserveId] : [];
   const bm = (g.reserveId && wageMult(g, g.reserveId)) || 0.5;
   s += B.reduce((t, p) => t + fair(p, bm), 0) * 0.85;
+  // sponzoři a diváci drží i úroveň soutěže: po postupu má klub příjmy nové ligy, i když kádr zatím zaostává
+  s = Math.max(s, 24 * fair({ ovr: lgStats(userLeague(g)).mean + 1 }, mult));
   return Math.max(2000, Math.round(s * WAGE_REF_K));
 }
 
@@ -1309,7 +1311,7 @@ function makeYouth(g, age, used, opts = {}) {
   const t = yTier(g); const lvl = clubStrength(g, g.clubId);
   const wk = opts.wk !== undefined ? opts.wk : rnd() < (opts.wkChance ?? 0.03) * youthWkF(t);
   const pos = opts.pos || pick(YPOS);
-  const pa = wk ? (t <= 2 ? randInt(90, 99) : clamp(Math.round(lvl + randInt(16, 30)), 62, 96)) : clamp(Math.round(lvl - youthOff(t) + gauss() * 8 + (isSpec(g, 'mladez') ? 3 : 0) + (opts.paBoost || 0)), 22, 93);
+  const pa = wk ? (t <= 2 ? randInt(90, 99) : Math.max(clamp(Math.round(lvl + randInt(16, 30)), 62, 96), t >= 4 ? randInt(68, 82) : 0)) : clamp(Math.round(lvl - youthOff(t) + gauss() * 8 + (isSpec(g, 'mladez') ? 3 : 0) + (opts.paBoost || 0)), 22, 93);
   const prog = age <= 13 ? kidProg(age) : clamp(0.4 + (age - 14) * 0.1, 0.4, age >= 20 ? 0.96 : 0.92);
   const ovr = clamp(Math.round(pa * prog * (wk ? 1.08 : 1) + gauss() * 3), 10, pa);
   const p = makePlayer(pos, ovr, used, { age, ovr, ...natPick(clubNation(g.clubId), 0.92) });
@@ -1634,6 +1636,11 @@ function academySeason(g) {
   A.intake = g.season;
   setupYouthLeagues(g);
   setupYouthTours(g);
+  if (yTier(g) >= 4 && fresh.length && !fresh.some((p) => p.wk) && rnd() < 0.4) { // malý klub: občas talent, na kterém se dá vydělat
+    const older = Object.values(A.sq).flat().filter((x) => x.age >= 14 && x.age <= 17 && !x.wk); const p = pick(older.length ? older : fresh); const pa = randInt(68, 82); // rozkvetl starší dorostenec, ať se na něm dá vydělat do pár sezón
+    if (!fresh.includes(p)) fresh.push(p);
+    p.ovr = clamp(Math.round(p.ovr * pa / Math.max(1, p.pa)), 6, pa); p.pa = pa; p.wk = true; p.value = calcValue(p.ovr, p.age);
+  }
   const wks = fresh.filter((p) => p.wk);
   wks.slice(0, 1).forEach((p) => socialWonderkid(g, p));
   const best = [...fresh].sort((a, b) => b.pa - a.pa).slice(0, 3);
@@ -3165,6 +3172,11 @@ function sellPlayer(g, playerId, price, toClubId = null) {
   const sellOnCut = p.sellOn && p.sellOn.pct ? roundMoney(price * p.sellOn.pct / 100) : 0;
   if (sellOnCut) { price -= sellOnCut; addMsg(g, 'finance', `Podíl z prodeje: ${fmtMoney(sellOnCut)}`, `${CLUB_BY_ID[p.sellOn.clubId] ? CLUB_BY_ID[p.sellOn.clubId].name : 'Bývalý klub'} dostává ${p.sellOn.pct} % z prodeje hráče ${p.name}.`); }
   delete p.sellOn;
+  // odchovanec z naší mládeže (p.j): kupec doplatí výchovné a z jeho dalšího prodeje dostaneme 15 %
+  const edu = p.j && price > 0 ? roundMoney(price * 0.15) : 0;
+  if (p.j) p.edu = g.clubId;
+  if (edu) addMsg(g, 'finance', `Výchovné za odchovance: ${fmtMoney(edu)}`, `${p.name} vyrostl v naší mládeži. ${dest} doplácí výchovné ${fmtFull(edu)} a z jeho dalšího prodeje dostaneme 15 %.`);
+  price += edu;
   g.balance += price;
   if (g.budget) g.budget.transfer += Math.round(price * 0.75);
   finAdd(g, 'tin', price);
@@ -3191,12 +3203,15 @@ function respondOffer(g, msgId, accept) {
   return res;
 }
 
+/* mladý hráč s velkým potenciálem má cenu podle budoucnosti, ne podle dnešní síly */
+const isTalent = (p) => p.age <= 21 && (p.pa || 0) >= p.ovr + 8;
+const talentValue = (p) => (isTalent(p) ? Math.max(p.value || 0, roundMoney(calcValue(p.pa - 10, 21) * 0.15)) : p.value || 0); // PA 70 asi 0,3 mil., PA 80 asi 2 mil.
 function maybeOffer(g, force = false, pid = null) {
   if (!force && rnd() > 0.16) return null;
   if (!transferWindow(g).open) return null;
   const squad = g.players[g.clubId].filter((p) => p.injury === 0);
   if (squad.length <= MIN_SQUAD) return null;
-  const p = pid ? squad.find((x) => x.id === pid) : weightedPick(squad, (x) => Math.pow(1.12, x.ovr - 60) * (x.age <= 25 ? 1.5 : 1) * (x.listed ? 6 : 1) * (1 + Math.max(0, perfScore(x)) * 0.8));
+  const p = pid ? squad.find((x) => x.id === pid) : weightedPick(squad, (x) => Math.pow(1.12, (isTalent(x) ? x.pa - 8 : x.ovr) - 60) * (x.age <= 25 ? 1.5 : 1) * (x.listed ? 6 : 1) * (1 + Math.max(0, perfScore(x)) * 0.8));
   if (!p || p.loan || g.inbox.some((m) => m.offer && m.offer.status === 'pending' && m.offer.playerId === p.id)) return null;
   const uc = userNation(g);
   const myTier = tierOf(g, g.clubId);
@@ -3204,7 +3219,8 @@ function maybeOffer(g, force = false, pid = null) {
   const higher = shuffle(Object.keys(g.clubs).filter((id) => !g.players[id] && id !== g.clubId && id !== g.reserveId && !RESERVE_PARENT[id] && CLUB_BY_ID[id] && !CLUB_BY_ID[id].ghost && LEAGUE_BY_ID[g.clubs[id].lg] && clubNation(id) === uc && tierOf(g, id) < myTier && tierOf(g, id) >= myTier - 2 && (tierOf(g, id) <= 3 || CLUB_BY_ID[id].region === myReg) && g.clubs[id].str >= p.ovr - 4 && g.clubs[id].str <= p.ovr + 10)).slice(0, perfScore(p) >= 1 ? 4 : 2);
   const dom = [...Object.keys(g.players).filter((id) => id !== g.clubId && id !== g.reserveId && g.clubs[id] && clubNation(id) === uc && tierOf(g, id) <= myTier && tierOf(g, id) >= myTier - 1 && clubStrength(g, id) >= p.ovr - 6), ...higher];
   const abroad = p.ovr >= 58 ? Object.keys(g.clubs).filter((id) => clubNation(id) !== uc && !RESERVE_PARENT[id] && g.clubs[id].str >= p.ovr + 1 && g.clubs[id].str <= p.ovr + 13) : [];
-  const pool = [...dom, ...shuffle(abroad).slice(0, Math.max(2, Math.ceil(dom.length / 2)))].filter((id) => clubCanAfford(id, p));
+  const tal = isTalent(p) ? Object.keys(g.clubs).filter((id) => id !== g.clubId && id !== g.reserveId && !RESERVE_PARENT[id] && clubNation(id) === uc && g.clubs[id].str >= p.pa - 12 && g.clubs[id].str <= p.pa + 4) : [];
+  const pool = (tal.length ? shuffle(tal).slice(0, 12) : [...dom, ...shuffle(abroad).slice(0, Math.max(2, Math.ceil(dom.length / 2)))]).filter((id) => clubCanAfford(id, { ...p, value: talentValue(p) }));
   if (!pool.length) return null;
   const bid = pick(pool);
   const buyer = CLUB_BY_ID[bid];
@@ -3214,7 +3230,7 @@ function maybeOffer(g, force = false, pid = null) {
     if (r.ok) { addMsg(g, 'prestupy', `Klauzule aktivována: ${p.name}`, `${buyer.name} zaplatil výstupní klauzuli ${fmtFull(p.rc)} a ${p.name} odchází. Proti tomu se nedá nic dělat.`, { imp: true }); return g.inbox[0].id; }
   }
   if (p.listed && p.ask && p.ask > p.value * 1.6 && rnd() < Math.min(0.85, (p.ask / p.value - 1.6) * 1.2)) return null;
-  const amount0 = p.listed && p.ask ? Math.max(5000, roundMoney(p.ask * rand(0.8, 1.03))) : Math.max(10000, Math.round((p.value * contractK(g, p) * rand(foreign ? 1.15 : 1.0, foreign ? 1.7 : 1.45)) / 10000) * 10000);
+  const amount0 = p.listed && p.ask ? Math.max(5000, roundMoney(p.ask * rand(0.8, 1.03))) : Math.max(10000, Math.round((talentValue(p) * contractK(g, p) * rand(foreign ? 1.15 : 1.0, foreign ? 1.7 : 1.45)) / 10000) * 10000);
   const amount = buyer.tb !== undefined ? Math.max(10000, Math.min(amount0, Math.floor(buyer.tb / 10000) * 10000)) : amount0;
   const expDate = addDays(g.date || seasonStartISO(g), 5);
   addMsg(g, 'nabidka', `Nabídka na hráče: ${p.name}`, `${buyer.name}${foreign ? ` (${countryName(clubNation(bid))})` : ''} projevil zájem o hráče ${p.name} (${POS_LABEL[p.pos].toLowerCase()}, ${p.age} let, CA ${p.ovr}, tržní hodnota ${fmtFull(p.value)}).${perfScore(p) >= 1 ? ` Skauti si ho všimli: ${perfWhy(p)}.` : ''}\n\nNabízí ${fmtFull(amount)}. Nabídka platí do ${fmtDateCz(expDate)}.\n\nMůžeš ji přijmout, odmítnout, nebo zkusit vyjednat vyšší částku. Při přehnaném požadavku ale může klub od jednání odstoupit.`, { imp: true, offer: { playerId: p.id, clubId: bid, amount, status: 'pending', expires: 999, expDate } });
@@ -3419,6 +3435,11 @@ function aiNeed(g, cid) {
   return best;
 }
 function aiMovePlayer(g, p, from, to, fee) {
+  if (p.edu && p.edu === g.clubId && fee > 0 && from !== g.clubId) { // náš odchovanec přestupuje dál
+    const cut = roundMoney(fee * 0.15);
+    g.balance += cut; finAdd(g, 'tin', cut);
+    addMsg(g, 'finance', `Podíl z prodeje odchovance: ${fmtMoney(cut)}`, `${p.name} přestoupil z klubu ${CLUB_BY_ID[from] ? CLUB_BY_ID[from].name : 'svého klubu'} do ${CLUB_BY_ID[to] ? CLUB_BY_ID[to].name : 'nového klubu'} za ${fmtFull(fee)}. Jako jeho mateřský klub dostáváme 15 %.`);
+  }
   if (from && g.players[from]) g.players[from] = g.players[from].filter((x) => x.id !== p.id);
   if (from === null) g.freeAgents = (g.freeAgents || []).filter((x) => x.id !== p.id);
   Object.assign(p, { ce: proClub(g, to) ? seasonEndYear(g) + (p.age >= 31 ? randInt(1, 2) : randInt(2, 4)) : 0, rc: 0, pre: null, cneg: null, listed: false, bench: 0, from: undefined, faSince: undefined });
@@ -7213,6 +7234,7 @@ function startNewSeason(g) {
   const moved = oldLg !== userLeague(g) ? (L.tier < LEAGUE_BY_ID[oldLg].tier ? `Po postupu nás čeká soutěž ${L.full}. ` : `Po sestupu hrajeme soutěž ${L.full}. `) : '';
   academySeason(g);
   if (g.scouting) syncScouts(g);
+  if (L.tier < LEAGUE_BY_ID[oldLg].tier) promoGrant(g, L);
   addMsg(g, 'vedeni', `Startuje sezóna ${seasonLabel(g.season)}`, `${moved}Hráči prošli letní přípravou, mladíci se zlepšili a zkušení borci o kousek zestárli. Cíl vedení: ${g.expect.label} (alespoň ${g.expect.target}. místo). Důvěra vedení: ${Math.round(g.board)} %.`);
 }
 
@@ -7220,6 +7242,17 @@ function startNewSeason(g) {
    KARIÉRA TRENÉRA: reputace, nabídky z vyšších soutěží a přestup do nového klubu
    ========================================================================== */
 // prestiž klubu 0–100: síla kádru + finanční síla (pokladna)
+/* dotace a nový sponzor po postupu (obec, svaz, partneři vyšší soutěže); 60 % jde do přestupového rozpočtu */
+const PROMO_GRANT = { 9: 50000, 8: 80000, 7: 120000, 6: 200000, 5: 350000, 4: 700000, 3: 3000000, 2: 12000000, 1: 40000000 };
+function promoGrant(g, L) {
+  const v = L.country === 'CZE' ? PROMO_GRANT[L.tier] || 0 : 0;
+  if (!v) return 0;
+  g.balance += v;
+  finAdd(g, 'sponsor', v);
+  if (g.budget) g.budget.transfer += Math.round(v * 0.6);
+  addMsg(g, 'finance', `Postup: dotace a nový sponzor ${fmtMoney(v)}`, `Za postup do soutěže ${L.full} dostává klub od obce, svazu a nových partnerů ${fmtFull(v)}. Do přestupového rozpočtu jde ${fmtFull(Math.round(v * 0.6))}.`, { imp: true });
+  return v;
+}
 function clubPrestige(g, id) {
   const c = CLUB_BY_ID[id];
   if (!c || !g.clubs[id]) return 0;

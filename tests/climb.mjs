@@ -1,0 +1,33 @@
+// Cesta z okresu nahoru: dotace za postup, cena talentu podle potenciálu, výchovné a podíl z dalšího prodeje odchovance.
+globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+const E = await import('./engine.mjs');
+let errs = 0; const fail = (m) => { errs++; console.log('CHYBA:', m); };
+const lgOf = {}; Object.entries(E.INITIAL_LEAGUES).forEach(([l, ids]) => ids.forEach((id) => { lgOf[id] = l; }));
+const cid = Object.keys(lgOf).find((id) => E.LEAGUE_BY_ID[lgOf[id]].tier === 8 && E.LEAGUE_BY_ID[lgOf[id]].country === 'CZE' && !E.RESERVE_PARENT[id]);
+const g = E.createGame(cid, 'T');
+// dotace
+const b0 = g.balance; const L7 = E.LEAGUE_DEFS.find((l) => l.country === 'CZE' && l.tier === 7);
+const v = E.promoGrant(g, L7);
+console.log('dotace za postup do 7. ligy:', v);
+if (!(v > 0) || g.balance !== b0 + v) fail('dotace za postup nepřišla');
+// příjmy drží úroveň soutěže: stejný kádr ve vyšší soutěži má vyšší základ
+const fb8 = E.financeBase(g); const keep = g.clubs[cid].lg; g.clubs[cid].lg = E.LEAGUE_DEFS.find((l) => l.country === 'CZE' && l.tier === 5).id;
+const fb5 = E.financeBase(g); g.clubs[cid].lg = keep;
+console.log('základ příjmů 8. liga / 5. liga:', fb8, fb5);
+if (!(fb5 > fb8 * 1.5)) fail('příjmy po postupu nerostou');
+// cena talentu
+const tal = { age: 17, ovr: 45, pa: 80, value: 50000 };
+const tv = E.talentValue(tal); console.log('talent PA 80:', tv, '| bez potenciálu:', E.talentValue({ age: 25, ovr: 45, pa: 46, value: 50000 }));
+if (!E.isTalent(tal) || tv < 1e6 || tv > 4e6) fail(`cena talentu mimo 1–4 mil.: ${tv}`);
+// výchovné a podíl z dalšího prodeje
+const p = [...g.players[cid]].sort((a, b) => a.ovr - b.ovr)[0]; p.j = { s: 1, ca: p.ovr };
+const buyer = Object.keys(g.players).find((id) => id !== cid && id !== g.reserveId && g.clubs[id]);
+const b1 = g.balance; const r = E.sellPlayer(g, p.id, 100000, buyer);
+console.log('prodej odchovance za 100 000:', r.ok || r.error, '| do pokladny', g.balance - b1);
+if (r.error) fail(r.error); else {
+  if (g.balance - b1 !== 115000) fail('výchovné 15 % nepřišlo');
+  const b2 = g.balance; E.aiMovePlayer(g, p, buyer, Object.keys(g.players).find((id) => id !== cid && id !== buyer && id !== g.reserveId && g.clubs[id]), 1000000);
+  console.log('další prodej za 1 mil.: podíl', g.balance - b2);
+  if (g.balance - b2 !== 150000) fail('podíl 15 % z dalšího prodeje nepřišel');
+}
+console.log(errs ? `${errs} chyb` : 'OK – 0 chyb');

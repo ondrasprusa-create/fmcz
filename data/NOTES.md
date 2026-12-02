@@ -342,3 +342,11 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - capReserve: hráči B-týmu nejvýš o 1–4 pod 11. nejlepším hráčem A-týmu (dřív v okresu i o 15 nad). Při založení kariéry a jednou pro rozehrané (g.resCap). Test: tests/reserve.mjs.
 - Transfermarkt se nestahuje (podmínky webu, prodávaná hra).
 - Finance amatérů: financeBase počítá férovou mzdu s minimem 100 Kč (jako fairWage). Dřív okresní kluby s B-týmem platily dvojnásobné mzdy, ale příjmy jim nerostly, a za sezónu prodělaly 50–90 tis. bez zásahu hráče. Tlumočník pro nešťastného cizince u amatérů nejméně 500 Kč (dřív 5000).
+
+## Kolo 42 – cesta z okresu nahoru (2026-12-02)
+- financeBase: minimum podle soutěže 24 × férová mzda (průměr ligy + 1). Po postupu má klub příjmy nové ligy, i když kádr zaostává (8. → 5. liga se stejným kádrem asi 1,9×).
+- promoGrant v startNewSeason po postupu: PROMO_GRANT (9: 50 tis. … 4: 700 tis., 3: 3 mil., 2: 12 mil., 1: 40 mil.), 60 % do přestupového rozpočtu.
+- Talenty u amatérů (yTier ≥ 4): při náboru s 40% šancí „rozkvete“ dorostenec 14–17 let (PA 68–82, p.wk). makeYouth: wk u amatérů PA aspoň 68–82.
+- Nabídky: isTalent (≤ 21 let, PA ≥ CA + 8), talentValue = calcValue(PA − 10, 21) × 0,15 (PA 80 asi 1,9 mil.), kupci z klubů se silou PA − 12 až PA + 4.
+- Výchovné: prodej odchovance (p.j) +15 % od kupce, p.edu = náš klub; při jeho dalším přestupu (aiMovePlayer s cenou) dostaneme 15 %.
+- Simulace 10 sezón jednoduchým trenérem z 8. ligy (6 běhů): jednou až do 1. ligy, jednou do 4., jinak 6.–8. liga nebo odvolání. Test: tests/climb.mjs.
