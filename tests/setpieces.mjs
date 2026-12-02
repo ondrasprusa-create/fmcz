@@ -79,6 +79,15 @@ E.setSetp(g, { askCorner: true });
 m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live'; let cornerPrompt = 0; n = 0;
 while (m.status !== 'finished' && n < 400) { n += 1; m = E.simulateMinute(m); if (m.spAsk) { if (m.spAsk.kind === 'corner' && m.spAsk.prompt) cornerPrompt += 1; m = E.decideSetPiece(m, {}); } if (m.status === 'halftime') m.status = 'live'; }
 ok(cornerPrompt === 0, 'zaškrtnuté rohy jdou rovnou do rady bez předotázky');
+// rohy „Mix“: střídají se různé varianty
+{
+  const gm = E.createGame('cze-005', 'T'); E.setSetp(gm, { corner: 'mix' });
+  const om = gm.leagues[E.userLeague(gm)].clubs.find((c) => c !== gm.clubId);
+  const zones = new Set();
+  const mm0 = E.createMatch(gm, { home: gm.clubId, away: om }); mm0.status = 'live';
+  for (let i = 0; i < 60; i++) { const mm = JSON.parse(JSON.stringify(mm0)); E.resolveSetPiece(mm, 'home', { kind: 'corner' }); mm.events.filter((e) => e.sp === 'corner' && e.spz).forEach((e) => zones.add(e.spz)); }
+  ok(zones.size >= 3, `mix rohů: ${[...zones].join(', ')}`);
+}
 // nastavení standardek soupeřů je platné u všech klubů (dřív záporný posun → pád panelu)
 const badAi = Object.keys(E.CLUB_BY_ID).filter((id) => { const s = E.aiSetp(id); return !E.SP_DEF[s.def] || !E.SP_CORNER[s.corner] || ![2, 3, 4].includes(s.back) || ![0, 1, 2].includes(s.posts) || ![0, 1, 2].includes(s.up); });
 ok(!badAi.length, `platné nastavení standardek všech klubů (špatně ${badAi.length})`);

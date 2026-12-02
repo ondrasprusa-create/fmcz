@@ -881,6 +881,7 @@ const SP_CORNER = {
   predni: { label: 'Na přední tyč', desc: 'Prudký míč na první tyč a tečování. Funguje proti osobní obraně.' },
   stred: { label: 'Do malého vápna', desc: 'Míč mezi brankáře a obránce. Nejvíc soubojů, záleží na síle hráčů.' },
   kratce: { label: 'Krátce rozehrát', desc: 'Krátká rozehrávka a centr nebo střela z lepšího úhlu. Spolehlivější, ale menší šance na hlavičku.' },
+  mix: { label: 'Mix', desc: 'Každý roh jinak: zadní i přední tyč, malé vápno i krátká rozehrávka. Soupeř nic neodhadne.' },
 };
 const SP_FK = {
   auto: { label: 'Podle situace', desc: 'Exekutor se rozhodne podle vzdálenosti: blízko střílí, daleko centruje.' },
@@ -956,6 +957,7 @@ const SP_ROUTINES_MAX = 6;
 const SP_POSTS = ['Nikdo na tyčích', 'Jeden na tyči', 'Dva na tyčích'];
 const SP_UP = ['Všichni brání', 'Jeden zůstane nahoře', 'Dva zůstanou nahoře'];
 function basicRoutine(sp, kind) {
+  if (kind === 'corner' && sp.corner === 'mix') return basicRoutine({ ...sp, corner: pick(['zadni', 'predni', 'stred', 'kratce']) }, kind);
   if (kind === 'corner') return { kind, ...({ zadni: { deliv: 'vysoky', zone: 'zadni', swing: 'ven' }, predni: { deliv: 'prudky', zone: 'predni', swing: 'dovnitr' }, stred: { deliv: 'vysoky', zone: 'stred', swing: 'dovnitr' }, kratce: { deliv: 'kratce', zone: 'penalta', swing: 'ven' } }[sp.corner] || { deliv: 'vysoky', zone: 'zadni', swing: 'ven' }) };
   return { kind, fkType: sp.fk === 'auto' ? null : sp.fk, deliv: 'vysoky', zone: 'penalta', swing: 'ven', aim: 'kolem' };
 }
@@ -4901,6 +4903,134 @@ function shadowStatsLeague(g, lg) {
   }
 }
 function shadowStatsAll(g) { Object.keys(g.leagues).forEach((lg) => shadowStatsLeague(g, lg)); }
+/* ==========================================================================
+   TÝMOVÉ STATISTIKY SOUTĚŽE (záložka Soutěže → Statistiky)
+   Skutečné údaje ze zápasů naší soutěže (střely, xG, držení, rohy, fauly, karty) + dopočtené
+   údaje podle dovedností hráčů, taktiky a výsledků (přihrávky, driblinky, souboje, centry…).
+   Výpočet je deterministický a ukládá se jen do paměti.
+   ========================================================================== */
+const TSTAT_CACHE = new Map();
+const TPROF_CACHE = new Map();
+function teamProfile(g, cid) {
+  const key = `${shadowKey(g)}|${cid}|${g.players[cid] ? g.players[cid].length : 's'}`;
+  if (TPROF_CACHE.has(key)) return TPROF_CACHE.get(key);
+  let sq = g.players[cid];
+  if (!sq) { try { shadowReady(g); sq = shadowSquad(g, cid); } catch (e) { sq = []; } }
+  const top = [...(sq || [])].filter((p) => p.pos !== 'BR').sort((a, b) => b.ovr - a.ovr).slice(0, 13);
+  const gk = [...(sq || [])].filter((p) => p.pos === 'BR').sort((a, b) => b.ovr - a.ovr)[0];
+  const avg = (k) => (top.length ? top.reduce((t, p) => t + playerAttrs(p)[k], 0) / top.length : 50);
+  const pr = { pas: avg('pas'), dri: avg('dri'), dec: avg('dec'), ant: avg('ant'), str: avg('str'), hea: avg('hea'), cro: avg('cro'), wor: avg('wor'), fin: avg('fin'), pac: avg('pac'), gk: gk ? playerAttrs(gk).ant * 0.5 + gk.ovr * 0.5 : 45, str0: g.clubs[cid] ? clubStrength(g, cid) : 50 };
+  const tac = cid === g.clubId ? { ...DEFAULT_TAC, ...(g.tac || {}) } : aiTac((g.aiTactics[cid] && g.aiTactics[cid].style) || 'bal');
+  pr.tac = tac;
+  if (TPROF_CACHE.size > 3000) TPROF_CACHE.clear();
+  TPROF_CACHE.set(key, pr);
+  return pr;
+}
+// jeden zápas jednoho týmu: real = [střely, na branku, xG×100, držení %, rohy, fauly, ŽK, ČK] nebo null
+function matchSheet(P, O, gf, ga, real, oReal, lvl) {
+  const n = (sd) => (rnd() - 0.5) * sd;
+  const ps = real ? real[3] / 100 : clamp(0.5 + (P.pas + P.dec - O.pas - O.dec) / 400 + (P.str0 - O.str0) / 120 + n(0.08), 0.3, 0.7);
+  const shots = real ? real[0] : Math.max(gf, Math.round(9 + gf * 2.2 + (P.str0 - O.str0) / 6 + n(6)));
+  const sot = real ? real[1] : clamp(Math.round(gf + shots * 0.22 + n(2)), gf, shots);
+  const xg = real ? real[2] / 100 : Math.max(0.1, gf * 0.55 + shots * 0.07 + n(0.4));
+  const pasK = 1 - (P.tac.passing - 50) / 160;
+  const passes = Math.round((140 + 620 * ps) * pasK * lvl * (1 + n(0.12)));
+  const passPct = clamp(64 + (P.pas - 50) * 0.42 + (ps - 0.5) * 24 - (P.tac.passing - 50) * 0.09 + (lvl - 1) * 12 + n(4), 50, 93);
+  const drbA = Math.max(2, Math.round(9 + (P.dri - 50) * 0.22 + (ps - 0.5) * 8 + n(5)));
+  const drbPct = clamp(48 + (P.dri - O.ant) * 0.55 + n(10), 20, 85);
+  const tklA = Math.max(4, Math.round(15 + (0.5 - ps) * 18 + (P.tac.press - 50) * 0.08 + (P.wor - 50) * 0.08 + n(5)));
+  const tklPct = clamp(58 + (P.ant + P.str - O.dri - O.pac) * 0.3 + n(9), 30, 88);
+  const intc = Math.max(1, Math.round(8 + (P.ant - 50) * 0.14 + (0.5 - ps) * 8 + n(4)));
+  const aerA = Math.max(6, Math.round(26 + (P.tac.passing - 50) * 0.15 + n(8)));
+  const aerPct = clamp(50 + (P.hea + P.str - O.hea - O.str) * 0.35 + n(10), 20, 82);
+  const crsA = Math.max(2, Math.round(13 + (P.tac.width - 50) * 0.18 + (P.cro - 50) * 0.12 + n(5)));
+  const crsPct = clamp(24 + (P.cro - 50) * 0.4 + n(8), 8, 50);
+  const oSot = oReal ? oReal[1] : null;
+  return {
+    mp: 1, gf, ga, cs: ga === 0 ? 1 : 0, w: gf > ga ? 1 : 0,
+    shots, sot, xg, big: Math.max(0, Math.round(xg * 1.6 + n(1.2))),
+    poss: ps * 100, passes, passOk: Math.round((passes * passPct) / 100),
+    drbA, drbOk: Math.round((drbA * drbPct) / 100), crsA, crsOk: Math.round((crsA * crsPct) / 100),
+    tklA, tklOk: Math.round((tklA * tklPct) / 100), intc, aerA, aerOk: Math.round((aerA * aerPct) / 100),
+    cor: real ? real[4] : Math.max(0, Math.round(shots * 0.38 + n(3))), fouls: real ? real[5] : Math.max(3, Math.round(12 + (P.tac.press - 50) * 0.06 + n(5))),
+    yel: real ? real[6] : Math.max(0, Math.round(1.8 + n(2.4))), red: real ? real[7] : rnd() < 0.05 ? 1 : 0,
+    offs: Math.max(0, Math.round(1.8 + (O.tac.line - 50) * 0.03 + n(2.4))),
+    saves: oSot !== null ? Math.max(0, oSot - ga) : null,
+  };
+}
+const TSTAT_KEYS = ['mp', 'gf', 'ga', 'cs', 'w', 'shots', 'sot', 'xg', 'big', 'poss', 'passes', 'passOk', 'drbA', 'drbOk', 'crsA', 'crsOk', 'tklA', 'tklOk', 'intc', 'aerA', 'aerOk', 'cor', 'fouls', 'yel', 'red', 'offs', 'saves', 'shA', 'sotA', 'xgA'];
+function leagueTeamStats(g, lg) {
+  const L = g.leagues[lg];
+  if (!L) return {};
+  const mine = lg === userLeague(g);
+  const rounds = mine ? g.fixtures : leagueRoundsView(g, lg);
+  let played = 0; rounds.forEach((rd) => (rd || []).forEach((f) => { if (f.played) played += 1; }));
+  const key = `${shadowKey(g)}|${lg}|${played}|${g.date || ''}`;
+  if (TSTAT_CACHE.has(key)) return TSTAT_CACHE.get(key);
+  const lvl = clamp(1.12 - ((LEAGUE_BY_ID[lg] && LEAGUE_BY_ID[lg].tier) || 1) * 0.07, 0.55, 1.05);
+  const T = {};
+  L.clubs.forEach((cid) => { T[cid] = Object.fromEntries(TSTAT_KEYS.map((k) => [k, 0])); T[cid].savesN = 0; });
+  rounds.forEach((rd, r) => (rd || []).forEach((f, i) => {
+    if (!f.played || f.hg == null || !T[f.home] || !T[f.away]) return;
+    const PH = teamProfile(g, f.home); const PA = teamProfile(g, f.away);
+    const rh = f.st ? f.st[0] : null; const ra = f.st ? f.st[1] : null;
+    withSeed(strHash(`ts:${lg}:${g.season}:${r}:${i}`) >>> 0, () => {
+      const h = matchSheet(PH, PA, f.hg, f.ag, rh, ra, lvl); const a = matchSheet(PA, PH, f.ag, f.hg, ra, rh, lvl);
+      if (!f.st) { const t = h.poss + a.poss; h.poss = (h.poss / t) * 100; a.poss = 100 - h.poss; }
+      [[f.home, h, a], [f.away, a, h]].forEach(([cid, x, o]) => {
+        const S = T[cid];
+        TSTAT_KEYS.forEach((k) => { if (x[k] != null && k !== 'shA' && k !== 'sotA' && k !== 'xgA') S[k] += x[k]; });
+        if (x.saves == null) S.saves += Math.max(0, o.sot - x.ga);
+        S.shA += o.shots; S.sotA += o.sot; S.xgA += o.xg;
+      });
+    });
+  }));
+  if (TSTAT_CACHE.size > 60) TSTAT_CACHE.clear();
+  TSTAT_CACHE.set(key, T);
+  return T;
+}
+// definice zobrazených statistik: hodnota z nasčítaných údajů, vyšší = lepší?
+const TSTAT_DEFS = [
+  { g: 'Útok', k: 'gf', l: 'Vstřelené góly', v: (S) => S.gf, hi: true, f: 0 },
+  { g: 'Útok', k: 'xg', l: 'Očekávané góly (xG)', v: (S) => S.xg, hi: true, f: 1 },
+  { g: 'Útok', k: 'shots', l: 'Střely na zápas', v: (S) => S.shots / S.mp, hi: true, f: 1 },
+  { g: 'Útok', k: 'sot', l: 'Střely na branku na zápas', v: (S) => S.sot / S.mp, hi: true, f: 1 },
+  { g: 'Útok', k: 'shotAcc', l: 'Přesnost střel', v: (S) => (S.shots ? (S.sot / S.shots) * 100 : 0), hi: true, f: 0, pct: true },
+  { g: 'Útok', k: 'conv', l: 'Proměňování šancí', v: (S) => (S.shots ? (S.gf / S.shots) * 100 : 0), hi: true, f: 1, pct: true },
+  { g: 'Útok', k: 'big', l: 'Velké šance na zápas', v: (S) => S.big / S.mp, hi: true, f: 1 },
+  { g: 'Útok', k: 'cor', l: 'Rohy na zápas', v: (S) => S.cor / S.mp, hi: true, f: 1 },
+  { g: 'Útok', k: 'offs', l: 'Ofsajdy na zápas', v: (S) => S.offs / S.mp, hi: false, f: 1 },
+  { g: 'Hra s míčem', k: 'poss', l: 'Držení míče', v: (S) => S.poss / S.mp, hi: true, f: 0, pct: true },
+  { g: 'Hra s míčem', k: 'passes', l: 'Přihrávky na zápas', v: (S) => S.passes / S.mp, hi: true, f: 0 },
+  { g: 'Hra s míčem', k: 'passPct', l: 'Úspěšnost přihrávek', v: (S) => (S.passes ? (S.passOk / S.passes) * 100 : 0), hi: true, f: 1, pct: true },
+  { g: 'Hra s míčem', k: 'drb', l: 'Úspěšné driblinky na zápas', v: (S) => S.drbOk / S.mp, hi: true, f: 1 },
+  { g: 'Hra s míčem', k: 'drbPct', l: 'Úspěšnost driblinků', v: (S) => (S.drbA ? (S.drbOk / S.drbA) * 100 : 0), hi: true, f: 0, pct: true },
+  { g: 'Hra s míčem', k: 'crs', l: 'Centry na zápas', v: (S) => S.crsA / S.mp, hi: true, f: 1 },
+  { g: 'Hra s míčem', k: 'crsPct', l: 'Úspěšnost centrů', v: (S) => (S.crsA ? (S.crsOk / S.crsA) * 100 : 0), hi: true, f: 0, pct: true },
+  { g: 'Obrana', k: 'ga', l: 'Inkasované góly', v: (S) => S.ga, hi: false, f: 0 },
+  { g: 'Obrana', k: 'xgA', l: 'xG soupeřů', v: (S) => S.xgA, hi: false, f: 1 },
+  { g: 'Obrana', k: 'shA', l: 'Střely soupeřů na zápas', v: (S) => S.shA / S.mp, hi: false, f: 1 },
+  { g: 'Obrana', k: 'cs', l: 'Čistá konta', v: (S) => S.cs, hi: true, f: 0 },
+  { g: 'Obrana', k: 'tkl', l: 'Odebrané míče na zápas', v: (S) => S.tklOk / S.mp, hi: true, f: 1 },
+  { g: 'Obrana', k: 'tklPct', l: 'Úspěšnost odebírání', v: (S) => (S.tklA ? (S.tklOk / S.tklA) * 100 : 0), hi: true, f: 0, pct: true },
+  { g: 'Obrana', k: 'intc', l: 'Zachycené přihrávky na zápas', v: (S) => S.intc / S.mp, hi: true, f: 1 },
+  { g: 'Obrana', k: 'aerPct', l: 'Vyhrané hlavičkové souboje', v: (S) => (S.aerA ? (S.aerOk / S.aerA) * 100 : 0), hi: true, f: 0, pct: true },
+  { g: 'Obrana', k: 'savePct', l: 'Úspěšnost zákroků brankáře', v: (S) => (S.sotA ? (S.saves / S.sotA) * 100 : 0), hi: true, f: 0, pct: true },
+  { g: 'Disciplína', k: 'fouls', l: 'Fauly na zápas', v: (S) => S.fouls / S.mp, hi: false, f: 1 },
+  { g: 'Disciplína', k: 'yel', l: 'Žluté karty', v: (S) => S.yel, hi: false, f: 0 },
+  { g: 'Disciplína', k: 'red', l: 'Červené karty', v: (S) => S.red, hi: false, f: 0 },
+];
+// pořadí týmu v každé statistice
+function leagueStatRanks(g, lg) {
+  const T = leagueTeamStats(g, lg);
+  const ids = Object.keys(T).filter((id) => T[id].mp > 0);
+  const out = {};
+  TSTAT_DEFS.forEach((D) => {
+    const vals = ids.map((id) => ({ id, v: D.v(T[id]) })).sort((a, b) => (D.hi ? b.v - a.v : a.v - b.v));
+    out[D.k] = vals.map((x, i) => ({ ...x, rank: i + 1 }));
+  });
+  return { T, ids, out };
+}
 /* klub ze stínové databáze zapsat do hry (při nabídce) – hráči zůstanou stejní, jako je ukázalo hledání */
 function adoptShadow(g, cid) {
   if (g.players[cid] || !g.clubs[cid]) return;
@@ -7808,6 +7938,8 @@ function advanceRound(g, m) {
     f.hg = mm.score.home;
     f.ag = mm.score.away;
     f.scorers = mm.goals.map((x) => ({ minute: x.minute, side: x.side, name: x.name, pen: x.pen }));
+    // týmové statistiky zápasu pro záložku Statistiky (kompaktně)
+    const S = mm.stats; if (S && S.home && S.away) { const t = S.home.poss + S.away.poss || 1; f.st = ['home', 'away'].map((k) => [S[k].shots, S[k].onTarget, Math.round((S[k].xg || 0) * 100), Math.round((S[k].poss / t) * 100), S[k].corners, S[k].fouls, S[k].yellow, S[k].red]); }
   };
   if (uf) { record(uf, m); applyMatchToPlayers(g, m); }
   sims.forEach(({ f, sm }) => { record(f, sm); applyMatchToPlayers(g, sm); });
@@ -10052,14 +10184,14 @@ const NAV = [
   { id: 'klub', label: 'Klub a finance', icon: Landmark },
   { id: 'editor', label: 'Editor', icon: Wrench },
 ];
-const PAGE_TITLE = { prehled: 'Přehled', schranka: 'Pošta', zpravy: 'Novinky', site: 'Fanoušci', kadr: 'Soupiska', taktika: 'Sestava a taktika', trenink: 'Trénink', rezerva: 'A-tým a rezerva', mladez: 'Mládež', liga: 'Tabulky a rozpis', molcup: 'Národní pohár', pohary: 'Evropa', kalendar: 'Program', prestupy: 'Přestupy a skauting', klub: 'Klub a finance', editor: 'Editor hráčů a klubů', zapas: 'Zápas' };
+const PAGE_TITLE = { prehled: 'Přehled', schranka: 'Pošta', zpravy: 'Novinky', site: 'Fanoušci', kadr: 'Soupiska', taktika: 'Sestava a taktika', trenink: 'Trénink', rezerva: 'A-tým a rezerva', mladez: 'Mládež', liga: 'Tabulky a rozpis', molcup: 'Národní pohár', pohary: 'Evropa', kalendar: 'Program', statistiky: 'Statistiky', prestupy: 'Přestupy a skauting', klub: 'Klub a finance', editor: 'Editor hráčů a klubů', zapas: 'Zápas' };
 const TABS = NAV;
 /* Hlavní menu nahoře: sekce a jejich podstránky */
 const NAV_SECTIONS = [
   { id: 'prehled', label: 'Přehled', icon: Home, tabs: [['prehled', 'Přehled']] },
   { id: 'zpravy', label: 'Zprávy', icon: Inbox, tabs: [['schranka', 'Pošta'], ['zpravy', 'Novinky'], ['site', 'Fanoušci']] },
   { id: 'tym', label: 'Tým', icon: Users, tabs: [['kadr', 'Soupiska'], ['taktika', 'Sestava a taktika'], ['trenink', 'Trénink'], ['rezerva', 'A-tým a rezerva'], ['mladez', 'Mládež']] },
-  { id: 'souteze', label: 'Soutěže', icon: Trophy, tabs: [['liga', 'Tabulky a rozpis'], ['molcup', 'Národní pohár'], ['pohary', 'Evropa'], ['kalendar', 'Program']] },
+  { id: 'souteze', label: 'Soutěže', icon: Trophy, tabs: [['liga', 'Tabulky a rozpis'], ['molcup', 'Národní pohár'], ['pohary', 'Evropa'], ['kalendar', 'Program'], ['statistiky', 'Statistiky']] },
   { id: 'trh', label: 'Trh', icon: ArrowLeftRight, tabs: [['prestupy', 'Přestupy a skauting']] },
   { id: 'klub', label: 'Klub', icon: Landmark, tabs: [['klub', 'Klub a finance'], ['editor', 'Editor']] },
 ];
@@ -16575,6 +16707,110 @@ function UpcomingCard({ game, setTab }) {
   );
 }
 
+/* ---- Soutěže → Statistiky: týmové statistiky a pořadí v soutěži ---- */
+function fmtStat(D, v) { const t = v.toFixed(D.f).replace('.', ','); return D.pct ? `${t} %` : t; }
+function StatsScreen({ game }) {
+  const myLg = userLeague(game);
+  const [lg, setLg] = useState(myLg);
+  const L = LEAGUE_BY_ID[lg];
+  const [team, setTeam] = useState(game.clubId);
+  const [statK, setStatK] = useState('passPct');
+  const R = useMemo(() => leagueStatRanks(game, lg), [game, lg]);
+  const ids = R.ids;
+  const cur = ids.includes(team) ? team : ids.includes(game.clubId) ? game.clubId : ids[0];
+  const n = ids.length;
+  const pickCountry = (cc) => { const l = cc === LEAGUE_BY_ID[myLg].country ? myLg : topLeagueOf(cc); setLg(LEAGUE_BY_ID[l] ? l : leaguesOf(cc)[0].id); };
+  const leagues = leaguesOf(L.country).slice().sort((a, b) => a.tier - b.tier || a.full.localeCompare(b.full, 'cs'));
+  const rankOf = (k) => (R.out[k] || []).find((x) => x.id === cur);
+  const rows = TSTAT_DEFS.map((D) => ({ D, r: rankOf(D.k) })).filter((x) => x.r);
+  const best = [...rows].sort((a, b) => a.r.rank - b.r.rank).slice(0, 4);
+  const worst = [...rows].sort((a, b) => b.r.rank - a.r.rank).slice(0, 4);
+  const tone = (rank) => (rank <= 3 ? 'bg-emerald-500/20 text-emerald-200 ring-emerald-400/40' : rank > n - 3 ? 'bg-rose-500/20 text-rose-200 ring-rose-400/40' : 'bg-white/5 text-slate-200 ring-white/10');
+  const statD = TSTAT_DEFS.find((D) => D.k === statK) || TSTAT_DEFS[0];
+  const list = R.out[statD.k] || [];
+  const vals = list.map((x) => x.v); const vmin = Math.min(...vals); const vmax = Math.max(...vals);
+  const avgOf = (k) => { const a = R.out[k] || []; return a.length ? a.reduce((t, x) => t + x.v, 0) / a.length : 0; };
+  const groups = [...new Set(TSTAT_DEFS.map((D) => D.g))];
+  const C = CLUB_BY_ID[cur];
+  return (
+    <div className="space-y-4" data-teamstats>
+      <section className={`${cardCls} p-4`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <BarChart3 className="h-4 w-4 text-emerald-400" />
+          <select value={L.country} onChange={(e) => pickCountry(e.target.value)} aria-label="Země" className="max-w-[11rem] rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm font-semibold text-slate-100">
+            {COUNTRY_GROUPS.map((G) => <optgroup key={G.label} label={G.label}>{G.codes.map((x) => <option key={x} value={x}>{countryName(x)}{x === LEAGUE_BY_ID[myLg].country ? ' ★' : ''}</option>)}</optgroup>)}
+          </select>
+          <select value={lg} onChange={(e) => setLg(e.target.value)} aria-label="Soutěž" className="max-w-[18rem] rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm font-semibold text-slate-100">
+            {leagues.map((l) => <option key={l.id} value={l.id}>{l.full}{l.id === myLg ? ' ★' : ''}</option>)}
+          </select>
+          <select value={cur || ''} onChange={(e) => setTeam(e.target.value)} aria-label="Tým" className="max-w-[16rem] rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm font-semibold text-slate-100">
+            {[...ids].sort((a, b) => CLUB_BY_ID[a].name.localeCompare(CLUB_BY_ID[b].name, 'cs')).map((id) => <option key={id} value={id}>{CLUB_BY_ID[id].name}{id === game.clubId ? ' ★' : ''}</option>)}
+          </select>
+          {lg !== myLg && <button type="button" onClick={() => { setLg(myLg); setTeam(game.clubId); }} className={`${btnGhost} ml-auto`}><Shield className="h-4 w-4" />Moje soutěž</button>}
+        </div>
+        <p className="mt-2 text-xs text-slate-500">{lg === myLg ? 'Střely, xG, držení míče, rohy, fauly a karty jsou ze skutečných zápasů. Přihrávky, driblinky, souboje a centry se dopočítávají podle dovedností hráčů, taktiky a výsledků.' : 'Statistiky jsou dopočtené z výsledků soutěže a dovedností hráčů.'}</p>
+      </section>
+      {!n ? (
+        <section className={`${cardCls} p-8 text-center text-sm text-slate-400`}>V této soutěži se zatím nehrálo. Statistiky se objeví po prvním kole.</section>
+      ) : (<>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <section className={`${cardCls} flex items-center gap-3 p-4`}>
+            {C && <ClubBadge club={C} size="lg" />}
+            <div className="min-w-0"><div className="fm-display truncate text-2xl font-bold text-white">{C ? C.name : ''}</div><div className="text-sm text-slate-400">{L.full}, {R.T[cur].mp} {plural(R.T[cur].mp, 'zápas', 'zápasy', 'zápasů')}</div></div>
+          </section>
+          <section className={`${cardCls} p-4`}>
+            <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-emerald-300"><ArrowUp className="h-3.5 w-3.5" />Kde vynikáme</h3>
+            <ul className="space-y-1 text-sm">{best.map(({ D, r }) => <li key={D.k} className="flex items-center justify-between gap-2"><button type="button" onClick={() => setStatK(D.k)} className="truncate text-left text-slate-200 hover:text-white">{D.l}</button><span className="shrink-0 font-bold tabular-nums text-emerald-300">{r.rank}. z {n}</span></li>)}</ul>
+          </section>
+          <section className={`${cardCls} p-4`}>
+            <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-rose-300"><ArrowDown className="h-3.5 w-3.5" />Kde zaostáváme</h3>
+            <ul className="space-y-1 text-sm">{worst.map(({ D, r }) => <li key={D.k} className="flex items-center justify-between gap-2"><button type="button" onClick={() => setStatK(D.k)} className="truncate text-left text-slate-200 hover:text-white">{D.l}</button><span className="shrink-0 font-bold tabular-nums text-rose-300">{r.rank}. z {n}</span></li>)}</ul>
+          </section>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-12">
+          <section className={`${cardCls} p-4 lg:col-span-7`}>
+            {groups.map((gr) => (
+              <div key={gr} className="mb-4 last:mb-0">
+                <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">{gr}</h3>
+                <div className="divide-y divide-white/5">
+                  {rows.filter((x) => x.D.g === gr).map(({ D, r }) => {
+                    const a = R.out[D.k].map((x) => x.v); const lo = Math.min(...a); const hi2 = Math.max(...a);
+                    const w = hi2 > lo ? ((r.v - lo) / (hi2 - lo)) * 100 : 50;
+                    return (
+                      <button key={D.k} type="button" onClick={() => setStatK(D.k)} aria-pressed={statK === D.k} className={`grid w-full grid-cols-12 items-center gap-2 px-1.5 py-1.5 text-left text-sm hover:bg-white/[0.04] ${statK === D.k ? 'bg-white/[0.06]' : ''}`}>
+                        <span className="col-span-5 truncate text-slate-200">{D.l}</span>
+                        <span className="col-span-2 text-right font-bold tabular-nums text-white">{fmtStat(D, r.v)}</span>
+                        <span className="col-span-3"><span className="block h-1.5 overflow-hidden rounded-full bg-white/10"><i className={`block h-full rounded-full ${(D.hi ? w >= 66 : w <= 34) ? 'bg-emerald-400' : (D.hi ? w <= 34 : w >= 66) ? 'bg-rose-400' : 'bg-sky-400'}`} style={{ width: `${Math.max(4, w)}%` }} /></span><span className="mt-0.5 block text-[11px] text-slate-500">průměr {fmtStat(D, avgOf(D.k))}</span></span>
+                        <span className="col-span-2 text-right"><span className={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold tabular-nums ring-1 ${tone(r.rank)}`}>{r.rank}. z {n}</span></span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </section>
+          <section className={`${cardCls} p-4 lg:col-span-5`}>
+            <SectionTitle icon={Crown}>{statD.l}</SectionTitle>
+            <p className="-mt-1 mb-2 text-xs text-slate-500">{statD.hi ? 'Nahoře jsou nejlepší.' : 'Nahoře jsou nejlepší (méně je lépe).'} Klikni na jinou statistiku vlevo.</p>
+            <ol className="space-y-0.5">
+              {list.map((x) => { const w = vmax > vmin ? ((x.v - vmin) / (vmax - vmin)) * 100 : 50; const me = x.id === cur; return (
+                <li key={x.id}>
+                  <button type="button" onClick={() => setTeam(x.id)} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-sm ${me ? 'bg-emerald-500/10 ring-1 ring-emerald-400/30' : 'hover:bg-white/[0.04]'}`}>
+                    <span className="w-6 text-right tabular-nums text-slate-500">{x.rank}.</span>
+                    <ClubBadge club={CLUB_BY_ID[x.id]} size="sm" />
+                    <span className={`min-w-0 flex-1 truncate ${me ? 'font-bold text-white' : 'text-slate-200'}`}>{CLUB_BY_ID[x.id].name}</span>
+                    <span className="hidden w-20 sm:block"><span className="block h-1.5 overflow-hidden rounded-full bg-white/10"><i className="block h-full rounded-full bg-sky-400" style={{ width: `${Math.max(4, w)}%` }} /></span></span>
+                    <span className="w-16 text-right font-bold tabular-nums text-white">{fmtStat(statD, x.v)}</span>
+                  </button>
+                </li>
+              ); })}
+            </ol>
+          </section>
+        </div>
+      </>)}
+    </div>
+  );
+}
 function CalendarScreen({ game, act, locked, onPlay, setTab }) {
   const [modal, setModal] = useState(null);
   const R = roundsOf(game);
@@ -18557,6 +18793,7 @@ export default function FotbalovyManazer() {
             {tab === 'editor' && <EditorScreen game={game} act={act} notify={notify} sel={edSel} setSel={setEdSel} storageOk={storageOk} />}
             {tab === 'pohary' && <EuroScreen game={game} act={act} />}
             {tab === 'molcup' && <MolScreen game={game} />}
+            {tab === 'statistiky' && <StatsScreen game={game} />}
             {tab === 'kalendar' && <CalendarScreen game={game} act={act} locked={locked} onPlay={onAdvance} setTab={setTab} />}
             {tab === 'liga' && <LeagueScreen game={game} table={table} act={act} />}
             {tab === 'prestupy' && <TransfersScreen game={game} act={act} locked={locked} askConfirm={askConfirm} />}
