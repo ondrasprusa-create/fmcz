@@ -3165,6 +3165,32 @@ function arrangeLineup(g, formation) {
   });
 }
 
+/* Výměna dvou hráčů mimo hřiště: lavička ↔ lavička (pořadí), mimo nominaci ↔ mimo nominaci (pořadí), lavička ↔ mimo nominaci */
+function swapSquadSpots(g, a, b, restIds = []) {
+  if (!a || !b || a === b) return { ok: null };
+  if (g.lineup.includes(a) || g.lineup.includes(b)) return { error: 'Hráče v základní sestavě vyměníš na hřišti.' };
+  const sq = g.players[g.clubId] || [];
+  const P = (id) => sq.find((x) => x.id === id);
+  if (!P(a) || !P(b)) return { error: 'Hráč už v kádru není.' };
+  const inB = (id) => g.bench.includes(id);
+  const ord = restIds.length ? [...restIds] : sq.filter((p) => !g.lineup.includes(p.id) && !inB(p.id)).map((p) => p.id);
+  if (inB(a) && inB(b)) {
+    const bn = [...g.bench]; const i = bn.indexOf(a); const j = bn.indexOf(b); [bn[i], bn[j]] = [bn[j], bn[i]]; g.bench = bn;
+    return { ok: null };
+  }
+  if (inB(a) !== inB(b)) {
+    const benchId = inB(a) ? a : b; const restId = inB(a) ? b : a;
+    if (!isAvailable(P(restId))) return { error: `${P(restId).name} teď nemůže hrát (${P(restId).injury > 0 ? 'zranění' : 'trest'}).` };
+    g.bench = g.bench.map((id) => (id === benchId ? restId : id));
+    g.restOrder = ord.map((id) => (id === restId ? benchId : id));
+    return { ok: `${P(restId).name} jde na lavičku místo ${P(benchId).name}.` };
+  }
+  const i = ord.indexOf(a); const j = ord.indexOf(b);
+  if (i < 0 || j < 0) return { ok: null };
+  [ord[i], ord[j]] = [ord[j], ord[i]];
+  g.restOrder = ord;
+  return { ok: null };
+}
 function repairLineup(g) {
   const squad = g.players[g.clubId];
   const byId = Object.fromEntries(squad.map((p) => [p.id, p]));
@@ -12457,7 +12483,9 @@ function TacticsScreen({ game, act, locked, notify }) {
   const ratings = lineupRatings(userEntries(game));
   const issues = lineupIssues(game);
   const bench = game.bench.map((id) => byId[id]).filter(Boolean);
-  const rest = squad.filter((p) => !game.lineup.includes(p.id) && !game.bench.includes(p.id)).sort((a, b) => (isAvailable(b) - isAvailable(a)) || POS_ORDER[a.pos] - POS_ORDER[b.pos] || b.ovr - a.ovr);
+  const restOrd = game.restOrder || [];
+  const ordIx = (id) => { const i = restOrd.indexOf(id); return i < 0 ? 1e6 : i; };
+  const rest = squad.filter((p) => !game.lineup.includes(p.id) && !game.bench.includes(p.id)).sort((a, b) => (ordIx(a.id) - ordIx(b.id)) || (isAvailable(b) - isAvailable(a)) || POS_ORDER[a.pos] - POS_ORDER[b.pos] || b.ovr - a.ovr);
   const size = box && box.lg && box.h > 160 && box.w > 120 ? { width: Math.floor(Math.min(box.w, box.h * 0.9)), height: Math.floor(Math.min(box.h, box.w / 0.45)) } : null;
   const slotBase = (i) => { const s = slots[i]; return i === 0 ? 'BR' : roleBase(s.role || roleOf(s.x, s.y), s.y); };
 
@@ -12476,10 +12504,13 @@ function TacticsScreen({ game, act, locked, notify }) {
     else if (selSlot === i) setSelSlot(null);
     else { const a = selSlot; act((g) => { const l = [...g.lineup]; [l[a], l[i]] = [l[i], l[a]]; g.lineup = l; }); setSelSlot(null); }
   };
+  const swapCards = (a, b) => { act((g) => swapSquadSpots(g, a, b, rest.map((x) => x.id))); setSelPid(null); };
   const onRowClick = (p) => {
     if (justDragged.current) return;
     if (locked) { notify('Během zápasu se sestava mění v záložce Zápas.', 'error'); return; }
     if (selSlot !== null) { place(selSlot, p.id); return; }
+    // dva hráči mimo hřiště (lavička / mimo nominaci): prohodit místa
+    if (selPid && selPid !== p.id && !game.lineup.includes(selPid) && !game.lineup.includes(p.id)) { swapCards(selPid, p.id); return; }
     setSelPid(selPid === p.id ? null : p.id);
   };
   const toggleB = (p) => act((g) => toggleBench(g, p.id));
@@ -12495,7 +12526,8 @@ function TacticsScreen({ game, act, locked, notify }) {
       const s = el.closest('[data-slot]');
       if (s) return { slot: +s.getAttribute('data-slot') };
       const z = el.closest('[data-zone]');
-      return z ? { zone: z.getAttribute('data-zone') } : null;
+      const c = el.closest('[data-pid]');
+      return z ? { zone: z.getAttribute('data-zone'), pid: c ? c.getAttribute('data-pid') : null } : null;
     };
     const move = (e) => {
       if (!st.moved && Math.hypot(e.clientX - st.x0, e.clientY - st.y0) < 6) return;
@@ -12516,6 +12548,7 @@ function TacticsScreen({ game, act, locked, notify }) {
       const t = at(e.clientX, e.clientY);
       if (!t) return;
       if (t.slot !== undefined) place(t.slot, p.id);
+      else if (t.pid && t.pid !== p.id && !game.lineup.includes(p.id)) swapCards(p.id, t.pid);
       else if (t.zone === 'bench' && !game.bench.includes(p.id)) toggleB(p);
       else if (t.zone === 'rest' && game.bench.includes(p.id)) toggleB(p);
     };
@@ -12541,7 +12574,7 @@ function TacticsScreen({ game, act, locked, notify }) {
 
   const selP = selPid ? byId[selPid] : null;
   const hint = locked ? 'Probíhá zápas – změny sestavy a taktiky proveď v záložce Zápas.'
-    : selP ? `Vybrán ${selP.name} – klikni na dres na hřišti, kam ho chceš postavit.`
+    : selP ? `Vybrán ${selP.name} – klikni na dres na hřišti, kam ho chceš postavit, nebo na jiného hráče na lavičce či mimo nominaci a vyměníte si místa.`
       : selSlot !== null ? `Vybraná pozice: ${ROLE_LABEL[slots[selSlot].role] || slots[selSlot].pos}. Klikni na hráče vpravo, nebo na jinou pozici pro prohození.`
         : 'Přetáhni hráče ze seznamu na dres, nebo klikni na hráče a pak na pozici. Dres na hřišti můžeš přetáhnout kamkoli po trávníku.';
   const listHead = (title, count, zone) => (
@@ -12629,14 +12662,14 @@ function TacticsScreen({ game, act, locked, notify }) {
             <div data-zone="bench" className={`shrink-0 ${drag && drag.over && drag.over.zone === 'bench' ? 'bg-sky-500/10 ring-1 ring-sky-400/60' : ''}`}>
               <div className="mb-1.5 flex items-baseline justify-between"><h3 className="fm-display text-lg font-bold text-white">Náhradníci</h3><span className="text-xs tabular-nums text-slate-400">{bench.length}/{BENCH_SIZE}</span></div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2" onMouseLeave={() => setHoverId(null)}>
-                {bench.map((p) => <div key={p.id} onMouseEnter={() => setHoverId(p.id)}>{card(p, true)}</div>)}
+                {bench.map((p) => <div key={p.id} data-pid={p.id} className={drag && drag.moved && drag.over && drag.over.pid === p.id && drag.pid !== p.id ? 'rounded-xl ring-2 ring-sky-400' : ''} onMouseEnter={() => setHoverId(p.id)}>{card(p, true)}</div>)}
                 {!bench.length && <p className="col-span-full py-3 text-xs text-slate-500">Lavička je prázdná – přetáhni sem hráče.</p>}
               </div>
             </div>
             <div data-zone="rest" className={`shrink-0 ${drag && drag.over && drag.over.zone === 'rest' ? 'bg-white/5 ring-1 ring-white/30' : ''}`}>
               <div className="mb-1.5 flex items-baseline justify-between"><h3 className="fm-display text-lg font-bold text-white">Mimo nominaci</h3><span className="text-xs tabular-nums text-slate-400">{rest.length}</span></div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2" onMouseLeave={() => setHoverId(null)}>
-                {rest.map((p) => <div key={p.id} onMouseEnter={() => setHoverId(p.id)}>{card(p, false)}</div>)}
+                {rest.map((p) => <div key={p.id} data-pid={p.id} className={drag && drag.moved && drag.over && drag.over.pid === p.id && drag.pid !== p.id ? 'rounded-xl ring-2 ring-sky-400' : ''} onMouseEnter={() => setHoverId(p.id)}>{card(p, false)}</div>)}
                 {!rest.length && <p className="col-span-full py-3 text-xs text-slate-500">Všichni hráči jsou v sestavě nebo na lavičce.</p>}
               </div>
             </div>

@@ -61,5 +61,14 @@ let pens = 0, pkOk = 0;
 for (let i = 0; i < 300 && pens < 5; i++) { const m = E.simulateToEnd(E.createMatch(g2, { home: g2.clubId, away: opp }, true)); m.goals.filter((x) => x.pen && x.side === 'home').forEach((x) => { pens += 1; if (x.playerId === pk.id) pkOk += 1; }); }
 ok(pens === 0 || pkOk === pens, `penaltu kope vybraný hráč (${pkOk}/${pens})`);
 
+// výměny mimo hřiště (lavička / mimo nominaci)
+{
+  const s = E.createGame('cze-005', 'T');
+  const rest = s.players[s.clubId].filter((p) => !s.lineup.includes(p.id) && !s.bench.includes(p.id) && E.isAvailable(p)).map((p) => p.id);
+  E.swapSquadSpots(s, rest[0], rest[2], rest); ok(s.restOrder[0] === rest[2] && s.restOrder[2] === rest[0], 'mimo nominaci ↔ mimo nominaci');
+  const b0 = s.bench[0]; const b3 = s.bench[3]; E.swapSquadSpots(s, b0, b3); ok(s.bench[0] === b3 && s.bench[3] === b0, 'lavička ↔ lavička');
+  const r1 = s.restOrder[1]; const bb = s.bench[1]; E.swapSquadSpots(s, bb, r1, s.restOrder); ok(s.bench[1] === r1 && s.restOrder[1] === bb, 'lavička ↔ mimo nominaci');
+  ok(E.swapSquadSpots(s, s.lineup[3], r1).error, 'hráč ze základu se takto nemění');
+}
 console.log(err ? `${err} chyb` : 'OK – 0 chyb');
 process.exit(err ? 1 : 0);
