@@ -15884,6 +15884,32 @@ function SpDecisionDialog({ match, onDecide }) {
   );
 }
 /* Statistiky odehraného zápasu: góly, týmové statistiky, hodnocení hráčů */
+/* Kompaktní statistiky pod hráčem zápasu (konec zápasu) */
+function MiniMatchStats({ match, onAll }) {
+  const st = match.stats; const t = (st.home.poss + st.away.poss) || 1;
+  const mm = (g) => `${g.minute}${g.extra ? `+${g.extra}` : ''}′`;
+  const rows = [
+    ['Držení míče', `${Math.round((st.home.poss / t) * 100)} %`, `${Math.round((st.away.poss / t) * 100)} %`],
+    ['Střely (na branku)', `${st.home.shots} (${st.home.onTarget})`, `${st.away.shots} (${st.away.onTarget})`],
+    ['xG', (st.home.xg || 0).toFixed(2).replace('.', ','), (st.away.xg || 0).toFixed(2).replace('.', ',')],
+    ['Rohy', st.home.corners, st.away.corners],
+    ['Fauly', st.home.fouls, st.away.fouls],
+    ['Karty', `${st.home.yellow}${st.home.red ? ` + ${st.home.red} ČK` : ''}`, `${st.away.yellow}${st.away.red ? ` + ${st.away.red} ČK` : ''}`],
+  ];
+  const gl = (side) => match.goals.filter((g) => g.side === side);
+  return (
+    <div className="mt-2 rounded-xl bg-black/30 px-3 py-2 text-xs" data-ministats>
+      {match.goals.length > 0 && (
+        <div className="mb-1.5 grid grid-cols-2 gap-2 border-b border-white/10 pb-1.5 text-[11px] text-slate-300">
+          <div className="text-left">{gl('home').map((g, i) => <div key={i} className="truncate">⚽ {surname(g.name)} {mm(g)}{g.assist ? <span className="text-slate-500"> ({surname(g.assist)})</span> : ''}</div>)}</div>
+          <div className="text-right">{gl('away').map((g, i) => <div key={i} className="truncate">{g.assist ? <span className="text-slate-500">({surname(g.assist)}) </span> : ''}{surname(g.name)} {mm(g)} ⚽</div>)}</div>
+        </div>
+      )}
+      {rows.map(([l, h, a]) => <div key={l} className="grid grid-cols-[3.5rem_1fr_3.5rem] items-center py-px"><b className="text-left tabular-nums text-white">{h}</b><span className="text-slate-400">{l}</span><b className="text-right tabular-nums text-white">{a}</b></div>)}
+      <button type="button" onClick={onAll} className="mt-1.5 inline-flex items-center gap-1 font-semibold text-emerald-300 hover:text-emerald-200" data-matchstats-btn><BarChart3 className="h-3.5 w-3.5" />Známky všech hráčů</button>
+    </div>
+  );
+}
 function MatchReportDialog({ match, onClose }) {
   useEscape(true, onClose);
   const H = match.teams.home; const A = match.teams.away; const st = match.stats;
@@ -16200,19 +16226,19 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
           </div>
           {showEnd && (
             <div className="absolute inset-0 grid place-items-center bg-slate-950/40 p-4">
-              <div className="fm-glass pointer-events-auto w-full max-w-sm rounded-2xl p-5 text-center">
+              <div className={`fm-glass pointer-events-auto w-full ${finished ? 'max-w-md' : 'max-w-sm'} rounded-2xl p-5 text-center`}>
                 <div className="text-xs font-bold uppercase tracking-widest text-emerald-300">{finished ? 'Konec zápasu' : 'Poločas'}</div>
                 <div className="mt-2 flex items-center justify-center gap-3">
                   <ClubBadge club={CLUB_BY_ID[H.clubId]} size="md" />
                   <div className="fm-display text-5xl font-bold tabular-nums text-white">{match.score.home}:{match.score.away}</div>
                   <ClubBadge club={CLUB_BY_ID[A.clubId]} size="md" />
                 </div>
-                <div className="mt-1 text-xs text-slate-300">xG {(st.home.xg || 0).toFixed(2)} – {(st.away.xg || 0).toFixed(2)}, střely {st.home.shots}:{st.away.shots}</div>
+                {!finished && <div className="mt-1 text-xs text-slate-300">xG {(st.home.xg || 0).toFixed(2)} – {(st.away.xg || 0).toFixed(2)}, střely {st.home.shots}:{st.away.shots}</div>}
                 {finished && pom && <div className="mt-3 rounded-xl bg-black/30 px-3 py-2 text-sm"><Star className="mr-1 inline h-4 w-4 text-amber-300" />Hráč zápasu: <b className="text-white">{pom.name}</b> <span className={`ml-1 rounded px-1 text-xs font-bold ${ratingTone(ratingOf(pom))}`}>{ratingOf(pom).toFixed(1)}</span></div>}
+                {finished && <MiniMatchStats match={match} onAll={() => setReport(true)} />}
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {halftime && <button type="button" onClick={() => openDrawer()} className={btnGhost}><Repeat className="h-4 w-4" />Taktika a střídání</button>}
                   {halftime && <button type="button" onClick={() => setMatch((m) => ({ ...m, status: 'live', paused: false, freeze: false }))} className={btnPrimary}><Play className="h-4 w-4" />Zahájit 2. poločas</button>}
-                  {finished && <button type="button" onClick={() => setReport(true)} className={btnGhost} data-matchstats-btn><BarChart3 className="h-4 w-4" />Statistiky</button>}
                   {finished && <button type="button" onClick={onFinish} className={btnPrimary}><Check className="h-4 w-4" />Pokračovat</button>}
                 </div>
               </div>
