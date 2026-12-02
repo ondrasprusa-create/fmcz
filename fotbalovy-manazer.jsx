@@ -16237,6 +16237,13 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
     },
   };
 
+  // pojistka: kdyby přenos ukázku nedohrál, výběr se stejně objeví (hook musí být před return níže)
+  const spAsk = match ? match.spAsk : null;
+  useEffect(() => {
+    if (!spAsk || spAsk.ready) return undefined;
+    const t = setTimeout(() => setMatch((m) => (m && m.spAsk && !m.spAsk.ready ? { ...m, spAsk: { ...m.spAsk, ready: true } } : m)), 45000);
+    return () => clearTimeout(t);
+  }, [spAsk]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!match) {
     return (
       <section className={`${cardCls} p-10 text-center`}>
@@ -16276,8 +16283,6 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
   const mutate = (fn) => setMatch((m) => { const c = clone(m); fn(c); return c; });
   const phaseDone = () => setMatch((m) => (m && m.status === 'live' && !m.paused && !m.spAsk ? simulateMinute(m) : m));
   const askReady = () => setMatch((m) => (m && m.spAsk && !m.spAsk.ready ? { ...m, spAsk: { ...m.spAsk, ready: true } } : m));
-  // pojistka: kdyby přenos ukázku nedohrál, výběr se stejně objeví
-  useEffect(() => { if (!match.spAsk || match.spAsk.ready) return undefined; const t = setTimeout(askReady, 45000); return () => clearTimeout(t); }, [match.spAsk]); // eslint-disable-line react-hooks/exhaustive-deps
   const fail3d = (e) => { setVisual('2d'); setNote3d(`3D přenos se v tomto prohlížeči nepodařilo spustit${e && e.message ? ` (${e.message})` : ''}. Zobrazuji 2D přenos.`); };
   const togglePause = () => setMatch((m) => ({ ...m, paused: !m.paused, freeze: !m.paused }));
   const openDrawer = (presetOut = null) => {

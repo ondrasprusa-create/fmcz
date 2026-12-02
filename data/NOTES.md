@@ -448,3 +448,4 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Místa se ukládají jako varianty v `setp.routines` (`id: spot-…`), engine je střídá. Starší výchozí rozehrání i vlastní varianty (blok, dorážka) platí dál, na obrázku je vidět jejich místo. Starší pojmenované varianty zůstávají jako tlačítka v okně v zápase.
 - Volba v zápase bere hráče nastaveného k tomu místu. Dřív se mohl přimíchat hráč z jiné varianty.
 - Pryč: formulář varianty, rotace, četnost, blokař a dorážka v ovládání.
+- Oprava: černá obrazovka po výkopu – useEffect pojistky standardek (spAsk) byl v MatchScreen až za předčasným return, React spadl na „Rendered more hooks“. Přesunut nad return.
