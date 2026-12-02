@@ -22,7 +22,22 @@ ok(E.loadTacSlot(g, 0).ok, 'načtení A');
 ok(JSON.stringify(g.custom) === shape && g.style === 'att' && E.setpOfG(g).corner === 'predni', 'načtená taktika = uložená');
 ok(g.lineup.length === 11, 'sestava po načtení má 11 hráčů');
 ok(E.loadTacSlot(g, 2).error, 'prázdné místo nejde načíst');
-E.clearTacSlot(g, 0); ok(!E.tacSlotsOf(g)[0], 'smazání');
+ok(E.clearTacSlot(g, 0).error, 'jediná taktika nejde smazat');
+// verze taktik: přepínání a automatické ukládání
+{
+  const v = E.createGame('cze-005', 'T');
+  ok(v.tacActive === 0 && E.tacSlotsOf(v)[0], 'nová hra má taktiku 1');
+  E.applyTemplate(v, '4-4-2'); E.applyTacPlan(v, 'gegen'); E.syncTacActive(v);
+  ok(/Gegenpressing/.test(E.tacSlotsOf(v)[0].name), `automatický název: ${E.tacSlotsOf(v)[0].name}`);
+  ok(E.switchTac(v, 1).ok && v.tacActive === 1 && E.tacSlotsOf(v)[1], 'nová taktika 2 z aktuálního nastavení');
+  E.applyTemplate(v, '4-3-3'); E.applyTacPlan(v, 'kombinace'); const lu2 = [...v.lineup]; E.syncTacActive(v);
+  E.switchTac(v, 0);
+  ok(v.style === 'att' && v.tac.press === 88 && E.tacSlotsOf(v)[1].tac.passing === 18, 'přepnutí zpět na taktiku 1 vrátí gegenpressing, taktika 2 zůstala');
+  E.switchTac(v, 1);
+  ok(v.tac.passing === 18 && JSON.stringify(v.lineup) === JSON.stringify(lu2), 'taktika 2 má svou sestavu i pokyny');
+  ok(E.renameTac(v, 1, 'Doma').ok && E.tacSlotsOf(v)[1].name === 'Doma' && !E.tacSlotsOf(v)[1].auto, 'přejmenování');
+  ok(E.clearTacSlot(v, 1).ok && v.tacActive === 0, 'smazání aktivní přepne na jinou');
+}
 
 // tréninkové dny
 ok(E.trainNorm(g) === 5 && E.trainSessions(g) === 5, 'profi klub: 5 tréninků výchozí');

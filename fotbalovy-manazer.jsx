@@ -854,27 +854,83 @@ const TAC_DEFS_KEYS = ['passing', 'tempo', 'width', 'line', 'press'];
 /* ---- Uložené taktiky (A, B, C) ---- */
 const TAC_SLOTS = 3;
 const tacSlotsOf = (g) => { const s = Array.isArray(g.tacSlots) ? g.tacSlots : []; return Array.from({ length: TAC_SLOTS }, (_, i) => s[i] || null); };
+// verze taktiky = rozestavení, sestava a lavička, mentalita, pokyny a standardky
+const tacSnapshot = (g) => ({ formation: g.formation, custom: g.custom ? g.custom.map((c) => ({ x: c.x, y: c.y })) : null, style: g.style, tac: { ...DEFAULT_TAC, ...(g.tac || {}) }, setp: { ...setpOfG(g) }, lineup: [...(g.lineup || [])], bench: [...(g.bench || [])] });
+function tacAutoName(g) {
+  const shape = g.formation === 'vlastní' ? shapeName(fslots('vlastní')) : g.formation;
+  const plan = planOfTac(g.style, { ...DEFAULT_TAC, ...(g.tac || {}) });
+  return `${shape} ${plan ? TAC_PLANS[plan].label : (STYLES[g.style] || STYLES.bal).label.toLowerCase()}`.slice(0, 28);
+}
+const tacActiveOf = (g) => (Number.isInteger(g.tacActive) && g.tacActive >= 0 && g.tacActive < TAC_SLOTS && tacSlotsOf(g)[g.tacActive] ? g.tacActive : null);
+// změny se ukládají do aktivní verze (volá se po každé akci)
+function syncTacActive(g) {
+  const i = tacActiveOf(g);
+  if (i === null || !g.players || !g.players[g.clubId]) return;
+  const s = tacSlotsOf(g); const cur = s[i];
+  const snap = tacSnapshot(g);
+  const name = cur.auto !== false ? tacAutoName(g) : cur.name;
+  const next = { ...snap, name, auto: cur.auto !== false };
+  if (JSON.stringify(next) === JSON.stringify(cur)) return;
+  s[i] = next; g.tacSlots = s;
+}
+// starší hry: současné nastavení se stane první verzí
+function ensureTacVersions(g) {
+  if (tacActiveOf(g) !== null || g.tacV2) return;
+  g.tacV2 = true;
+  const s = tacSlotsOf(g);
+  const free = s.findIndex((x) => !x);
+  if (free < 0) return;
+  s[free] = { ...tacSnapshot(g), name: tacAutoName(g), auto: true };
+  g.tacSlots = s; g.tacActive = free;
+}
 function saveTacSlot(g, i, name) {
   if (i < 0 || i >= TAC_SLOTS) return { error: 'Neplatná pozice.' };
   const s = tacSlotsOf(g);
-  const nm = String(name || '').trim().slice(0, 24) || (s[i] && s[i].name) || `Taktika ${'ABC'[i]}`;
-  s[i] = { name: nm, formation: g.formation, custom: g.custom ? g.custom.map((c) => ({ x: c.x, y: c.y })) : null, style: g.style, tac: { ...DEFAULT_TAC, ...(g.tac || {}) }, setp: { ...setpOfG(g) } };
-  g.tacSlots = s;
-  return { ok: `Taktika „${nm}“ uložena.` };
+  const given = String(name || '').trim().slice(0, 28);
+  s[i] = { ...tacSnapshot(g), name: given || tacAutoName(g), auto: !given };
+  g.tacSlots = s; g.tacActive = i;
+  return { ok: `Taktika ${i + 1} „${s[i].name}“ uložena.` };
 }
 function loadTacSlot(g, i) {
   const S = tacSlotsOf(g)[i];
   if (!S) return { error: 'Na této pozici není uložená taktika.' };
-  const prevShape = JSON.stringify(fslots(g.formation).map((s) => [s.x, s.y]));
+  syncTacActive(g); // rozpracovaná verze se nejdřív uloží
+  const prevShape = JSON.stringify(fslots(g.formation).map((x) => [x.x, x.y]));
   if (S.formation === 'vlastní' && S.custom) { g.custom = S.custom.map((c) => ({ x: c.x, y: c.y })); syncCustom(g); }
   g.formation = FORMATIONS[S.formation] ? S.formation : '4-4-2';
   g.style = STYLES[S.style] ? S.style : 'bal';
   g.tac = { ...DEFAULT_TAC, ...(S.tac || {}) };
   if (S.setp) g.setp = { ...DEFAULT_SETP, ...S.setp };
-  if (JSON.stringify(fslots(g.formation).map((s) => [s.x, s.y])) !== prevShape) { g.lineup = arrangeLineup(g, g.formation); repairLineup(g); }
-  return { ok: `Načtena taktika „${S.name}“.` };
+  const ids = new Set((g.players[g.clubId] || []).map((p) => p.id));
+  if (Array.isArray(S.lineup) && S.lineup.length === fslots(g.formation).length) {
+    g.lineup = S.lineup.map((id) => (id && ids.has(id) ? id : null));
+    g.bench = (S.bench || []).filter((id) => ids.has(id) && !g.lineup.includes(id));
+    repairLineup(g);
+  } else if (JSON.stringify(fslots(g.formation).map((x) => [x.x, x.y])) !== prevShape) { g.lineup = arrangeLineup(g, g.formation); repairLineup(g); }
+  g.tacActive = i;
+  syncTacActive(g);
+  return { ok: `Taktika ${i + 1}: ${tacSlotsOf(g)[i].name}.` };
 }
-function clearTacSlot(g, i) { const s = tacSlotsOf(g); s[i] = null; g.tacSlots = s; return { ok: 'Uložená taktika smazána.' }; }
+// přepnout na verzi; prázdné místo = nová verze z aktuálního nastavení
+function switchTac(g, i) {
+  if (i < 0 || i >= TAC_SLOTS) return { error: 'Neplatná pozice.' };
+  if (tacActiveOf(g) === i) return { ok: null };
+  if (!tacSlotsOf(g)[i]) { syncTacActive(g); const r = saveTacSlot(g, i, ''); return { ok: `Nová taktika ${i + 1} vznikla z aktuálního nastavení – uprav ji podle sebe.`, r }; }
+  return loadTacSlot(g, i);
+}
+function renameTac(g, i, name) {
+  const s = tacSlotsOf(g); if (!s[i]) return { error: 'Taková taktika neexistuje.' };
+  const nm = String(name || '').trim().slice(0, 28);
+  s[i] = { ...s[i], name: nm || tacAutoName(g), auto: !nm }; g.tacSlots = s;
+  return { ok: nm ? `Taktika ${i + 1} se jmenuje „${nm}“.` : `Taktika ${i + 1} má automatický název.` };
+}
+function clearTacSlot(g, i) {
+  const s = tacSlotsOf(g);
+  if (tacActiveOf(g) === i && s.filter(Boolean).length <= 1) return { error: 'Jedna taktika musí zůstat.' };
+  s[i] = null; g.tacSlots = s;
+  if (g.tacActive === i) { const j = s.findIndex(Boolean); g.tacActive = null; if (j >= 0) loadTacSlot(g, j); }
+  return { ok: 'Taktika smazána.' };
+}
 
 /* ---- Standardní situace ---- */
 const SP_CORNER = {
@@ -2374,6 +2430,7 @@ function ensureV8(g) {
   ensureCtV(g);
   ensureYouthCap(g);
   ensureShirtNumbers(g);
+  ensureTacVersions(g);
   // lavička 11: starší hry ji doplní při načtení
   if (g.players && g.players[g.clubId] && Array.isArray(g.bench) && g.bench.length < BENCH_SIZE && g.players[g.clubId].length > 11 + g.bench.length) repairLineup(g);
 }
@@ -12697,6 +12754,36 @@ function TacPlansSection({ game, act, locked }) {
     </section>
   );
 }
+function TacVersionBar({ game, act, locked }) {
+  const slots = tacSlotsOf(game); const active = tacActiveOf(game);
+  const [edit, setEdit] = useState(null); const [name, setName] = useState('');
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 border-b border-white/10 px-3 py-2" data-tacversions>
+      <span className="mr-1 text-xs font-bold uppercase tracking-wide text-slate-400">Taktika</span>
+      {slots.map((S, i) => {
+        const on = active === i;
+        if (edit === i) return (
+          <form key={i} className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); act((g) => renameTac(g, i, name)); setEdit(null); }}>
+            <input autoFocus value={name} maxLength={28} onChange={(e) => setName(e.target.value)} aria-label={`Název taktiky ${i + 1}`} placeholder="Automatický název" className="w-44 rounded-md border border-white/15 bg-slate-950 px-2 py-1 text-sm text-white" />
+            <button type="submit" className={`${btnPrimary} px-2 py-1 text-xs`}>OK</button>
+            <button type="button" onClick={() => setEdit(null)} className="rounded-md p-1 text-slate-400 hover:bg-white/10" aria-label="Zrušit"><X className="h-4 w-4" /></button>
+          </form>
+        );
+        return (
+          <div key={i} className={`flex items-center rounded-lg ring-1 ${on ? 'fm-acc-bg ring-white/30' : S ? 'bg-white/5 ring-white/10 hover:bg-white/10' : 'ring-dashed ring-white/15 hover:bg-white/5'}`}>
+            <button type="button" disabled={locked} aria-pressed={on} onClick={() => act((g) => switchTac(g, i))} title={S ? (on ? 'Aktivní taktika – změny se ukládají do ní' : 'Přepnout na tuto taktiku (rozestavení, sestava, pokyny i standardky)') : 'Vytvořit novou taktiku z aktuálního nastavení'} className="flex items-center gap-1.5 px-2.5 py-1 text-sm font-semibold disabled:opacity-50">
+              <span className={`grid h-5 w-5 place-items-center rounded text-xs font-bold ${on ? 'bg-black/25' : 'bg-white/10 text-slate-300'}`}>{i + 1}</span>
+              {S ? <span className={`max-w-[13rem] truncate ${on ? '' : 'text-slate-200'}`}>{S.name}</span> : <span className="flex items-center gap-1 text-slate-400"><Plus className="h-3.5 w-3.5" />Nová taktika</span>}
+            </button>
+            {on && S && !locked && <button type="button" onClick={() => { setEdit(i); setName(S.auto ? '' : S.name); }} className="rounded p-1 opacity-80 hover:bg-black/20 hover:opacity-100" aria-label={`Přejmenovat taktiku ${i + 1}`} title="Přejmenovat"><Pencil className="h-3.5 w-3.5" /></button>}
+            {S && !locked && slots.filter(Boolean).length > 1 && <button type="button" onClick={() => act((g) => clearTacSlot(g, i))} className="mr-0.5 rounded p-1 opacity-70 hover:bg-black/20 hover:opacity-100" aria-label={`Smazat taktiku ${i + 1}`} title="Smazat taktiku"><Trash2 className="h-3.5 w-3.5" /></button>}
+          </div>
+        );
+      })}
+      <span className="ml-auto hidden text-xs text-slate-500 xl:inline">Každá taktika má své rozestavení, sestavu, pokyny i standardky. Změny se ukládají do aktivní.</span>
+    </div>
+  );
+}
 function TacSlotsSection({ game, act, locked }) {
   const slots = tacSlotsOf(game);
   const [edit, setEdit] = useState(null);
@@ -12968,6 +13055,7 @@ function TacticsScreen({ game, act, locked, notify }) {
   </span>
           </span>
         </div>
+        <TacVersionBar game={game} act={act} locked={locked} />
         {view === 'standardky' ? <SetPiecesPanel game={game} act={act} locked={locked} /> : view === 'taktika' ? (
           <div className="fm-scroll grid min-h-0 flex-1 content-start gap-3 overflow-y-auto p-3 xl:grid-cols-2">
         {locked && <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><Info className="h-4 w-4 shrink-0" />Probíhá zápas. Střídání a změny taktiky proveď v záložce Zápas.</div>}
@@ -12992,7 +13080,6 @@ function TacticsScreen({ game, act, locked, notify }) {
           <h2 className="fm-display mb-2 flex items-center gap-2 text-base font-bold text-slate-100"><Flag className="fm-acc h-4 w-4" />Týmové pokyny</h2>
           <TacticsPanel game={game} act={act} locked={locked} part="team" />
         </section>
-        <TacSlotsSection game={game} act={act} locked={locked} />
           </div>
         ) : (
           <div className="fm-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:flex-row lg:overflow-hidden" data-lineup-layout>
@@ -19122,6 +19209,7 @@ export default function FotbalovyManazer() {
     const n = clone(game);
     const res = fn(n) || {};
     if (res.error) { notify(res.error, 'error'); return false; }
+    try { syncTacActive(n); } catch (e) { /* bez verzí taktik */ }
     setGame(n);
     if (res.ok) notify(res.ok, 'ok');
     if (res.warn) notify(res.warn, 'error');
