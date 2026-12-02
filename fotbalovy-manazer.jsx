@@ -1590,7 +1590,8 @@ function makeYouth(g, age, used, opts = {}) {
   const pos = opts.pos || pick(YPOS);
   const pa = wk ? (t <= 2 ? randInt(90, 99) : Math.max(clamp(Math.round(lvl + randInt(16, 30)), 62, 96), t >= 4 ? randInt(68, 82) : 0)) : clamp(Math.round(lvl - youthOff(t) + gauss() * 8 + (isSpec(g, 'mladez') ? 3 : 0) + (opts.paBoost || 0)), 22, 93);
   const prog = youthProg(age);
-  const ovr = clamp(Math.round(pa * prog * (wk ? 1.08 : 1) + gauss() * 3), 10, pa);
+  // zázračné dítě: v U19 kolem 65–70 (potenciál 90+), ostatní dorostenci pod B-týmem
+  const ovr = clamp(Math.round(pa * prog * (wk ? 0.97 : 1) + gauss() * (wk ? 2 : 3)), 10, pa);
   const p = makePlayer(pos, ovr, used, { age, ovr, ...natPick(clubNation(g.clubId), 0.92) });
   if (p.ovr !== ovr) { p.ovr = ovr; }
   Object.assign(p, { pa, wage: 0, value: calcValue(ovr, age), yapps: 0, ygoals: 0, yrs: 0, yrn: 0, morale: randInt(60, 80), sh: 80 });
@@ -2075,7 +2076,7 @@ function ensureYouthCap(g) {
   Object.values(g.academy.sq).forEach((sq) => (sq || []).forEach((p) => {
     if ((p.age || 0) < 14) return;
     let cap = youthCap(p);
-    if (bTop && p.age <= 19) cap = Math.min(cap, bTop - 1);
+    if (bTop && p.age <= 19 && !p.wk) cap = Math.min(cap, bTop - 1);
     if (p.ovr > cap) { p.ovr = Math.max(20, cap - randInt(0, 2)); p.value = calcValue(p.ovr, p.age); }
   }));
 }
