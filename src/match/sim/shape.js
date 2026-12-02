@@ -238,6 +238,7 @@ function supportPoint(W, a, owner, base, oppList) {
 }
 
 /* ---------- standardní situace ---------- */
+const SP_START = { predni: [9, 5], stred: [10, 0], zadni: [10, -6], penalta: [15, 0], hranice: [20, 0] }; // odkud hráč nabíhá: metry od brány a strana kopu
 function setpieceTargets(W, side, list, sp) {
   const d = dirOf(side);
   const tac = W.tacs[side];
@@ -291,6 +292,9 @@ function setpieceTargets(W, side, list, sp) {
         const p = boxA[k++] || [33, (k % 2 ? 1 : -1) * 12];
         put(a, p[0], p[1]);
       });
+      const tgt = sp.tgt && list.find((a) => a.P.id === sp.tgt); const z0 = SP_START[sp.zone];
+      if (tgt && tgt !== taker && z0) put(tgt, HL - z0[0], z0[1] * s);
+      if (sp.short) { const n = outf.filter((a) => a !== tgt && !back.includes(a)).sort((p, q) => hyp(p.P.x * d - bu, p.P.z * d - bl) - hyp(q.P.x * d - bu, q.P.z * d - bl))[0]; if (n) put(n, bu - 8, bl - s * 8); }
       const gk = list.find((a) => a.slot === 'BR'); if (gk) put(gk, -HL + 14, 0, 0.45);
       if (taker) put(taker, bu - Math.sign(bu) * 1.0, bl - s * 0.8, 0.7);
     } else {
@@ -309,14 +313,16 @@ function setpieceTargets(W, side, list, sp) {
     if (att) {
       outf.slice(0, 2).forEach((a, k) => put(a, 2 + k * 5, k ? 12 : -12));
       outf.slice(2).reverse().forEach((a, k) => (k < 6 ? put(a, HL - 14, boxL[k] + 1.2) : put(a, HL - 27, (k % 2 ? 1 : -1) * 12)));
+      const tgt = sp.tgt && list.find((a) => a.P.id === sp.tgt); const z0 = SP_START[sp.zone];
+      if (tgt && tgt !== taker) { if (sp.kind === 'short') put(tgt, bu - 1, bl - s * 4); else if (z0) put(tgt, HL - Math.max(13.5, z0[0]), z0[1] * s); }
       if (taker) put(taker, bu - 1.1, bl, 0.6);
     } else { // bu, bl jsou v souřadnicích bránícího týmu, jeho branka je na -HL
       const D = hyp(bu + HL, bl); const nx = -(bu + HL) / D; const nl = -bl / D; const n = sp.kind === 'cross' ? 2 : 4;
-      const wall = outf.slice(-n); const rest = outf.slice(0, -n);
-      wall.forEach((a, k) => { const o = (k - (n - 1) / 2) * 0.75 + s * 0.8; put(a, bu + nx * 9.4 - nl * o, bl + nl * 9.4 + nx * o); });
+      const wall = outf.slice(-n); W.wall = wall.map((a) => a.P.id); const rest = outf.slice(0, -n);
+      wall.forEach((a, k) => { const o = (k - (n - 1) / 2) * 0.75 - s * 0.9; put(a, bu + nx * 9.4 - nl * o, bl + nl * 9.4 + nx * o); });
       rest.forEach((a, k) => put(a, -HL + 12.5, boxL[k] ?? 12));
     }
-    const gk = list.find((a) => a.slot === 'BR'); if (gk) { if (att) put(gk, -HL + 14, 0, 0.45); else put(gk, -HL + 1.2, 0.6 * s, 0.5); }
+    const gk = list.find((a) => a.slot === 'BR'); if (gk) { if (att) put(gk, -HL + 14, 0, 0.45); else put(gk, -HL + 1.2, -0.9 * s, 0.5); }
     return;
   }
   // výkop od branky, aut, volný kop, držení brankářem

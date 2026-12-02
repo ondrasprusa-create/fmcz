@@ -68,7 +68,7 @@ export function planPass(W, rid, style, aim, extra = {}) {
       const TT = clamp(d / 11, 0.6, 1.6); yT = 0.5;
       v = airKick(B.x, y0, B.z, P.x, yT, P.z, TT);
     } else if (style === 'cross') {
-      const TT = clamp(d / 17, 0.95, 1.9); yT = extra.yT ?? 1.95;
+      const TT = clamp(d / (extra.fast ? 21 : 17), 0.85, 2.1); yT = extra.yT ?? 1.95;
       v = airKick(B.x, y0, B.z, P.x, yT, P.z, TT);
     } else {
       // lofted / long: dopad do bodu převzetí

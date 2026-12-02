@@ -50,7 +50,7 @@ function cutTo(W, m) {
   S.shown = { ...m.score }; S.focus = null; S.celeb = null; S.overlay = null;
   const lastE = m.events[m.events.length - 1];
   if (lastE) S.caption = capOf(lastE);
-  W.kick = null; W.setpiece = null; W.poss = null;
+  W.kick = null; W.setpiece = null; W.poss = null; W.lead = null; W.spSpot = null;
   Object.assign(W.bi, { target: null, dest: null, held: null, noCollect: false, noTrap: false, inNet: 0, out: null, plane: null, noGoal: false, place: null });
   Object.assign(S.ball, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, owner: null, kind: null });
   for (const a of Object.values(W.A)) {
@@ -77,32 +77,29 @@ function buildPlan(W, m, evts, vmode) {
   }
   const wStart = evts.find((e) => e.kind === 'whistle' && /Začíná/.test(e.text || ''));
   const wEnd = evts.find((e) => e.kind === 'whistle' && /Konec/.test(e.text || ''));
-  if (wStart && !W.next) W.next = { type: 'kickoff', side: null };
+  if (wStart && !W.next && !W.lead) W.next = { type: 'kickoff', side: null };
   const pen = find('penalty');
-  const res = evts.find((e) => SHOT_KINDS.includes(e.kind));
+  const spE = pen || evts.find((e) => e.sp && (SHOT_KINDS.includes(e.kind) || e.kind === 'play')) || null; // penalta, roh nebo přímý kop
+  const res = evts.find((e) => SHOT_KINDS.includes(e.kind) && !(spE && (e.sp || e.pen)));
   const off = find('offside');
   const counter = find('counter');
   const press = find('press');
-  const play = find('play');
-  const S = pen ? pen.side : res ? res.side : off ? off.side : play ? play.side : (W.poss || 'home');
+  const play = evts.find((e) => e.kind === 'play' && !e.sp);
+  const S = res ? res.side : off ? off.side : play ? play.side : (W.poss || 'home');
   const os = other(S);
   W.S.attack = S;
   const inS = (id) => !!(id && W.A[id] && W.A[id].side === S && !W.A[id].leaving);
   const capUsed = new Set();
   const cap = (b, e) => { if (e && !capUsed.has(e.id)) { b.cap = e; capUsed.add(e.id); } return b; };
 
-  // --- 1) rozehrání (standardka z minulé minuty) ---
   let ps;
-  let restart = null;
-  // standardka z enginu se opravdu zahraje: roh od praporku, přímý kop z místa faulu
-  const hasFoul = evts.some((e) => (e.kind === 'yellow' || e.kind === 'red') && !(pen && e.p === pen.q));
-  let spKick = null;
-  if (res && res.sp && !pen && !hasFoul && !(W.next && W.next.type === 'kickoff') && inS(res.p) && (res.sp === 'fk' || res.a) && (!res.a || (inS(res.a) && res.a !== res.p))) {
-    const z = (m.minute + (m.extra || 0)) % 2 ? 1 : -1;
-    spKick = !res.a ? 'shot' : res.hdr ? 'cross' : 'short';
-    W.next = res.sp === 'corner' ? { type: 'corner', side: S, x: dirOf(S), z }
-      : { type: 'free', kind: spKick, side: S, x: dirOf(S) * (HL - (spKick === 'cross' ? 20 : 21 + R() * 4)), z: z * (spKick === 'cross' ? 21 : 2 + R() * 8) };
+  if (spE) {
+    const G = setPiecePlan(W, m, evts, beats, spE, pen, cap);
+    evts.filter((e) => e.kind === 'yellow' || e.kind === 'red').forEach((e) => beats.push(cap({ k: 'card', id: e.p, side: e.side, color: e.kind === 'yellow' ? '#facc15' : '#ef4444', red: e.kind === 'red', slow: true }, e)));
+    if (G || !res) return finish(); // po gólu nebo bez brejku minuta končí standardkou
   }
+  // --- 1) rozehrání (standardka z minulé minuty) ---
+  let restart = null;
   if (W.next) {
     restart = { ...W.next };
     W.next = null;
@@ -129,12 +126,11 @@ function buildPlan(W, m, evts, vmode) {
   const isHdr = !!(res && res.hdr && assist && !res.pen);
 
   if (restart) {
-    if (spKick) restart.taker = assist || shooter;
     beats.push({ k: 'restart', rs: restart, slow: restart.type === 'penalty' });
-    if (!spKick) beats.push(firstPass(restart));
+    beats.push(firstPass(restart));
   }
   // --- 2) fauly a karty (mimo penaltu) ---
-  const cards = evts.filter((e) => (e.kind === 'yellow' || e.kind === 'red') && !(pen && e.p === pen.q));
+  const cards = evts.filter((e) => (e.kind === 'yellow' || e.kind === 'red') && !capUsed.has(e.id));
   const fouls = [...cards];
   if (!res && !pen && !off && vmode !== 'key') {
     (m.fouls || []).filter((f) => f.minute === m.minute && !(m.extra) && !cards.some((c) => c.p === f.p)).slice(0, 1).forEach((f) => fouls.push({ kind: 'foul', side: f.side, p: f.p }));
@@ -167,7 +163,7 @@ function buildPlan(W, m, evts, vmode) {
       beats.push({ k: 'win', side: S, by: inS(press.p) ? press.p : null, mode: 'tackle' });
       beats.push({ k: 'overlay', text: 'ZISK MÍČE!', sub: nick(S), tone: '#e879f9', dur: 1.2, wait: 0 });
       ps = S;
-    } else if (ps !== S && !spKick) { beats.push({ k: 'win', side: S }); ps = S; }
+    } else if (ps !== S) { beats.push({ k: 'win', side: S }); ps = S; }
     // náběhy do zón
     const runs = {};
     const sL = sgnL(shA); const aL = sgnL(asA);
@@ -179,34 +175,20 @@ function buildPlan(W, m, evts, vmode) {
       else runs[shooter] = { u: counter ? 30 : 34, l: sL * 6, urg: 0.75 };
     }
     if (asA) runs[assist] = isHdr ? { u: 30, l: aL * 26, urg: 0.7 } : { u: counter ? 18 : 25, l: aL * 13, urg: 0.65 };
-    if (!spKick) beats.push({ k: 'runs', runs });
-    const nb = spKick || counter || press ? 0 : vmode === 'key' || off ? 1 : 2;
+    beats.push({ k: 'runs', runs });
+    const nb = counter || press ? 0 : vmode === 'key' || off ? 1 : 2;
     for (let i = 0; i < nb; i++) beats.push({ k: 'pass', side: S, to: 'auto', style: 'auto', fwd: 1.0, exclude: [shooter], hold: H() });
     const big = !!(res && (res.big || res.pen)) || !!pen;
-    if (pen) {
-      beats.push({ k: 'pass', side: S, to: shooter, style: 'auto', hold: H(), big: true });
-      beats.push({ k: 'carry', id: shooter, side: S, to: { u: HL - 9, l: sL * 7 }, dur: 3, urg: 0.7, slow: true });
-      beats.push(cap({ k: 'foul', by: pen.q, side: S, pen: true, slow: true, big: true }, pen));
-      beats.push({ k: 'overlay', text: 'PENALTA!', sub: nick(S), tone: '#fbbf24', dur: 1.6, wait: 1.0, slow: true });
-      const pc = evts.find((e) => (e.kind === 'yellow' || e.kind === 'red') && e.p === pen.q);
-      if (pc) beats.push(cap({ k: 'card', id: pc.p, side: pc.side, color: pc.kind === 'yellow' ? '#facc15' : '#ef4444', red: pc.kind === 'red', slow: true }, pc));
-      beats.push({ k: 'restart', rs: { type: 'penalty', side: S, taker: shooter }, slow: true, big: true });
-      beats.push({ k: 'shot', p: shooter, side: S, result: res ? res.kind : 'goal', pen: true, slow: true, big: true, resCap: res && res.kind !== 'goal' ? res : null });
-    } else if (off) {
+    if (off) {
       if (assist) beats.push({ k: 'pass', side: S, to: assist, style: 'auto', hold: H() });
       beats.push({ k: 'pass', side: S, to: shooter, style: 'through', offside: true, hold: 0.3, slow: true, focus: true });
       beats.push(cap({ k: 'whistleOff', p: shooter, side: S, slow: true }, off));
-    } else if (spKick === 'shot') {
-      beats.push({ k: 'shot', p: shooter, side: S, result: res.kind, fk: true, ls: true, slow: true, big: true, resCap: res.kind !== 'goal' ? res : null });
-    } else if (spKick === 'short') {
-      beats.push({ k: 'pass', side: S, to: shooter, style: 'ground', hold: 0, zone: res.ls ? { u: HL - 19, l: sL * 4 } : { u: HL - 10, l: sL * 5 }, slow: true, focus: true, big });
-      beats.push({ k: 'shot', p: shooter, side: S, result: res.kind, ls: !!res.ls, slow: true, big, resCap: res.kind !== 'goal' ? res : null });
     } else if (isHdr) {
-      if (!spKick) {
+      {
         beats.push({ k: 'pass', side: S, to: assist, style: 'auto', hold: H(), zone: { u: 32, l: aL * 25 } });
         beats.push({ k: 'carry', id: assist, side: S, to: { u: HL - 11, l: aL * 26 }, dur: 2.6, urg: 0.75, slow: true, big });
       }
-      beats.push({ k: 'pass', side: S, to: shooter, style: 'cross', noTrap: true, header: true, hold: spKick ? 0 : 0.15, slow: true, focus: true, big });
+      beats.push({ k: 'pass', side: S, to: shooter, style: 'cross', noTrap: true, header: true, hold: 0.15, slow: true, focus: true, big });
       beats.push({ k: 'shot', p: shooter, side: S, result: res.kind, header: true, slow: true, big, resCap: res.kind !== 'goal' ? res : null });
     } else {
       pushChance(W, beats, { S, res, shooter, assist, counter, big, sL, aL, H });
@@ -225,11 +207,117 @@ function buildPlan(W, m, evts, vmode) {
   evts.filter((e) => e.kind === 'injury').forEach((e) => beats.push(cap({ k: 'down', id: e.p, dur: 2.2, wait: 1.3, slow: true }, e)));
   evts.filter((e) => e.kind === 'sub').forEach((e) => beats.push(cap({ k: 'overlay', text: 'STŘÍDÁNÍ', sub: (e.text || '').replace(/^Střídání \([^)]*\): /, ''), tone: '#38bdf8', dur: 1.8, wait: 1.0 }, e)));
   if (wEnd && m.minute >= 45) beats.push(cap({ k: 'halfend', text: m.minute >= 90 ? 'KONEC ZÁPASU' : 'POLOČAS', sub: `${m.score.home}:${m.score.away}`, final: m.minute >= 90 }, wEnd));
-  beats._used = capUsed;
-  return beats;
+  return finish();
 
+  function finish() {
+    if (spE && !res) {
+      evts.filter((e) => e.kind === 'injury').forEach((e) => beats.push(cap({ k: 'down', id: e.p, dur: 2.2, wait: 1.3, slow: true }, e)));
+      evts.filter((e) => e.kind === 'sub').forEach((e) => beats.push(cap({ k: 'overlay', text: 'STŘÍDÁNÍ', sub: (e.text || '').replace(/^Střídání \([^)]*\): /, ''), tone: '#38bdf8', dur: 1.8, wait: 1.0 }, e)));
+      if (wEnd && m.minute >= 45) beats.push(cap({ k: 'halfend', text: m.minute >= 90 ? 'KONEC ZÁPASU' : 'POLOČAS', sub: `${m.score.home}:${m.score.away}`, final: m.minute >= 90 }, wEnd));
+    }
+    beats._used = capUsed;
+    return beats;
+  }
   function firstPass(rs) { return firstPassFor(W, rs); }
 }
+
+/* =================== standardky =================== */
+// dohraje, co zbylo z minulé minuty (aut, výkop…); vrací stranu, která má míč
+function openPlay(W, beats, S) {
+  const o = ownerA(W); let rs = null;
+  if (W.next) { rs = { ...W.next }; W.next = null; if (!rs.side) rs.side = S; } else if (o && o.slot === 'BR' && W.bi.held) rs = { type: 'gk', side: o.side };
+  if (rs) { beats.push({ k: 'restart', rs }, firstPassFor(W, rs)); return rs.side; }
+  if (!o && !W.poss) { beats.push({ k: 'collect', side: S }); return S; }
+  return o ? o.side : W.poss;
+}
+/* Co standardce předchází: faul na konkrétním hráči, nebo centr sražený za branku. */
+function leadBeats(W, beats, kind, S, lead, capE) {
+  const ok = (id, sd) => id && W.A[id] && W.A[id].side === sd && !W.A[id].leaving;
+  W.spSpot = null; W.foulSpot = null;
+  if (openPlay(W, beats, S) !== S) beats.push({ k: 'win', side: S });
+  const z = lead.z || 1;
+  if (kind === 'corner') {
+    beats.push({ k: 'pass', side: S, to: 'auto', style: 'auto', fwd: 1, hold: 0.4 });
+    beats.push({ k: 'carry', id: 'owner', side: S, to: { u: HL - 12, l: z * 22 }, dur: 3, urg: 0.8, slow: true });
+    beats.push({ k: 'deflect', side: S, slow: true });
+    beats.push({ k: 'overlay', text: 'ROH', sub: W.m.teams[S].nick, tone: '#fbbf24', dur: 1.4, wait: 0.5, slow: true });
+    return;
+  }
+  const on = ok(lead.on, S) ? lead.on : (nearestOf(W, S, toW(S, HL - 20, z * 8), (a) => a.slot !== 'BR') || { P: {} }).P.id;
+  const by = ok(lead.by, other(S)) ? lead.by : null; const pen = kind === 'pen';
+  beats.push({ k: 'pass', side: S, to: on, style: 'auto', hold: 0.4, chaser: by });
+  beats.push({ k: 'carry', id: on, side: S, to: pen ? { u: HL - 11, l: z * 6 } : { u: HL - 24, l: z * 8 }, dur: 5, urg: 0.75, slow: true, chaser: by });
+  const f = { k: 'foul', by, on, side: S, pen, danger: !pen, slow: true, big: true };
+  if (capE) f.cap = capE;
+  beats.push(f);
+  beats.push({ k: 'overlay', text: pen ? 'PENALTA!' : 'PŘÍMÝ KOP', sub: W.m.teams[S].nick, tone: '#fbbf24', dur: 1.8, wait: 0.9, slow: true });
+}
+const spRestart = (kind, side, x) => ({ type: kind === 'pen' ? 'penalty' : kind === 'fk' ? 'free' : 'corner', at: 'sp', side, ...x });
+/* Hra čeká na trenéra: přehraje faul nebo roh, zavolá onAsk a hráči se zatím staví. */
+export function startAsk(W) {
+  const A = W.m.spAsk; const beats = []; W.runs = {};
+  leadBeats(W, beats, A.kind, A.side, A.lead || {});
+  beats.push({ k: 'ask' }, { k: 'restart', rs: spRestart(A.kind, A.side, { taker: A.lead && A.lead.tk, kind: 'shot' }), slow: true, max: 60 });
+  W.lead = { kind: A.kind, side: A.side };
+  W.plan = { beats, i: 0, tk: W.tk, t0: W.S.t, evts: [] };
+  W.S.done = false;
+  W.log({ e: 'ask', kind: A.kind, side: A.side });
+}
+/* Standardka podle události z enginu. Vrací true, když padl gól. */
+function setPiecePlan(W, m, evts, beats, spE, pen, cap) {
+  const S = spE.side; const os = other(S); const kind = pen ? 'pen' : spE.sp; const lead = spE.lead || {};
+  const led = W.lead && W.lead.kind === kind && W.lead.side === S; W.lead = null;
+  const ok = (id) => !!(id && W.A[id] && W.A[id].side === S && !W.A[id].leaving);
+  if (!led) leadBeats(W, beats, kind, S, lead, pen || null);
+  const shots = evts.filter((e) => SHOT_KINDS.includes(e.kind) && e.side === S && (pen ? e.pen : e.sp));
+  let r = shots[0] || null;
+  const rebound = shots[1] || null; // dorážka: první míč obrana odvrátí na hranici vápna
+  const tk = ok(pen ? (r && r.p) : spE.tk) ? (pen ? r.p : spE.tk) : null;
+  const shooter = r && ok(r.p) ? r.p : null;
+  const ls = !!(r && r.ls); const direct = kind === 'fk' && r && !r.a && !rebound; const short = spE.dv === 'kratce';
+  const zone = spE.spz || 'zadni';
+  const rs = spRestart(kind, S, { taker: tk || undefined, kind: kind === 'fk' ? (direct ? 'shot' : ls ? 'short' : 'cross') : undefined, short: kind === 'corner' && short, tgt: shooter && shooter !== tk ? shooter : null, zone });
+  const rb = { k: 'restart', rs, slow: true, big: !!pen };
+  if (pen && led) cap(rb, pen);
+  beats.push(rb);
+  const shot = (x) => ({ k: 'shot', p: shooter, side: S, result: r.kind, slow: true, big: true, resCap: r.kind !== 'goal' ? r : null, ...x });
+  const helper = () => beats.push({ k: 'pass', side: S, to: 'auto', style: 'ground', maxD: 18, fwd: -0.3, exclude: shooter ? [shooter] : [], hold: 0, slow: true });
+  if (pen) {
+    if (r) beats.push(shot({ p: shooter || tk, pen: true, aimDir: r.pdir || null, aimHigh: !!r.phigh, dive: r.pdive || null }));
+  } else if (!r || rebound) { // obrana odvrátí, nebo brankář sebere
+    if (short) helper();
+    const E = r || spE;
+    beats.push({ k: 'deliver', side: S, zone, fast: spE.dv === 'prudky', low: spE.dv === 'zeme', out: spE.spx || 'clear', who: spE.clr || null, edge: !!rebound, slow: true, endCap: E });
+    cap({}, E);
+    if (rebound && ok(rebound.p)) { r = rebound; beats.push({ k: 'shot', p: r.p, side: S, result: r.kind, ls: true, slow: true, big: true, resCap: r.kind !== 'goal' ? r : null }); } else r = null;
+  } else if (direct) beats.push(shot({ fk: true, ls: true, aim: r.aim || 'kolem' }));
+  else if (r.hdr) {
+    beats.push({ k: 'pass', side: S, to: shooter, style: 'cross', noTrap: true, header: true, hold: 0, spZone: zone, fast: spE.dv === 'prudky', slow: true, focus: true, big: true });
+    beats.push(shot({ header: true }));
+  } else {
+    if (short && kind === 'corner') helper();
+    beats.push({ k: 'pass', side: S, to: shooter, style: 'ground', hold: 0.1, spZone: kind === 'fk' && ls ? 'vedle' : zone, slow: true, focus: true, big: true });
+    beats.push(shot({ ls }));
+  }
+  if (r && r.kind !== 'goal') cap({}, r);
+  if (r && r.kind === 'goal') {
+    const gl = (m.goals || []).filter((g) => (g.tick ?? g.minute) === mTick(m) && g.side === S).slice(-1)[0];
+    beats.push(cap({ k: 'celebrate', side: S, id: r.p, dur: 3.4, slow: true, text: 'GÓÓÓL!', sub: gl ? `${gl.name}${gl.pen ? ' (pen.)' : ''}, ${m.score.home}:${m.score.away}` : `${m.score.home}:${m.score.away}`, tone: m.teams[S].isUser ? '#34d399' : '#fb7185' }, r));
+    return true;
+  }
+  if (r && (r.kind === 'save' || r.kind === 'post')) beats.push({ k: 'collect', side: os, after: true });
+  else if (r) beats.push({ k: 'wait', dur: 0.8, untilOut: true });
+  return false;
+}
+// cíl míče ze standardky v týmových souřadnicích; s = strana, ze které se kope
+export function spZoneUL(zone, s) {
+  return { predni: { u: HL - 5.2, l: s * 4.6 }, stred: { u: HL - 5.4, l: 0 }, zadni: { u: HL - 5.6, l: -s * 5 }, penalta: { u: HL - 11, l: 0 }, hranice: { u: HL - 19, l: 0 } }[zone] || { u: HL - 7, l: 0 };
+}
+const spAim = (W, side, zone) => {
+  const B = W.S.ball; const q = W.setpiece || W.spSpot || B; const d = dirOf(side); const s = Math.sign(q.z * d) || 1;
+  if (zone === 'vedle') return toW(side, q.x * d - 1, q.z * d - s * 4.5);
+  const p = spZoneUL(zone, s); return toW(side, p.u, p.l);
+};
 function firstPassFor(W, rs) {
   const R = W.rng;
   {
@@ -319,7 +407,7 @@ export function runPlan(W, h) {
   if (W.bi.out && W.next && pl.i < pl.beats.length && !pl.outSeen && (pl.recov || 0) < 3) {
     pl.outSeen = true;
     const b = pl.beats[pl.i];
-    const expects = (b.k === 'shot' && b.st) || b.k === 'out' || (b.k === 'wait' && b.untilOut) || b.k === 'halfend' || b.k === 'celebrate';
+    const expects = (b.k === 'shot' && b.st) || b.k === 'out' || b.k === 'deflect' || (b.k === 'deliver' && b.st) || (b.k === 'wait' && b.untilOut) || b.k === 'halfend' || b.k === 'celebrate';
     const later = pl.beats.slice(pl.i + 1).some((x) => ['pass', 'carry', 'shot', 'win', 'foul'].includes(x.k)) && !pl.beats.slice(0, pl.i).some((x) => x.k === 'shot');
     if (!expects && later) {
       // míč nečekaně opustil hřiště: dohrát standardkou a pokračovat ve scénáři
@@ -351,6 +439,7 @@ export function runPlan(W, h) {
       if (fn && fn.start) fn.start(W, b);
     }
     W.slowNow = !!b.slow;
+    if (b.chaser && W.A[b.chaser] && S.ball.owner !== b.chaser) { const c = W.A[b.chaser]; setO(W, b.chaser, S.ball.x - c.d * 5, S.ball.z, 0.85); } // faulující se drží poblíž
     if (b.high && !(b.beat && b.st)) W.high = { side: other(b.side), until: S.t + 0.2 };
     const fn = BEATS[b.k];
     let done = fn ? fn.update(W, b, h) : true;
@@ -365,12 +454,17 @@ export function runPlan(W, h) {
     W.log({ e: 'phaseEnd', dur: S.t - pl.t0 });
   }
 }
-const MAXT = { restart: 26, pass: 13, shot: 7, win: 11, foul: 10, collect: 8, carry: 8, out: 7, celebrate: 6 };
+const MAXT = { deflect: 9, deliver: 9, ask: 1, restart: 26, pass: 13, shot: 11, win: 11, foul: 12, collect: 8, carry: 8, out: 7, celebrate: 6 };
 
 const setO = (W, id, x, z, urg = 1, face) => { if (id && W.A[id]) W.ovr[id] = { x, z, urg, ...(face !== undefined ? { face } : {}) }; };
 
 function restartSpot(W, rs) {
   if (rs.type === 'kickoff') return { x: 0, z: 0 };
+  if (rs.at === 'sp' && rs.type !== 'penalty') {
+    const d = dirOf(rs.side);
+    if (rs.type === 'corner') { const q = W.spSpot || { z: rs.z || 1 }; return { x: d * (HL - 0.3), z: Math.sign(q.z || 1) * (HW - 0.3) }; }
+    const q = W.foulSpot || { x: d * (HL - 24), z: 7 }; W.spSpot = { x: d * clamp(q.x * d, HL - 30, HL - 18), z: clamp(q.z, -22, 22) }; return W.spSpot;
+  }
   if (rs.type === 'penalty') return { x: dirOf(rs.side) * (HL - PEN_D), z: 0 };
   if (rs.at === 'foul' && W.foulSpot) return { x: clamp(W.foulSpot.x, -HL + 1, HL - 1), z: clamp(W.foulSpot.z, -HW + 1, HW - 1) };
   if (rs.type === 'throw') return { x: clamp(rs.x, -HL + 2, HL - 2), z: Math.sign(rs.z || 1) * HW };
@@ -394,6 +488,7 @@ function pickTaker(W, rs, spot) {
   return n ? n.P.id : list[0] && list[0].P.id;
 }
 
+const nearestThree = (W, side, p) => agentsOf(W, side).filter((a) => a.slot !== 'BR' && !(W.setpiece && W.setpiece.taker === a.P.id)).sort((a, b) => dist(a.P, p) - dist(b.P, p)).slice(0, 3);
 const BEATS = {
   setup: {
     start(W, b) { W.setpiece = { ...b.sp }; W.poss = null; W.bi.noCollect = true; },
@@ -458,7 +553,7 @@ const BEATS = {
       b.taker = pickTaker(W, rs, b.spot);
       let partner = null;
       if (rs.type === 'kickoff') { const pa = agentsOf(W, rs.side).filter((a) => a.slot !== 'BR' && a.P.id !== b.taker).sort((p, q) => q.depth - p.depth)[0]; partner = pa && pa.P.id; }
-      W.setpiece = { type: rs.type, kind: rs.kind, side: rs.side, x: b.spot.x, z: b.spot.z, taker: b.taker, partner };
+      W.setpiece = { type: rs.type, kind: rs.kind, short: !!rs.short, tgt: rs.tgt || null, zone: rs.zone || null, side: rs.side, x: b.spot.x, z: b.spot.z, taker: b.taker, partner };
       W.poss = rs.side; S.attack = rs.side;
       W.bi.noCollect = true; W.bi.target = null; W.bi.placed = false; W.bi.noTrap = false;
       b.phase = 'fetch';
@@ -481,7 +576,7 @@ const BEATS = {
           if (B.owner === b.taker) { b.relay = false; return false; }
           if (!B.owner && !bi.target) bi.target = b.taker;
           if (B.owner && B.owner !== b.taker) b.relay = false;
-          setO(W, b.taker, bi.dest ? bi.dest.x : spot.x, bi.dest ? bi.dest.z : spot.z, 0.9);
+          { const stopped = hyp(B.vx, B.vz) < 2; setO(W, b.taker, stopped ? B.x : bi.dest ? bi.dest.x : spot.x, stopped ? B.z : bi.dest ? bi.dest.z : spot.z, 0.9); }
           return false;
         }
         const fid = B.owner === b.taker ? b.taker : b.fetcher;
@@ -563,14 +658,16 @@ const BEATS = {
           const ou = o.P.x * o.d;
           if (!placed && ou < HL - 24 && el < 7) { const p = toW(b.side, HL - 12, (Math.sign(o.P.z * o.d) || 1) * 24); setO(W, oid, p.x, p.z, 0.8); return false; }
           const ru = r.P.x * r.d;
-          if (ru < HL - 15 && el < 10) { setO(W, rid, ...Object.values(toW(b.side, HL - 10, clamp(r.P.z * r.d, -6, 6))), 0.95); return false; }
+          if (b.spZone && b.P === undefined) b.P = spAim(W, b.side, b.spZone);
+          if (b.spZone && dist(r.P, b.P) > 9 && el < 5) { setO(W, rid, b.P.x - r.d * 4, b.P.z, 0.9); return false; }
+          if (!b.spZone && ru < HL - 15 && el < 10) { setO(W, rid, ...Object.values(toW(b.side, HL - 10, clamp(r.P.z * r.d, -6, 6))), 0.95); return false; }
         }
         if (style === 'through' && d > 30) style = d > 34 ? 'lofted' : 'ground';
-        const aim = b.header ? toW(b.side, HL - 7.5, clamp(r.P.z * r.d, -5, 5)) : b.zone && d < 34 ? toW(b.side, b.zone.u, b.zone.l) : null;
+        const aim = b.spZone ? (b.P || (b.P = spAim(W, b.side, b.spZone))) : b.header ? toW(b.side, HL - 7.5, clamp(r.P.z * r.d, -5, 5)) : b.zone && d < 34 ? toW(b.side, b.zone.u, b.zone.l) : null;
         const behind = b.beat && b.zone && b.style === 'through'; const goal = behind && toW(b.side, HL - 8, b.zone.l * 0.5);
         if (b.lob === undefined) b.lob = W.rng() < 0.5; // po zemi, nebo vzduchem přes obranu
         if (behind) style = b.lob && d > 12 ? 'lofted' : 'through';
-        const plan = (W2) => (behind ? planBehind(W2, rid, style, goal) : planPass(W2, rid, style, aim));
+        const plan = (W2) => (behind ? planBehind(W2, rid, style, goal) : planPass(W2, rid, style, aim, b.spZone && b.header ? { fast: b.fast } : undefined));
         const pl0 = plan(W);
         if (placed) {
           const a0 = ang(B.x, B.z, pl0.P.x, pl0.P.z);
@@ -618,9 +715,79 @@ const BEATS = {
       return S.t > bi.arriveT + 2.5 && !bi.target && hyp(B.vx, B.vz) < 0.5;
     },
   },
+  ask: { update(W) { W.askDone = true; return true; } },
+  // centr sražený obráncem za branku
+  deflect: {
+    update(W, b) {
+      const S = W.S; const B = S.ball; const bi = W.bi; const d = dirOf(b.side);
+      if (bi.out) { if (bi.out.type === 'goalline') W.spSpot = { x: d * HL, z: bi.out.z || B.z }; W.next = null; return true; }
+      if (b.st === 'kick') { if (!W.kick) b.st = 'fly'; return false; }
+      if (b.st === 'fly') {
+        const f = W.A[b.by];
+        if (f && !b.hit) {
+          setO(W, b.by, B.x + B.vx * 0.1, B.z + B.vz * 0.1, 1);
+          if (dist(f.P, B) < 1.5 || S.t - b.t1 > 0.7) {
+            b.hit = true; const s = Math.sign(B.z) || 1; const gx = d * (HL + 2);
+            f.P.action = { type: 'tackle', t0: S.t, dur: 0.5, dir: ang(f.P.x, f.P.z, B.x, B.z), foot: 'R', side: null, high: false };
+            const tx = gx - B.x; const tz = clamp(B.z * 0.85, -26, 26) - B.z + s * 1.5; const D = hyp(tx, tz) || 1;
+            { const sp = Math.max(11, Math.sqrt(2 * DEC_ * D) + 5); B.vx = (tx / D) * sp; B.vz = (tz / D) * sp; } B.vy = 2.6; bi.lastTouch = b.by; bi.lastSide = other(b.side); bi.noCollect = true; bi.noGoal = true; bi.target = null;
+            W.log({ e: 'deflect', by: b.by, side: b.side });
+          }
+        }
+        return false;
+      }
+      const o = ownerA(W);
+      if (!o || o.side !== b.side) { if (!o && !W.kick && !bi.target) { const n = nearestOf(W, b.side, B); if (n) { bi.target = n.P.id; bi.noCollect = false; } } return S.t - b._t0 > 6; }
+      const f = nearestOf(W, other(b.side), o.P, (a) => a.slot !== 'BR'); if (!f) return true;
+      b.by = f.P.id; const inU = o.P.x * d > HL - 22;
+      setO(W, b.by, o.P.x + d * 2, o.P.z - Math.sign(o.P.z || 1) * 1, 1);
+      if (!inU) { const p = toW(b.side, HL - 11, (Math.sign(o.P.z * d) || 1) * 21); setO(W, o.P.id, p.x, p.z, 0.8); if (S.t - b._t0 < 5) return false; }
+      if (dist(f.P, o.P) > 3.2 && S.t - b._t0 < 4) return false;
+      const T = { x: f.P.x, z: f.P.z }; b.t1 = S.t + 0.2; b.st = 'kick';
+      W.startKick({ by: o.P.id, type: 'cross', wind: 0.2, dir: ang(B.x, B.z, T.x, T.z), solve: (W2) => ({ ...groundKick(W2.S.ball.x, W2.S.ball.z, W2.A[b.by] ? W2.A[b.by].P.x : T.x, W2.A[b.by] ? W2.A[b.by].P.z : T.z, 12), kind: 'cross', noCollect: true }) });
+      return false;
+    },
+  },
+  // standardka bez zakončení: obránce odvrátí, nebo brankář sebere
+  deliver: {
+    update(W, b) {
+      const S = W.S; const B = S.ball; const bi = W.bi; const os = other(b.side);
+      if (b.st === 'end') return S.t - b.t2 > 0.9;
+      if (!b.st) {
+        const placed = !B.owner && W.setpiece && !bi.place && dist(B, W.setpiece) < 0.4; const oid = B.owner || (placed && W.setpiece.taker);
+        if (!oid || !W.A[oid]) { if (!W.kick && !bi.target && !bi.out) { const n = nearestOf(W, b.side, B); if (n) { bi.target = n.P.id; bi.noCollect = false; } } return false; }
+        if (W.A[oid].side !== b.side) return true;
+        if (!b.P) b.P = spAim(W, b.side, b.zone);
+        const P = b.P; const g = gkOf(W, os);
+        if (b.out === 'caught') b.who = g ? g.P.id : null;
+        if (!b.who || !W.A[b.who] || W.A[b.who].side !== os || W.A[b.who].leaving) { const n = nearestOf(W, os, P, (a) => a.slot !== 'BR'); b.who = n && n.P.id; }
+        if (placed) { const a0 = ang(B.x, B.z, P.x, P.z); setO(W, oid, B.x - Math.cos(a0) * 0.45, B.z - Math.sin(a0) * 0.45, 0.55, a0); if (dist(W.A[oid].P, B) > 0.75) return false; } else if (S.t - W.ownT < 0.35) return false;
+        const d = dist(B, P); const T = b.low ? null : clamp(d / (b.fast ? 21 : 16), 0.8, 2.1);
+        W.startKick({ by: oid, type: 'cross', wind: 0.2, high: !b.low, dir: ang(B.x, B.z, P.x, P.z), restart: W.setpiece ? W.setpiece.type : null,
+          solve: (W2) => { const B2 = W2.S.ball; const v = b.low ? groundKick(B2.x, B2.z, P.x, P.z, 9) : airKick(B2.x, B2.y, B2.z, P.x, b.out === 'caught' ? 2.1 : 1.9, P.z, T); b.at = W2.S.t + v.T; return { ...v, kind: 'cross', noCollect: true }; } });
+        b.st = 'fly'; S.focus = { id: b.who, side: os, until: S.t + 2.5 };
+        return false;
+      }
+      const w = W.A[b.who]; if (!w) return true;
+      setO(W, b.who, b.P.x, b.P.z, 1);
+      nearestThree(W, b.side, b.P).forEach((a, i) => setO(W, a.P.id, b.P.x - a.d * (0.9 + i * 0.5), b.P.z + (i - 1) * 1.1, 0.95));
+      if (W.kick || !b.at) return false;
+      if (!b.jump && S.t > b.at - 0.3) { b.jump = true; w.P.action = { type: b.out === 'caught' ? 'catch' : b.low ? 'tackle' : 'header', t0: S.t, dur: 0.75, dir: ang(w.P.x, w.P.z, B.x, B.z), foot: 'R', side: null, high: true }; }
+      if (S.t < b.at) return false;
+      if (b.endCap) S.caption = capOf(b.endCap);
+      if (b.out === 'caught') { if (dist(w.P, B) > 3 && S.t < b.at + 0.5) return false; W.receive(b.who, 'hands'); } else {
+        const back = w.d; const sz = Math.sign(B.z) || W.rng.sign();
+        B.vx = back * (b.edge ? 7 : W.rng.range(11, 15)); B.vz = b.edge ? -B.z * 0.4 : sz * W.rng.range(2, 8); B.vy = b.edge ? 3.2 : W.rng.range(5, 7);
+        bi.lastTouch = b.who; bi.lastSide = os; bi.noCollect = false; bi.target = null; bi.noGoal = true; W.poss = null;
+      }
+      W.log({ e: 'deliver', out: b.out, who: b.who, side: b.side, zone: b.zone, d: dist(w.P, B) });
+      b.st = 'end'; b.t2 = S.t; return false;
+    },
+  },
   carry: {
     update(W, b) {
       const B = W.S.ball;
+      if (b.id === 'owner') { const o = ownerA(W); if (!o || o.side !== b.side) return W.S.t - b._t0 > 2; b.id = o.P.id; }
       const a = W.A[b.id];
       if (!a) return true;
       if (B.owner !== b.id) return W.S.t - b._t0 > 1.5 || (B.owner && W.A[B.owner].side !== a.side);
@@ -744,28 +911,34 @@ const BEATS = {
     update(W, b) {
       const S = W.S; const B = S.ball; const bi = W.bi;
       if (W.setpiece) return false;
-      if (b.whistle) { W.poss = b.side; return S.t - b.whistle > 0.7; }
+      if (b.whistle) { W.poss = b.side; return S.t - b.whistle > (b.pen || b.danger ? 1.3 : 0.9); }
       const o = B.owner ? W.A[B.owner] : null;
       if (!o) {
         if (W.kick || bi.target || bi.out || bi.inNet) return false;
         const n = nearestOf(W, b.side, B); if (n) { bi.target = n.P.id; bi.noCollect = false; }
         return false;
       }
-      if (o.side !== b.side) return S.t - b._t0 > 5; // nemá ho fauloavný tým
+      if (o.side !== b.side) return S.t - b._t0 > 5; // nemá ho faulovaný tým
+      const late = S.t - b._t0 > 7;
       let f = W.A[b.by];
       if (!f || f.leaving) { f = nearestOf(W, other(b.side), o.P, (a) => a.slot !== 'BR'); if (!f) return true; b.by = f.P.id; }
       const dd = Math.min(dist(f.P, o.P) - 0.3, dist(f.P, B));
       setO(W, f.P.id, B.x + o.P.vx * 0.5, B.z + o.P.vz * 0.5, 1);
       if (dd > 10) setO(W, o.P.id, o.P.x + (f.P.x - o.P.x) * 0.15, o.P.z + (f.P.z - o.P.z) * 0.15, 0.32);
+      else if (!b.pen && !b.danger && o.P.x * o.d > 14) setO(W, o.P.id, o.P.x - o.d * 5, o.P.z, 0.5); // obyčejný faul ne před vápnem, tam patří jen nebezpečné standardky
       else if (!b.pen) setO(W, o.P.id, o.P.x + Math.cos(o.P.heading), o.P.z + Math.sin(o.P.heading), 0.25);
-      if (!b.act && dd < 1.3) {
-        const slide = dd > 0.9 || W.rng() < 0.4;
+      if (!b.act && late && dd > 1.3) { const n = nearestOf(W, other(b.side), o.P, (a) => a.slot !== 'BR'); if (n) { b.by = n.P.id; f = n; } }
+      if (!b.act && (dd < 1.3 || S.t - b._t0 > 10)) {
+        const slide = !!b.pen || !!b.danger || dd > 0.9 || W.rng() < 0.5;
         b.act = S.t;
         f.P.action = { type: slide ? 'slide' : 'tackle', t0: S.t, dur: slide ? 0.9 : 0.55, dir: ang(f.P.x, f.P.z, o.P.x, o.P.z), foot: f.P.ft === 'L' ? 'L' : 'R', side: null, high: false };
       }
       if (b.act && S.t - b.act > 0.25) {
         W.foulSpot = { x: o.P.x, z: o.P.z };
-        o.down = S.t + 1.4;
+        o.down = S.t + 2.6; f.down = S.t + 0.8;
+        o.P.action = { type: 'fall', t0: S.t, dur: 2.6, dir: o.P.heading, foot: null, side: null, high: false };
+        S.focus = { id: o.P.id, side: o.side, until: S.t + 2.2 };
+        if (!b.pen && !b.danger) S.overlay = { text: 'FAUL', sub: `${f.P.name} na hráče ${o.P.name}`, tone: '#fbbf24', until: S.t + 1.5 };
         B.owner = null; bi.held = null; B.vx = o.P.vx * 0.4; B.vz = o.P.vz * 0.4; bi.noCollect = true; bi.target = null;
         W.poss = b.side;
         b.whistle = S.t;
@@ -799,6 +972,12 @@ const BEATS = {
         }
         if (B.owner !== b.p) {
           if (!B.owner && !W.kick && !bi.out && !bi.inNet && bi.target !== b.p) { bi.target = b.p; bi.noTrap = false; bi.noCollect = false; bi.dest = null; }
+          const ow = B.owner && W.A[B.owner]; // přihrávka k střelci nedošla: dojde si pro míč sám
+          if (ow && S.t - b._t0 > 0.8 && ow.slot !== 'BR') {
+            setO(W, b.p, B.x, B.z, 1); setO(W, B.owner, ow.P.x, ow.P.z, 0.15);
+            if (dist(sh.P, ow.P) < 1.3) { if (ow.side !== b.side) sh.P.action = { type: 'tackle', t0: S.t, dur: 0.5, dir: ang(sh.P.x, sh.P.z, B.x, B.z), foot: 'R', side: null, high: false }; W.receive(b.p); }
+          }
+          if (!B.owner && !W.kick && bi.target === b.p && hyp(B.vx, B.vz) < 2) setO(W, b.p, B.x, B.z, 1);
           return false;
         }
         if (S.t - W.ownT < (b.ls ? 0.35 : 0.25)) return false;
@@ -898,7 +1077,6 @@ function releaseShot(W, b, sh, header) {
     zt = sgn * R.range(1.9, 3.25);
     if (Math.abs(zt - gz) < 2.3) { sgn = -sgn; zt = sgn * R.range(2.2, 3.25); }
     yt = header ? R.range(0.15, 1.1) : R() < 0.3 ? R.range(1.6, 2.15) : R.range(0.15, 1.2);
-    if (b.fk) yt = R.range(1.5, 2.15); // přes zeď
     if (b.pen) { zt = R.sign() * R.range(1.6, 3.15); yt = R.range(0.2, 1.7); if (Math.abs(zt - gz) < 1.5) zt = -zt; }
   } else if (res === 'save') {
     zt = clamp(gz + R.range(-1.9, 1.9), -GOAL_HW + 0.35, GOAL_HW - 0.35);
@@ -906,12 +1084,30 @@ function releaseShot(W, b, sh, header) {
   } else if (res === 'post') {
     if (R() < 0.7) { zt = R.sign() * (GOAL_HW - 0.02); yt = R.range(0.3, 2.1); } else { zt = R.range(-2.8, 2.8); yt = GOAL_H - 0.02; }
   } else {
-    if (R() < 0.55 || header) { zt = R.sign() * R.range(4.3, 7.5); yt = R.range(0.2, header ? 1.2 : 1.8); } else { zt = R.range(-3, 3); yt = R.range(2.8, 4.0); }
+    if (R() < 0.55 || header || hyp(gx - B.x, B.z) < 9) { zt = R.sign() * R.range(4.3, 7.5); yt = R.range(0.2, header ? 1.2 : 1.8); } else { zt = R.range(-3, 3); yt = R.range(2.8, 4.0); }
+  }
+  // trenérova volba: kam letí přímý kop nebo penalta
+  const near = Math.sign(B.z) || 1; const zd = (k) => (k === 'R' ? d : k === 'L' ? -d : 0); // strany z pohledu střelce
+  if (b.fk) {
+    const A = { kolem: [near * R.range(2.4, 3), R.range(0.8, 1.6)], pres: [near * R.range(1.4, 2.7), R.range(1.85, 2.2)], pod: [near * R.range(0.8, 2.4), 0.1], brankar: [-near * R.range(2.1, 2.9), R.range(0.7, 1.8)] }[b.aim] || [near * 2.6, 1.6];
+    [zt, yt] = A;
+    if (res === 'miss') { if (b.aim === 'pres') yt = R.range(2.95, 3.7); else zt = Math.sign(zt) * R.range(4.3, 5.4); }
+    if (res === 'save') zt = gz + clamp(zt - gz, -2, 2);
+    if (res === 'post') { zt = Math.sign(zt) * (GOAL_HW - 0.02); yt = Math.max(0.4, Math.min(yt, 2)); }
+    (W.wall || []).forEach((id) => { const a = W.A[id]; if (a) a.P.action = { type: 'header', t0: S.t + 0.1, dur: 0.75, dir: a.P.heading, foot: null, side: null, high: true }; });
+  }
+  if (b.pen && b.aimDir) {
+    const c = b.aimDir === 'C';
+    zt = c ? R.range(-0.35, 0.35) : zd(b.aimDir) * R.range(2.1, 3.05); yt = b.aimHigh && !c ? R.range(1.5, 2.1) : R.range(0.15, 0.7);
+    if (res === 'miss') { if (b.aimHigh || c) yt = R.range(2.9, 3.8); else zt = zd(b.aimDir) * R.range(4.1, 5.2); }
+    if (res === 'save' && !c) zt = zd(b.aimDir) * R.range(1.6, 2.4);
   }
   const V = header ? R.range(13, 17) : b.fk ? R.range(19.5, 21.5) : b.pen ? R.range(21, 26) : b.ls ? R.range(27, 31.5) : R.range(25, 30);
   const D = hyp(gx - B.x, zt - B.z);
   const T = D / (V * 0.985);
-  const v = airKick(B.x, y0, B.z, gx, yt, zt, T);
+  const low = b.fk && b.aim === 'pod';
+  const v = low ? groundKick(B.x, B.z, gx + d, zt, 13) : airKick(B.x, y0, B.z, gx, yt, zt, T);
+  if (b.fk && b.aim === 'kolem') { const c = -near * 7; v.vz -= 0.5 * c * T; bi.curl = { az: c, until: S.t + T }; } // zatočený míč
   bi.noGoal = res !== 'goal'; bi.noCollect = true; bi.target = null; bi.noTrap = false; bi.out = null; bi.inNet = 0;
   // brankář / tyč
   W.dive = null;
@@ -932,7 +1128,7 @@ function releaseShot(W, b, sh, header) {
     const xp = d * Math.min(d * xp0, HL - 0.35);
     const useX = d * B.x < d * xp - 0.5 ? xp : gx - d * 0.4;
     const tc = (useX - B.x) / v.vx;
-    const C = airAt({ x: B.x, y: y0, z: B.z }, v, tc);
+    const C = airAt({ x: B.x, y: y0, z: B.z }, v, tc); if (low) C.y = 0.1; if (bi.curl && bi.curl.until > S.t) C.z += 0.5 * bi.curl.az * tc * tc;
     const lat = C.z - gz; const sg = Math.sign(lat) || 1;
     const facing = Math.atan2(0, -d);
     const leftZ = Math.sin(facing + Math.PI / 2);
@@ -942,7 +1138,7 @@ function releaseShot(W, b, sh, header) {
       const bodyZ = C.z - sg * Math.min(0.85, Math.abs(lat));
       W.dive = { id: g.P.id, at: S.t + 0.1, x: useX, z: bodyZ, type: catchIt ? 'catch' : 'dive', side: catchIt ? null : sideLR, high: C.y > 1.3 };
       const grab = catchIt ? R() < 0.85 : R() < 0.3;
-      const corner = !grab && R() < 0.4;
+      const corner = false; // rohy rozhoduje engine, aby u každého našeho rohu šlo vybírat
       bi.plane = { x: useX, fn: (W2, hit) => {
         const B2 = W2.S.ball; const bi2 = W2.bi;
         B2.x = hit.x; B2.y = hit.y; B2.z = hit.z;
@@ -961,6 +1157,9 @@ function releaseShot(W, b, sh, header) {
       W.dive = { id: g.P.id, at: S.t + 0.18, x: useX, z: gz + sg * Math.min(Math.max(0, Math.abs(lat) - 1.6), 1.1), type: 'dive', side: sideLR, high: C.y > 1.3 };
     }
   }
+  if (g && b.pen && b.dive && W.dive && b.dive !== b.aimDir) { // brankář šel jinam
+    const z = zd(b.dive); W.dive = b.dive === 'C' ? { id: g.P.id, at: S.t + 0.3, x: g.P.x, z: gz, type: 'catch', side: null, high: false } : { ...W.dive, at: S.t + 0.1, z: gz + z * 2, type: 'dive', side: z * Math.sin(Math.atan2(0, -d) + Math.PI / 2) > 0 ? 'L' : 'R' };
+  }
   if (header) {
     sh.P.action = sh.P.action && sh.P.action.type === 'header' ? sh.P.action : { type: 'header', t0: S.t, dur: 0.6, dir: Math.atan2(v.vz, v.vx), foot: null, side: null, high: true };
     B.owner = null; B.vx = v.vx; B.vy = v.vy; B.vz = v.vz; B.kind = 'header';
@@ -968,7 +1167,7 @@ function releaseShot(W, b, sh, header) {
     W.poss = null;
     W.log({ e: 'kick', kind: 'header', by: sh.P.id, side: sh.side, speed: v.speed, x: B.x, z: B.z, headDist: hyp(B.x - sh.P.x, B.z - sh.P.z), y: B.y });
   }
-  W.log({ e: 'shot', by: sh.P.id, side: sh.side, result: res, header, pen: !!b.pen, ls: !!b.ls, speed: v.speed, T, zt, yt, dist: hyp(gx - B.x, B.z) });
+  W.log({ e: 'shot', by: sh.P.id, side: sh.side, result: res, header, pen: !!b.pen, fk: !!b.fk, aim: b.aim || null, dir: b.aimDir || null, dive: b.dive || null, near, d, gkz: W.dive ? W.dive.z : null, ls: !!b.ls, speed: v.speed, T, zt, yt, dist: hyp(gx - B.x, B.z) });
   W.poss = null;
   return { ...v, kind: 'shot', noCollect: true, noGoal: res !== 'goal', T };
 }

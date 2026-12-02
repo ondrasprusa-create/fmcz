@@ -14,7 +14,7 @@ import { createAudioDirector } from './audioDirector.js';
 const CAM_MODES = new Set(['tv', 'close', 'tactical', 'goal']);
 
 
-export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone, cam, onError, onHud, frozen, slow, deps }) {
+export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone, onAsk, cam, onError, onHud, frozen, slow, deps }) {
   const mountRef = useRef(null);
   const labelRef = useRef(null);
   const cardRef = useRef(null);
@@ -36,7 +36,7 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
   matchRef.current = match;
   // stejný objekt ctl pro celou dobu (simulace si do něj smí zapsat např. speed při autozpomalení)
   if (!ctlRef.current) ctlRef.current = {};
-  Object.assign(ctlRef.current, { running, speed, vmode, done: onPhaseDone, onHud, frozen, slow });
+  Object.assign(ctlRef.current, { running, speed, vmode, done: onPhaseDone, onAsk, onHud, frozen, slow });
   camRef.current = cam;
   errRef.current = onError;
 
@@ -153,7 +153,7 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
       <div className="pointer-events-none absolute inset-0">
         <div ref={labelRef} className="absolute left-0 top-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-bold text-white" style={{ display: 'none', background: 'rgba(9,13,24,0.85)' }} />
         <div ref={cardRef} className="absolute left-0 top-0 h-5 w-3.5 rounded-sm shadow-lg ring-1 ring-black/30" style={{ display: 'none' }} />
-        <div ref={overlayRef} className="absolute inset-0 flex-col items-center justify-center" style={{ display: 'none' }}>
+        <div ref={overlayRef} className="absolute inset-x-0 top-[16%] flex-col items-center" style={{ display: 'none' }}>
           <div className="text-4xl font-bold sm:text-6xl" />
           <div className="mt-1 text-sm font-semibold text-slate-200 sm:text-lg" />
         </div>

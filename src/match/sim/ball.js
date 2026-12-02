@@ -50,6 +50,7 @@ export function stepFreeBall(W, h) {
     if (B.y > GOAL_H - 0.15) { B.y = GOAL_H - 0.15; B.vy = Math.min(0, B.vy); }
     return;
   }
+  if (bi.curl) { if (W.S.t > bi.curl.until || B.owner) bi.curl = null; else B.vz += bi.curl.az * h; }
   if (B.y > 1e-4 || B.vy > 1e-3) {
     B.x += B.vx * h; B.z += B.vz * h;
     B.y += B.vy * h - 0.5 * G * h * h; B.vy -= G * h;

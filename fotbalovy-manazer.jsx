@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import MatchPitch3DBeta from './src/match/MatchPitch3D.jsx';
 import { createPitchSim } from './src/match/sim/sim.js';
+import { portraitLook, portraitReady, requestPortrait } from './src/match/render/portrait.js';
 import { cloudOn, signInGoogle, signOut, onUser, loadCloud, saveCloud, deleteCloud } from './src/cloud.js';
 import {
   Trophy, Users, Shirt, ArrowLeftRight, Calendar, LayoutDashboard, Play, Pause, FastForward,
@@ -901,7 +902,7 @@ const SP_MATCH = {
   stred: { zona: 1.05, clovek: 1.03, kombinace: 0.94 },
   kratce: { zona: 1.08, clovek: 1.1, kombinace: 0.96 },
 };
-const DEFAULT_SETP = { corner: 'zadni', fk: 'auto', def: 'kombinace', back: 3, ck: null, fkt: null, pk: null, routines: [], posts: 1, up: 0, penAsk: false, spAsk: 'off', askCorner: null, askFk: null, askAlways: false };
+const DEFAULT_SETP = { corner: 'zadni', fk: 'auto', def: 'kombinace', back: 3, ck: null, fkt: null, pk: null, routines: [], posts: 1, up: 0, penAsk: true, spAsk: 'all', askCorner: true, askFk: true, askAlways: false };
 // radit hráčům: přímé kopy, rohy, penalty (askCorner/askFk null = převzít ze staršího spAsk)
 const spAdvice = (sp) => ({ fk: sp.askFk ?? sp.spAsk === 'all', corner: sp.askCorner ?? (sp.spAsk === 'all' || sp.spAsk === 'corner'), pen: !!sp.penAsk });
 const setpOfG = (g) => ({ ...DEFAULT_SETP, ...((g && g.setp) || {}) });
@@ -2315,6 +2316,7 @@ function ensureV8(g) {
   ensureAddedPlayers(g);
   ensureSocial(g);
   stadOf(g);
+  if (!g.askV2) { g.askV2 = true; if (g.setp) g.setp = { ...g.setp, penAsk: true, askCorner: true, askFk: true, spAsk: 'all' }; } // výběr standardek je nově zapnutý vždy
   ensureMol(g);
   ensureCtV(g);
   // lavička 11: starší hry ji doplní při načtení
@@ -5408,19 +5410,35 @@ function resolveShot(m, side, mode = null) {
   }
 }
 
+// kdo standardku kope, když trenér neurčí jinak
+function spTaker(T, kind) {
+  const f = active(T).filter((e) => e.slot !== 'BR' && !e.injured); const sp = setpOf(T);
+  const set = f.find((e) => e.id === (kind === 'pen' ? sp.pk : kind === 'fk' ? sp.fkt : sp.ck)); if (set) return set;
+  const sc = kind === 'pen' ? (e) => (SHOOT_W[e.slot] || 1) * effRating(e, e.slot) : (e) => (kind === 'fk' ? spShotScore : spCrossScore)(AT(e));
+  return f.reduce((b, e) => (!b || sc(e) > sc(b) ? e : b), null);
+}
+// co standardce předcházelo: kdo koho fauloval a na které straně (přenos to přehraje dřív, než se zeptá trenéra)
+function spLead(m, side, kind) {
+  const def = active(m.teams[other(side)]).filter((e) => e.slot !== 'BR'); const att = active(m.teams[side]).filter((e) => e.slot !== 'BR');
+  const by = weightedPick(def, (e) => FOUL_W[e.slot] || 1); const on = weightedPick(att, (e) => ({ 'ÚTO': 3, 'ZÁL': 2 }[e.slot] || 0.4)); const tk = spTaker(m.teams[side], kind);
+  return { by: by && by.id, on: on && on.id, z: rnd() < 0.5 ? -1 : 1, tk: tk && tk.id };
+}
+const spAskOf = (m, side, kind) => ({ kind, side, prompt: !spAdvice(setpOf(m.teams[m.userSide]))[kind], ready: false, lead: spLead(m, side, kind) });
 function resolvePenalty(m, side, F = null) {
   const T = m.teams[side]; const os = other(side); const O = m.teams[os];
   const defenders = active(O).filter((e) => e.slot !== 'BR');
   const takers = active(T).filter((e) => e.slot !== 'BR');
   if (!defenders.length || !takers.length) return;
-  const fouler = weightedPick(defenders, (e) => FOUL_W[e.slot] || 1);
+  const lead = (F && F.lead) || spLead(m, side, 'pen');
+  const fouler = defenders.find((e) => e.id === lead.by) || weightedPick(defenders, (e) => FOUL_W[e.slot] || 1);
+  const victim = takers.find((e) => e.id === lead.on);
   let taker = takers.reduce((b, e) => ((SHOOT_W[e.slot] || 1) * effRating(e, e.slot) > (SHOOT_W[b.slot] || 1) * effRating(b, b.slot) ? e : b));
   const gk = active(O).find((e) => e.slot === 'BR');
   const chosen = takers.find((e) => e.id === ((F && F.taker) || setpOf(T).pk) && !e.injured);
   if (chosen) taker = chosen;
   m.stats[os].fouls += 1;
   m.stats[side].shots += 1;
-  pushEvent(m, 'penalty', side, `Penalta pro tým ${T.nick}! ${fouler.name} fauloval ve vápně.`, { p: taker.id, q: fouler.id });
+  pushEvent(m, 'penalty', side, `Penalta pro tým ${T.nick}! ${fouler.name} fauloval ve vápně${victim ? ` hráče ${victim.name}` : ''}.`, { p: taker.id, q: fouler.id, lead: { ...lead, by: fouler.id } });
   m.stats[side].xg = (m.stats[side].xg || 0) + 0.76;
   rate(m, fouler, -0.55);
   if (F) { penaltyDuel(m, side, taker, gk, F); if (rnd() < 0.45) giveYellow(m, os, fouler, 'faul ve vápně'); return; }
@@ -5494,7 +5512,9 @@ function resolveSetPiece(m, side, F = null) {
   const ukey = `${side}:${kind}:${fkType || ''}:${R.zone}:${R.deliv}:${R.aim || ''}`;
   const used = m.spUse[ukey] || 0; m.spUse[ukey] = used + 1;
   const fresh = Math.max(0.78, Math.pow(0.93, used)) * 1.04;
-  const extraBase = { sp: kind, spz: R.zone };
+  const lead = (F && F.lead) || spLead(m, side, kind);
+  const extraBase = { sp: kind, spz: R.zone, dv: R.deliv, tk: taker.id, lead };
+  if (kind === 'fk') m.stats[os].fouls += 1;
   const longShot = (sh, onT0, pg0, txtG, txtS, txtM, assist) => {
     const a = AT(sh); const sk = a.fin * 0.6 + a.fir * 0.2 + a.dec * 0.2 + (hasT(sh, 'dalka') ? 6 : 0);
     m.stats[side].shots += 1;
@@ -5550,7 +5570,8 @@ function resolveSetPiece(m, side, F = null) {
   const claim = gk && !Z.ls ? D.gk * (sw === 'dovnitr' ? 1.5 : 1) * clamp(effRating(gk, 'BR') / 70, 0.7, 1.3) * (blk ? 0.6 : 1) : 0;
   const failed = rnd() > delivery; const caught = !failed && rnd() < claim;
   if (failed || caught) {
-    pushEvent(m, 'play', side, caught ? `${taker.name} posílá ${what} ${sw === 'dovnitr' ? 'zatočený k bráně' : 'do vápna'}, ${gk.name} vybíhá a míč sebral.` : D === SP_DELIV.kratce ? `${T.nick} rozehrál ${what} nakrátko, centr ale obrana odvrátila.` : `${taker.name} kope ${what} na ${Z.label.toLowerCase()}, ${surname(pick(oField).name)} odvrací.`, { p: caught ? gk.id : taker.id, ...extraBase });
+    const clr = pick(oField);
+    pushEvent(m, 'play', side, caught ? `${taker.name} posílá ${what} ${sw === 'dovnitr' ? 'zatočený k bráně' : 'do vápna'}, ${gk.name} vybíhá a míč sebral.` : D === SP_DELIV.kratce ? `${T.nick} rozehrál ${what} nakrátko, centr ale obrana odvrátila.` : `${taker.name} kope ${what} na ${Z.label.toLowerCase()}, ${surname(clr.name)} odvrací.`, { p: caught ? gk.id : taker.id, ...extraBase, spx: caught ? 'caught' : 'clear', clr: caught ? gk.id : clr.id });
     if (caught) rate(m, gk, 0.12);
     const cp = (sp.back <= 2 ? 0.09 : 0) + 0.06 * up;
     if (rnd() < cp) {
@@ -5705,9 +5726,9 @@ function stepMinute(m) {
   const chance = clamp(0.25 * Math.pow(ratio, 1.15) * STYLES[T.style].att * STYLES[O.style].conc * (1 + Math.min(0.08, offs * 0.04) + fast) * tacF * exK, 0.04, 0.6) * (stoppage ? 0.6 : 1);
   const roll = rnd();
   if (forced) { if (forced.kind === 'pen') resolvePenalty(m, side, forced); else resolveSetPiece(m, side, forced); }
-  else if (roll < 0.0032 * (stoppage ? 0.6 : 1)) { if (wantAsk(m, side, 'pen')) { m.spAsk = { kind: 'pen', side, prompt: !spAdvice(setpOf(m.teams[m.userSide])).pen }; return m; } resolvePenalty(m, side); }
+  else if (roll < 0.0032 * (stoppage ? 0.6 : 1)) { if (wantAsk(m, side, 'pen')) { m.spAsk = spAskOf(m, side, 'pen'); return m; } resolvePenalty(m, side); }
   else if (roll < chance) {
-    if (rnd() < SP_SHARE) { const kind = rnd() < 0.32 ? 'fk' : 'corner'; if (wantAsk(m, side, kind)) { m.spAsk = { kind, side, prompt: !spAdvice(setpOf(m.teams[m.userSide]))[kind] }; return m; } resolveSetPiece(m, side, { kind }); } else resolveShot(m, side);
+    if (rnd() < SP_SHARE) { const kind = rnd() < 0.32 ? 'fk' : 'corner'; if (wantAsk(m, side, kind)) { m.spAsk = spAskOf(m, side, kind); return m; } resolveSetPiece(m, side, { kind }); } else resolveShot(m, side);
   }
   else {
     filler(m, side);
@@ -5769,7 +5790,7 @@ function simulateMinute(prev) {
 function decideSetPiece(prev, choice) {
   if (!prev || !prev.spAsk) return prev;
   const ask = prev.spAsk;
-  const base = { ...prev, spAsk: null, paused: false, freeze: false, spForce: { ...(choice || {}), kind: ask.kind, side: ask.side } };
+  const base = { ...prev, spAsk: null, paused: false, freeze: false, spForce: { ...(choice || {}), kind: ask.kind, side: ask.side, lead: ask.lead } };
   if (choice && choice.stop) { const c = clone(base); const U = c.teams[c.userSide]; U.setp = { ...setpOf(U), penAsk: false, askCorner: false, askFk: false, spAsk: 'off', askAlways: false }; return simulateMinute(c); }
   return simulateMinute(base);
 }
@@ -9582,6 +9603,13 @@ function PlayerAvatar({ p, club, size = 40, gk, look }) {
   const kitC = gk || (club ? club.color : '#475569');
   const trim = club ? (colorDist(club.color, club.color2) < 40 ? '#f8fafc' : club.color2) : '#94a3b8';
   const bg = club ? mixHex(club.color, '#0b1220', 0.62) : '#1e293b';
+  // portrét z 3D postavy (do té doby, nebo bez WebGL, kreslený)
+  const P3 = photo && bad !== photo ? null : portraitLook(look ? { ...p, look: { ...(p.look || {}), ...look } } : p, { shirt: kitC, trim, gk: !!gk });
+  const key3 = P3 && P3.key;
+  const [, shot] = useState(0);
+  useEffect(() => (key3 && !portraitReady(key3) ? requestPortrait(P3, () => shot((x) => x + 1)) : undefined), [key3]); // eslint-disable-line react-hooks/exhaustive-deps
+  const url3 = key3 && portraitReady(key3);
+  if (url3) return <img src={url3} alt={`Portrét hráče ${p.name}`} width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size, background: `radial-gradient(circle at 50% 35%, ${mixHex(bg, '#ffffff', 0.18)}, ${bg})`, boxShadow: '0 0 0 1.5px rgba(255,255,255,.14)' }} />;
   if (photo && bad !== photo) {
     return <img src={photo} alt={`Fotka hráče ${p.name}`} width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size, background: bg, boxShadow: '0 0 0 1.5px rgba(255,255,255,.14)' }} onError={() => setBad(photo)} />;
   }
@@ -12730,10 +12758,6 @@ function AdviceTable({ sp, locked, set }) {
           ))}
         </tbody>
       </table>
-      <label className="flex cursor-pointer items-center justify-between gap-2 border-t border-white/10 bg-amber-500/[0.06] px-3 py-2 hover:bg-amber-500/10">
-        <span className="min-w-0"><span className="block font-semibold text-slate-200">Vždy se zeptat, jestli chci radit</span><span className="block text-xs text-slate-500">Při každé standardce a penaltě se hra nejdřív zeptá, jestli chceš radit, nebo to necháš na hráčích.</span></span>
-        <input type="checkbox" disabled={locked} checked={!!sp.askAlways} onChange={(e) => set({ askAlways: e.target.checked })} className="h-5 w-5 shrink-0 accent-emerald-500" data-askalways />
-      </label>
       <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-white/[0.02] px-3 py-1.5 text-xs text-slate-500">
         <span>Zaškrtnuté situace zastaví zápas a rozhodneš za hráče.</span>
         <span className="flex gap-1">
@@ -15261,13 +15285,13 @@ function simTo2D(S, kits) {
   };
 }
 
-function MatchPitch2D({ match, running, speed, vmode, onPhaseDone, onHud, frozen, slow }) {
+function MatchPitch2D({ match, running, speed, vmode, onPhaseDone, onAsk, onHud, frozen, slow }) {
   const canvasRef = useRef(null);
   const matchRef = useRef(match);
   const ctlRef = useRef(null);
   matchRef.current = match;
   if (!ctlRef.current) ctlRef.current = {};
-  Object.assign(ctlRef.current, { running, speed, vmode, done: onPhaseDone, onHud, frozen, slow });
+  Object.assign(ctlRef.current, { running, speed, vmode, done: onPhaseDone, onAsk, onHud, frozen, slow });
   useEffect(() => {
     const sim = createPitchSim(match);
     const kits = kitColors(match.homeId, match.awayId);
@@ -16117,8 +16141,7 @@ function SpDecisionDialog({ match, onDecide }) {
   const field = active(T).filter((e) => e.slot !== 'BR' && !e.injured);
   const score = (e) => (isPen ? spPenScore(AT(e)) : fk ? spShotScore(AT(e)) : spCrossScore(AT(e)));
   const top = [...field].sort((a, b) => score(b) - score(a)).slice(0, 3);
-  const set = field.find((e) => e.id === (isPen ? setpOf(T).pk : fk ? sp.fkt : sp.ck))
-    || (isPen ? field.reduce((b, e) => (!b || (SHOOT_W[e.slot] || 1) * effRating(e, e.slot) > (SHOOT_W[b.slot] || 1) * effRating(b, b.slot) ? e : b), null) : null); // stejný výběr jako resolvePenalty
+  const set = spTaker(T, ask.kind);
   const takers = set && !top.includes(set) ? [set, ...top.slice(0, 2)] : top;
   const [taker, setTaker] = useState((set || top[0] || {}).id || null);
   const routines = isPen ? [] : (sp.routines || []).filter((r) => r.kind === ask.kind);
@@ -16390,7 +16413,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
   const finished = match.status === 'finished';
   const halftime = match.status === 'halftime';
   const live = match.status === 'live';
-  const running = live && !match.paused;
+  const running = live && (!match.paused || !!(match.spAsk && !match.spAsk.ready));
   const frozen = live && !!match.paused && !!match.freeze;
   const events = [...match.events].reverse().filter((e) => showAll || e.kind !== 'play');
   const st = match.stats;
@@ -16408,7 +16431,10 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
   const use3d = view !== '2d';
   const setView = (id) => { setNote3d(null); if (id === '2d') setVisual('2d'); else { setVisual('3d'); setCam3d(id); } };
   const mutate = (fn) => setMatch((m) => { const c = clone(m); fn(c); return c; });
-  const phaseDone = () => setMatch((m) => (m && m.status === 'live' && !m.paused ? simulateMinute(m) : m));
+  const phaseDone = () => setMatch((m) => (m && m.status === 'live' && !m.paused && !m.spAsk ? simulateMinute(m) : m));
+  const askReady = () => setMatch((m) => (m && m.spAsk && !m.spAsk.ready ? { ...m, spAsk: { ...m.spAsk, ready: true } } : m));
+  // pojistka: kdyby přenos ukázku nedohrál, výběr se stejně objeví
+  useEffect(() => { if (!match.spAsk || match.spAsk.ready) return undefined; const t = setTimeout(askReady, 45000); return () => clearTimeout(t); }, [match.spAsk]); // eslint-disable-line react-hooks/exhaustive-deps
   const fail3d = (e) => { setVisual('2d'); setNote3d(`3D přenos se v tomto prohlížeči nepodařilo spustit${e && e.message ? ` (${e.message})` : ''}. Zobrazuji 2D přenos.`); };
   const togglePause = () => setMatch((m) => ({ ...m, paused: !m.paused, freeze: !m.paused }));
   const openDrawer = (presetOut = null) => {
@@ -16450,10 +16476,10 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
         <div className="absolute inset-0">
           {use3d ? (
             <Pitch3DBoundary onError={fail3d}>
-              <MatchPitch3DBeta match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} cam={view} onError={fail3d} onHud={setHud} frozen={frozen} slow={slowCtl} deps={{ CLUB_BY_ID, crestImage, kitColors, date: game && game.date, ground: groundOf(game, match), tier: match.neutral || match.euro ? 1 : ((LEAGUE_BY_ID[((game && game.clubs && game.clubs[match.homeId]) || {}).lg] || {}).tier || 1) }} />
+              <MatchPitch3DBeta match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} onAsk={askReady} cam={view} onError={fail3d} onHud={setHud} frozen={frozen} slow={slowCtl} deps={{ CLUB_BY_ID, crestImage, kitColors, date: game && game.date, ground: groundOf(game, match), tier: match.neutral || match.euro ? 1 : ((LEAGUE_BY_ID[((game && game.clubs && game.clubs[match.homeId]) || {}).lg] || {}).tier || 1) }} />
             </Pitch3DBoundary>
           ) : (
-            <MatchPitch2D match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} onHud={setHud} frozen={frozen} slow={slowCtl} />
+            <MatchPitch2D match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} onAsk={askReady} onHud={setHud} frozen={frozen} slow={slowCtl} />
           )}
         </div>
         <div className="pointer-events-none absolute inset-0">
@@ -16594,7 +16620,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
         </div>
         {drawer && <TacticalOverlay match={match} preset={drawer.presetOut} onCancel={closeDrawer} onConfirm={confirmPlan} game={game} act={act} />}
         {report && match.teams && <MatchReportDialog match={match} onClose={() => setReport(false)} />}
-        {match.spAsk && !drawer && <SpDecisionDialog match={match} onDecide={(c) => setMatch((m) => decideSetPiece(m, c))} />}
+        {match.spAsk && match.spAsk.ready && !drawer && <SpDecisionDialog match={match} onDecide={(c) => setMatch((m) => decideSetPiece(m, c))} />}
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-xs text-slate-400">

@@ -7,7 +7,7 @@ import { computeTargets, isOffside } from './shape.js';
 import { chasePoint } from './decisions.js';
 import { steer } from './agents.js';
 import { tacOf, active, mTick, slotPositions, hudPing } from './port.js';
-import { startPhase, runPlan } from './planner.js';
+import { startPhase, startAsk, runPlan } from './planner.js';
 import { kickoffUL } from './shape.js';
 
 const SUB_H = 1 / 50; // max. délka vnitřního kroku (s simulačního času)
@@ -122,8 +122,23 @@ function dropBall(W) {
   B.y = Math.min(B.y, 1.2);
 }
 
+/* Hráči neprocházejí jeden druhým: kdo je blíž než 0,6 m, ten se plynule odtlačí (jako SeparationBehavior v knihovně Yuka). */
+const SEP = 0.6;
+function separate(W, h) {
+  const L = Object.values(W.A).filter((a) => !a.leaving && !(a.down && W.S.t < a.down)); const own = W.S.ball.owner;
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+    const p = L[i].P; const q = L[j].P; const dx = p.x - q.x; const dz = p.z - q.z;
+    if (Math.abs(dx) > SEP || Math.abs(dz) > SEP) continue;
+    const d = hyp(dx, dz); if (d >= SEP) continue;
+    const k = Math.min(0.5, h * 9) * (SEP - d); const ux = d > 1e-3 ? dx / d : 1; const uz = d > 1e-3 ? dz / d : 0;
+    const wp = p.id === own ? 0.15 : q.id === own ? 0.85 : 0.5; // hráč s míčem skoro neuhne
+    p.x += ux * k * wp * 2; p.z += uz * k * wp * 2; q.x -= ux * k * (1 - wp) * 2; q.z -= uz * k * (1 - wp) * 2;
+  }
+}
+
 function moveAgent(W, a, h) {
   const P = a.P;
+  if (a.down && W.S.t < a.down) { const k = Math.exp(-5 * h); P.vx *= k; P.vz *= k; P.x += P.vx * h; P.z += P.vz * h; P.speed = hyp(P.vx, P.vz); return; } // leží po faulu
   // s míčem u nohy je každý pomalejší než bez něj
   steer(P, a, a.tx, a.tz, W.S.ball.owner === P.id ? Math.min(a.urg, W.beaten && W.beaten.by === P.id && W.S.t < W.beaten.until ? 0.88 : 0.66) : a.urg, h);
   P.speed = hyp(P.vx, P.vz);
@@ -280,6 +295,7 @@ function tickWorld(W, h) {
   }
   computeTargets(W);
   for (const a of Object.values(W.A)) moveAgent(W, a, h);
+  separate(W, h);
   stepBall(W, h);
   // úklid
   for (const id of Object.keys(W.A)) {
@@ -310,6 +326,10 @@ function step(W, dt, ctl) {
   if (ctl.frozen) { hudPing(S, ctl); return; }
   dt = clamp(dt || 0, 0, 0.1);
   if (W.newPhase && W.m) startPhase(W, ctl);
+  // trenér má rozhodnout o standardce: nejdřív se přehraje, co jí předcházelo
+  const q = W.m && W.m.spAsk;
+  if (q && !q.ready && S.done && !W.newPhase && W.askTk !== W.tk) { W.askTk = W.tk; W.askDone = false; startAsk(W); }
+  if (W.askDone && q && !q.ready && ctl.onAsk) { W.askDone = false; ctl.onAsk(); }
   const want = targetScale(W, ctl);
   W.scale += (want - W.scale) * Math.min(1, dt * 5);
   if (Math.abs(want - W.scale) < 0.02) W.scale = want;

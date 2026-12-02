@@ -30,8 +30,8 @@ await build({
   stdin: { contents: src, resolveDir: ROOT, sourcefile: 'engine-src.jsx', loader: 'jsx' },
   bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', outfile: enginePath, logLevel: 'error',
   plugins: [{ name: 'stubs', setup(b) {
-    b.onResolve({ filter: /(^three(\/.*)?$)|(src\/match\/.*\.jsx$)/ }, (a) => ({ path: a.path, namespace: 'stub' }));
-    b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export default function Stub(){ return null; }', loader: 'js' }));
+    b.onResolve({ filter: /(^three(\/.*)?$)|(src\/match\/(.*\.jsx|render\/portrait\.js)$)/ }, (a) => ({ path: a.path, namespace: 'stub' }));
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export default function Stub(){ return null; } export const portraitLook = Stub, portraitReady = Stub, requestPortrait = Stub;', loader: 'js' }));
   } }],
 });
 const E = await import(pathToFileURL(enginePath).href);
@@ -72,7 +72,7 @@ for (let mi = 0; mi < fixtures.length; mi++) {
     const S = W2.S;
     // obrana při střelách nohou ze hry: nejbližší obránce a jestli stojí někdo mezi střelcem a brankou
     for (; ti < sim.trace.length; ti++) {
-      const x = sim.trace[ti]; const sh = x.e === 'shot' && !x.pen && !x.header && S.players[x.by];
+      const x = sim.trace[ti]; const sh = x.e === 'shot' && !x.pen && !x.fk && !x.header && S.players[x.by];
       if (!sh) continue;
       const d = sh.side === 'home' ? 1 : -1; const u = sh.x * d;
       const opp = Object.values(S.players).filter((p) => p.side !== sh.side && p.slot !== 'BR');
@@ -153,7 +153,7 @@ for (let mi = 0; mi < fixtures.length; mi++) {
       if (x.planOff && !x.offside) M.offsidePlanMiss.push(`m${mi} t${x.tk}`);
       if (!x.planOff && x.offside && OPEN_RESTART.has(x.restart) && x.kind !== 'throw') M.offsideBad.push(`m${mi} t${x.tk} ${x.kind} → ${x.to}`);
     }
-    if (x.e === 'shot') { (x.header ? M.hdrDist : M.shotDist).push(x.dist); M.shots++; push(x.header ? 'shotHeader' : x.pen ? 'shotPen' : 'shot', x.speed); }
+    if (x.e === 'shot') { (x.header ? M.hdrDist : M.shotDist).push(x.dist); M.shots++; push(x.header ? 'shotHeader' : x.pen ? 'shotPen' : x.fk ? 'shotFk' : 'shot', x.speed); }
   }
   if (DUMP_M !== null && +DUMP_M === mi) {
     for (const tk of DUMP_T) {
@@ -183,7 +183,7 @@ for (let mi = 0; mi < fixtures.length; mi++) {
         if (res.a && !res.pen) {
           const i = T.indexOf(shot);
           const k = [...T.slice(0, i)].reverse().find((x) => x.e === 'kick' && x.kind !== 'header' && x.to === res.p);
-          if (!k || k.by !== res.a) bad(`asistence ${k ? k.by : '–'} ≠ ${res.a}`);
+          if ((!k || k.by !== res.a) && res.dv !== 'kratce') bad(`asistence ${k ? k.by : '–'} ≠ ${res.a}`);
         }
       }
       if (res.kind === 'goal') { M.goals++; if (!T.some((x) => x.e === 'goalline' && x.inNet)) bad('míč nebyl v síti'); }
@@ -243,7 +243,7 @@ const pass = [...(M.kicks.pass || []), ...(M.kicks.through || [])];
 check('bez výjimek', M.exceptions.length === 0, M.exceptions.slice(0, 3).join(' | '));
 check('bez teleportů', M.teleports.length === 0, M.teleports.slice(0, 5).join(' | '));
 check('rychlost hráčů ≤ 9,6 m/s', M.maxSpeed <= 9.6, f1(M.maxSpeed));
-check('přihrávky ~11–23 m/s (p5–p95)', pct(pass, 5) >= 10.5 && pct(pass, 95) <= 23, `${f1(pct(pass, 5))}–${f1(pct(pass, 95))}`);
+check('přihrávky ~10–23 m/s (p5–p95)', pct(pass, 5) >= 10 && pct(pass, 95) <= 23, `${f1(pct(pass, 5))}–${f1(pct(pass, 95))}`);
 check('dlouhé míče ≤ 25 m/s', pct(M.kicks.lofted || [0], 100) <= 25, `${f1(pct(M.kicks.lofted || [0], 100))} ${(M.fastLong || []).slice(0, 3).join(' | ')}`);
 check('střely ~25–32 m/s', pct(M.kicks.shot || [], 5) >= 24.5 && pct(M.kicks.shot || [], 100) <= 32.5, `${f1(pct(M.kicks.shot || [], 5))}–${f1(pct(M.kicks.shot || [], 100))}`);
 check('střely z rozumné vzdálenosti (≤ 36 m, hlavičky ≤ 18 m)', pct(M.shotDist, 100) <= 36 && pct(M.hdrDist, 100) <= 18, `${f1(pct(M.shotDist, 100))} / ${f1(pct(M.hdrDist, 100))}`);

@@ -432,3 +432,13 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - `venue.js`: tribuny pro stupně 0–10 (`GROUND_STANDS`), kabiny 0–4, sloupy osvětlení, vyšlapaný trávník, občerstvení, rozestavěná tribuna (čtvrtina prázdná, lešení, jeřáb). Stupně 0–1 vesnice, 2–5 malé město, 6–7 ligový stadion mezi domy, 8+ velký.
 - Bez zápasového osvětlení (stupeň 2) se doma hraje vždy za světla.
 - Laboratoř: `?venue=1&stands=4&cabins=2&pitch=1&lights=2&food=2&build=1&view=tv`.
+
+## Standardky po zákroku, podoba hráčů a knihovny (prosinec 2026)
+- Dotaz na standardku: engine uloží `spAsk { kind, side, ready:false, lead:{by,on,z,tk} }`. Přenos (`startAsk` v planner.js) nejdřív přehraje faul nebo sražený centr, zavolá `onAsk` → `ready:true` → teprve pak `SpDecisionDialog`. Pojistka 45 s v MatchScreen. Nezeptané standardky (soupeř, vypnuté dotazy) mají stejnou předehru.
+- Události standardek nesou `lead, spz, dv, tk, aim, pdir/phigh/pdive, spx/clr`. `setPiecePlan` z nich zahraje přesně zvolené místo, způsob, směr i skok brankáře. Odvrácený a sebraný míč má beat `deliver`.
+- Výběr je zapnutý vždy (`DEFAULT_SETP`, jednorázově i ve starších hrách `g.askV2`). Rohy mimo engine už přenos nevymýšlí a obyčejné fauly nejsou před vápnem.
+- Faul: skluz, faulovaný padá a leží (`fall` v footballClips.js, `a.down`), nápis FAUL s oběma jmény.
+- Kontrola: `node tools/sp_check.mjs 24` (předehra před dotazem a shoda s volbou).
+- Postavy: `footballBody` v assets.js zeštíhlí CC0 model a přidá atributy `aBind/aArm/aNeck`, dres s límcem, manžetami, pruhem a znakem kreslí shader v character.js.
+- Portréty (`portrait.js`) se fotí z 3D postavy, kreslené SVG je jen záloha. Fotky z balíčku mají přednost.
+- Knihovny: Three.js už používáme. Z Yuky je převzatý jen princip odstupu hráčů (`separate` v sim.js), knihovna samotná ne (od 2022 bez údržby, vlastní řízení musí přesně sedět s předpovědí přihrávek). PixiJS, React Three Fiber a D3-Soccer by jen nahradily to, co máme. DiceBear a Multiavatar dělají komiksové postavy.

@@ -84,7 +84,7 @@ export function createMatchView(mount, { match, kitsAll, clubs = {}, crestImage 
   const charFor = (p) => {
     const gk = p.slot === 'BR';
     const lk = lookOf(p); const k = kitFor(p.side, gk);
-    const look = { ...lk, shirt: k.shirt, shorts: k.shorts, socks: k.socks, boot: lk.boot, gloves: k.gloves, longSleeves: !!k.longSleeves };
+    const look = { ...lk, shirt: k.shirt, shorts: k.shorts, socks: k.socks, boot: lk.boot, gloves: k.gloves, longSleeves: !!k.longSleeves, trim: gk ? '#0f172a' : kitsAll[p.side][1], band: !gk };
     const tex = numberTexture(p.num, gk ? kitsAll.gk[p.side] : kitsAll[p.side][0]); srgb(tex); textures.push(tex);
     const C = createCharacter(assets, look, { numTex: tex, h: p.h || 182, gk, seed: (lk.bw * 1e4) | 0, lowQ });
     scene.add(C.root);

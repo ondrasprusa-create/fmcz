@@ -3,7 +3,6 @@
    Vstup každý snímek = stav hráče ze simulace: P = { x, z, vx, vz, speed, heading, action:{type,t0,dur,dir,foot,side,high} }. */
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { REGION } from './assets.js';
 import { createLocomotion } from './locomotion.js';
 import { buildPoseClips, applyPoseClip, clipTime } from './footballClips.js';
 
@@ -18,10 +17,10 @@ function prepare(assets) {
   if (p) return p;
   const tpl = assets.template;
   const mixer = new THREE.AnimationMixer(tpl);
-  const a = mixer.clipAction(assets.clips.Idle_Loop); a.play(); mixer.update(0);
+  const a = assets.clips ? mixer.clipAction(assets.clips.Idle_Loop) : null; if (a) { a.play(); mixer.update(0); }
   tpl.updateMatrixWorld(true);
   const kit = buildPoseClips(assets.skeleton.bones, tpl);
-  a.stop(); mixer.uncacheRoot(tpl);
+  if (a) a.stop(); mixer.uncacheRoot(tpl);
   p = { kit };
   prepared.set(assets, p);
   return p;
@@ -40,37 +39,49 @@ function kitMaterial(src, look, lowQ) {
     uGloves: { value: new THREE.Color(look.gloves || look.skin) },
     uHandsKit: { value: look.gloves ? 1 : 0 },
     uArmKit: { value: look.longSleeves ? 1 : 0 },
+    uTrim: { value: new THREE.Color(look.trim || look.shorts) },
+    uBand: { value: look.band ? 1 : 0 },
   };
   m.userData.uniforms = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aKit;\nvarying float vKit;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 aBind; attribute float aArm; attribute float aNeck;\nvarying vec3 vBind; varying vec3 vBN; varying float vArm; varying float vNeck;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vKit = aKit;
-        float infl = (aKit > 0.5 && aKit < 1.5) ? 0.014 : (aKit > 1.5 && aKit < 2.5) ? 0.024 : (aKit > 2.5 && aKit < 3.5) ? 0.006 : (aKit > 3.5 && aKit < 4.5) ? 0.008 : 0.0;
+        vBind = aBind; vArm = aArm; vNeck = aNeck; vBN = normal;
+        float cloth = (1.0 - smoothstep(0.4, 0.6, aNeck)) * (1.0 - smoothstep(0.74, 0.8, aArm)) * smoothstep(0.33, 0.345, aBind.y);
+        float infl = 0.012 * cloth + 0.012 * cloth * smoothstep(0.35, 0.7, aArm) + 0.006 * (1.0 - cloth) * (1.0 - smoothstep(0.275, 0.29, aBind.y));
         transformed += normalize(objectNormal) * infl;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vKit;
-        uniform vec3 uSkin; uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uSocks; uniform vec3 uBoots; uniform vec3 uGloves;
-        uniform float uHandsKit; uniform float uArmKit;`)
+        varying vec3 vBind; varying vec3 vBN; varying float vArm; varying float vNeck;
+        uniform vec3 uSkin; uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uSocks; uniform vec3 uBoots; uniform vec3 uGloves; uniform vec3 uTrim;
+        uniform float uHandsKit; uniform float uArmKit; uniform float uBand;`)
       .replace('#include <map_fragment>', `
         vec4 tx = texture2D(map, vMapUv);
         float lum = dot(tx.rgb, vec3(0.299, 0.587, 0.114));
-        float k = vKit + 0.5;
         vec3 skin = uSkin * clamp(tx.rgb / vec3(0.62, 0.36, 0.25), 0.0, 1.7);
-        float shade = mix(1.0, clamp(lum / 0.4, 0.55, 1.25), 0.3);
-        vec3 col = skin;
-        if (k >= 1.0 && k < 2.0) col = uShirt * shade;
-        else if (k >= 2.0 && k < 3.0) col = uShorts * shade;
-        else if (k >= 3.0 && k < 4.0) col = uSocks * shade;
-        else if (k >= 4.0 && k < 5.0) col = uBoots * shade;
-        else if (k >= 5.0 && k < 6.0) col = mix(skin, uGloves * shade, uHandsKit);
-        else if (k >= 6.0) col = mix(skin, uShirt * shade, uArmKit);
+        float shade = mix(1.0, clamp(lum / 0.4, 0.55, 1.25), 0.08);
+        float y = vBind.y; vec3 col;
+        // záhyby látky
+        float fold = sin(vBind.x * 46.0 + y * 90.0 + sin(y * 37.0) * 2.0) * sin(vBind.z * 30.0 - y * 60.0);
+        float cloth = shade * (1.0 + 0.035 * fold);
+        if (vNeck > 0.5) col = skin;
+        else if (vArm > 2.08) col = mix(skin, uGloves * shade, uHandsKit);
+        else if (vArm > 0.78) col = mix(skin, uShirt * cloth, uArmKit);
+        else if (vArm > 0.72) col = mix(uTrim, uShirt, uArmKit) * cloth;
+        else if (y > 0.5) {
+          col = uShirt * cloth;
+          if (uBand > 0.5 && vBind.z > 0.02 && abs(vBind.x) < 0.042) col = uTrim * cloth; // pruh jako na dresu v sestavě
+          if (vNeck > 0.3) col = uTrim * cloth; // límec
+          if (vBind.z > 0.03 && length(vec2(vBind.x - 0.085, (y - 0.745) * 1.8)) < 0.018) col = uTrim * 0.9; // znak na prsou
+        } else if (y > 0.345) { col = uShorts * cloth; if (abs(vBN.x) > 0.93) col = mix(uShorts, uShirt, 0.9) * cloth; }
+        else if (y > 0.28) col = skin;
+        else if (y > 0.065) { col = uSocks * cloth; if (y > 0.258 && y < 0.272) col = uTrim * cloth; }
+        else col = uBoots * shade;
         diffuseColor.rgb *= col;`);
   };
-  m.customProgramCacheKey = () => (lowQ ? 'fm-kit-v1-lo' : 'fm-kit-v1');
+  m.customProgramCacheKey = () => (lowQ ? 'fm-kit-v2-lo' : 'fm-kit-v2');
   return m;
 }
 
@@ -80,12 +91,12 @@ const HAIR_FOR = { buzz: 'Hair_Buzzed', afro: 'Hair_Buzzed', short: 'Hair_Simple
  * look = { skin, hair, style, beard, shirt, shorts, socks, boot, gloves?, longSleeves? }, opts = { num, numTex, h (cm), gk }
  */
 export function createCharacter(assets, look, opts = {}) {
-  const { kit } = prepare(assets);
+  const { kit } = opts.still ? { kit: null } : prepare(assets); // portrét stojí v klidové poloze, animace nepotřebuje
   const root = new THREE.Group(); // poloha a natočení na hřišti
   const pivot = new THREE.Group(); pivot.position.y = PIVOT_Y; root.add(pivot);
   const model = cloneSkinned(assets.template); model.position.y = -PIVOT_Y; pivot.add(model);
   const Hm = assets.info.maxY - assets.info.minY;
-  const s = ((opts.h || 182) / 100) / Hm; root.scale.setScalar(s);
+  const s = ((opts.h || 182) / 100) / Hm; const bw = look.bw ? 1 + (look.bw - 1) * 1.5 : 1; root.scale.set(s * bw, s, s * bw);
 
   const bones = {}; let body = null; const mats = [];
   const hairName = HAIR_FOR[look.style] === undefined ? 'Hair_SimpleParted' : HAIR_FOR[look.style];
@@ -96,7 +107,7 @@ export function createCharacter(assets, look, opts = {}) {
     o.frustumCulled = false; o.castShadow = o.userData.part === 'body'; o.receiveShadow = false;
     const part = o.userData.part;
     if (part === 'body') { body = o; o.material = kitMaterial(o.material, look, !!opts.lowQ); mats.push(o.material); }
-    else if (part === 'hair') { if (o.userData.style !== hairName) remove.push(o); else { o.material = o.material.clone(); o.material.color.set(look.hair); o.material.roughness = 0.9; mats.push(o.material); } }
+    else if (part === 'hair') { if (o.userData.style !== hairName && !(hairName === 'Hair_Long' && o.userData.style === 'Hair_Buzzed')) remove.push(o); else { o.material = o.material.clone(); o.material.color.set(look.hair); o.material.roughness = 0.9; mats.push(o.material); } }
     else if (part === 'beard') { if (!look.beard) remove.push(o); else { o.material = o.material.clone(); o.material.color.set(look.beardC || look.hair); mats.push(o.material); } }
     else if (part === 'brows') { o.material = o.material.clone(); o.material.color.set(look.hair); mats.push(o.material); }
     else if (part === 'brows2') remove.push(o);
@@ -104,9 +115,12 @@ export function createCharacter(assets, look, opts = {}) {
   });
   remove.forEach((o) => o.parent && o.parent.remove(o));
 
+  // každý má trochu jiný tvar hlavy
+  if (bones.Head) { const hs = mulberry((opts.seed || 1) + 77); bones.Head.scale.set(0.95 + hs() * 0.1, 0.96 + hs() * 0.08, 0.95 + hs() * 0.1); }
+
   // základní póza → přichycení čísla na záda (kost spine_03)
-  Object.entries(kit.base).forEach(([n, q]) => { if (bones[n]) bones[n].quaternion.copy(q); });
-  if (bones.pelvis) bones.pelvis.position.copy(kit.pelvisBase);
+  if (kit) Object.entries(kit.base).forEach(([n, q]) => { if (bones[n]) bones[n].quaternion.copy(q); });
+  if (kit && bones.pelvis) bones.pelvis.position.copy(kit.pelvisBase);
   let numMesh = null;
   if (opts.numTex && bones.spine_03) {
     const inf = assets.info;
@@ -119,6 +133,7 @@ export function createCharacter(assets, look, opts = {}) {
     bones.spine_03.attach(numMesh);
   }
 
+  if (opts.still) return { root, bones, dispose: () => mats.forEach((m) => m.dispose()) };
   const animBones = Object.values(bones).filter((b) => !/(index|middle|ring|pinky|thumb|leaf)/.test(b.name));
   const saved = animBones.map((b) => ({ q: b.quaternion.clone(), p: b.position.clone() }));
   const mixer = new THREE.AnimationMixer(model);
@@ -137,6 +152,7 @@ export function createCharacter(assets, look, opts = {}) {
       case 'trap': return A.high ? kit.clips.chest : kit.clips[`trap${L}`];
       case 'tackle': return kit.clips[`tackle${L}`];
       case 'slide': return kit.clips[`slide${L}`];
+      case 'fall': return kit.clips.fall;
       case 'dive': return A.side === 'L' ? kit.clips.dive_L : kit.clips.dive;
       case 'catch': return A.high ? kit.clips.catchHigh : kit.clips.catch;
       default: return null;

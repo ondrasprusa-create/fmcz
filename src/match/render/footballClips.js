@@ -76,6 +76,19 @@ const DEFS = {
       { t: 0.9, b: { thigh_l: [40, 0, 0], calf_l: [-80, 0, 0], thigh_r: [40, 0, 0], calf_r: [-60, 0, 0], spine_01: [20, 0, 0] }, pel: [0, -0.2, 0], root: { pitch: -10, drop: 0.12 } },
     ],
   },
+  // faulovaný hráč: zakopne, dopadne na zem, chvíli leží a zvedne se
+  fall: {
+    contact: 0.45, dur: 2.6, mode: 'abs',
+    keys: [
+      { t: 0, b: {} },
+      { t: 0.18, b: { spine_01: [30, 0, 0], spine_03: [14, 0, 0], upperarm_l: [70, 20, 0], upperarm_r: [80, -20, 0], lowerarm_l: [20, 0, 0], lowerarm_r: [20, 0, 0], thigh_l: [-30, 0, 0], calf_l: [-60, 0, 0], thigh_r: [20, 0, 0], calf_r: [-50, 0, 0] }, root: { pitch: 30, drop: 0.15 } },
+      { t: 0.45, b: { upperarm_l: [130, 25, 0], upperarm_r: [120, -25, 0], lowerarm_l: [40, 0, 0], lowerarm_r: [50, 0, 0], neck_01: [-20, 0, 0], thigh_l: [6, 0, 0], calf_l: [-30, 0, 0], thigh_r: [0, 0, 0], calf_r: [-16, 0, 0] }, root: { pitch: 86, drop: 0.78, fwd: 0.3 } },
+      { t: 0.9, b: { upperarm_l: [50, 25, 0], upperarm_r: [40, -20, 0], lowerarm_l: [90, 0, 0], lowerarm_r: [80, 0, 0], neck_01: [10, 0, 0], thigh_l: [60, 0, 0], calf_l: [-100, 0, 0], thigh_r: [24, 0, 0], calf_r: [-50, 0, 0] }, root: { pitch: 84, roll: 50, drop: 0.78, fwd: 0.3 } },
+      { t: 1.8, b: { upperarm_l: [55, 25, 0], upperarm_r: [44, -20, 0], lowerarm_l: [95, 0, 0], lowerarm_r: [84, 0, 0], neck_01: [14, 0, 0], thigh_l: [70, 0, 0], calf_l: [-110, 0, 0], thigh_r: [30, 0, 0], calf_r: [-60, 0, 0] }, root: { pitch: 84, roll: 54, drop: 0.78, fwd: 0.3 } },
+      { t: 2.25, b: { spine_01: [36, 0, 0], thigh_l: [90, 0, 0], calf_l: [-110, 0, 0], thigh_r: [10, 0, 0], calf_r: [-95, 0, 0], upperarm_l: [40, 0, 0], upperarm_r: [40, 0, 0] }, root: { pitch: 10, drop: 0.45 } },
+      { t: 2.6, b: {} },
+    ],
+  },
   // robinzonáda na PRAVOU stranu brankáře (levá zrcadlením)
   dive: {
     contact: 0.42, dur: 1.1, mode: 'abs',

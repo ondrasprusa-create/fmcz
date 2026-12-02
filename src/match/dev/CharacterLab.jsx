@@ -10,7 +10,7 @@ const ACTIONS = [
   ['trap', { type: 'trap', dur: 0.4 }], ['chest', { type: 'trap', dur: 0.5, high: true }], ['header', { type: 'header', dur: 0.75, high: true }],
   ['tackle', { type: 'tackle', dur: 0.55 }], ['slide', { type: 'slide', dur: 0.9 }], ['dive R', { type: 'dive', dur: 1.1, side: 'R' }],
   ['dive L', { type: 'dive', dur: 1.1, side: 'L' }], ['catch', { type: 'catch', dur: 0.7 }], ['catch high', { type: 'catch', dur: 0.7, high: true }],
-  ['throw', { type: 'throw', dur: 0.76 }], ['celebrate', { type: 'celebrate', dur: 4 }],
+  ['throw', { type: 'throw', dur: 0.76 }], ['fall', { type: 'fall', dur: 2.6 }], ['celebrate', { type: 'celebrate', dur: 4 }],
 ];
 const KITS = [
   { shirt: '#c8102e', shorts: '#ffffff', socks: '#c8102e' },

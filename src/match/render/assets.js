@@ -9,18 +9,20 @@ const BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.me
 export const ASSET_URL = `${BASE}assets/match/`;
 export const HAIR_STYLES = ['Hair_Buzzed', 'Hair_SimpleParted', 'Hair_Long'];
 
-// oblasti těla pro dres (atribut aKit): 0 kůže/hlava, 1 dres, 2 trenýrky, 3 štulpny, 4 kopačky, 5 ruce (rukavice brankáře), 6 předloktí
-export const REGION = { SKIN: 0, SHIRT: 1, SHORTS: 2, SOCKS: 3, BOOTS: 4, HANDS: 5, FOREARM: 6 };
-
-let cache = null;
+let cache = null; let bodyCache = null;
+/** Tělo s klipy pro zápas. */
 export function loadPlayerAssets() {
-  if (!cache) cache = load().catch((e) => { cache = null; throw e; });
+  if (!cache) cache = Promise.all([loadBody(), new GLTFLoader().loadAsync(`${ASSET_URL}anims.glb`)]).then(([b, ag]) => ({ ...b, clips: Object.fromEntries(ag.animations.map((c) => [c.name, c])) })).catch((e) => { cache = null; throw e; });
   return cache;
+}
+/** Jen tělo (portréty hráčů nepotřebují animace). */
+export function loadBody() {
+  if (!bodyCache) bodyCache = load().catch((e) => { bodyCache = null; throw e; });
+  return bodyCache;
 }
 
 async function load() {
-  const loader = new GLTFLoader();
-  const [pg, ag] = await Promise.all([loader.loadAsync(`${ASSET_URL}player.glb`), loader.loadAsync(`${ASSET_URL}anims.glb`)]);
+  const pg = await new GLTFLoader().loadAsync(`${ASSET_URL}player.glb`);
   const scene = pg.scene;
   scene.updateMatrixWorld(true);
   const skinned = [];
@@ -40,6 +42,8 @@ async function load() {
     m.userData.part = nm ? (nm === 'Hair_Beard' ? 'beard' : nm.startsWith('Hair') ? 'hair' : 'brows2') : /Eyes/i.test(m.material.name) ? 'eyes' : /Hair/i.test(m.material.name) ? 'brows' : 'other';
   });
   body.userData.part = 'body';
+  // dlouhé vlasy jsou modelované na nižší hlavu: posunout a lehce rozšířit
+  skinned.filter((m) => m.userData.style === 'Hair_Long').forEach((m) => { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 1.04, p.getY(i) + 0.062, (p.getZ(i) + 0.02) * 1.05 - 0.03); p.needsUpdate = true; });
   // odstranit osiřelé kostry účesů (všechno mimo kostru těla, co nejsou sítě)
   const keepBones = new Set(skeleton.bones);
   const rootBone = skeleton.bones[0];
@@ -51,16 +55,11 @@ async function load() {
   scene.traverse((o) => { if (!o.userData.keep && !keepBones.has(o)) drop.push(o); });
   drop.forEach((o) => { if (o.parent) o.parent.remove(o); });
 
-  // oblasti dresu podle dominantní kosti + výšky v klidové poloze
-  const bodyGeo = body.geometry;
+  footballBody(body);
   const bindH = bindHeights(body);
-  bodyGeo.setAttribute('aKit', new THREE.BufferAttribute(regionsFor(body, bindH), 1));
-
-  const clips = {};
-  ag.animations.forEach((c) => { clips[c.name] = c; });
   // rozměry v klidu: výška postavy, záda v úrovni hrudníku (číslo na dres)
   const info = { minY: bindH.min, maxY: bindH.max, ...backOf(body, bindH) };
-  return { template: scene, body, skeleton, hairs, clips, info };
+  return { template: scene, body, skeleton, hairs, info };
 }
 
 function bindHeights(mesh) {
@@ -87,25 +86,45 @@ function backOf(mesh, bh) {
   return { chestY: y0, backZ: zmin, frontZ: zmax, chestXMin: xmin, chestXMax: xmax };
 }
 
-function regionsFor(mesh, bh) {
-  const g = mesh.geometry; const si = g.attributes.skinIndex; const sw = g.attributes.skinWeight;
-  const bones = mesh.skeleton.bones.map((b) => b.name);
-  const H = bh.max - bh.min; const n = si.count; const out = new Float32Array(n);
-  // výšky jako podíl postavy (0 chodidla, 1 temeno)
-  const WAIST = 0.545; const SHORTS_END = 0.37; const SOCK_TOP = 0.285; const BOOT_TOP = 0.065;
+/* Z kulturisty fotbalista: štíhlejší paže, stehna a hrudník, volný dres a trenýrky. Vše v klidové poloze, animace zůstávají.
+   Přidá atributy pro obarvení dresu v shaderu (character.js), hranice jsou tak rovné a ostré:
+     aBind = x, y (0 chodidla – 1 temeno), z v klidové poloze; aArm = 0 rameno, 1 loket, 2 zápěstí; aNeck = váha krku a hlavy. */
+function footballBody(mesh) {
+  const g = mesh.geometry; const pos = g.attributes.position; const nor = g.attributes.normal; const si = g.attributes.skinIndex; const sw = g.attributes.skinWeight;
+  const bones = mesh.skeleton.bones; const M = mesh.matrixWorld; const inv = M.clone().invert();
+  const at = {}; bones.forEach((b, i) => { at[b.name] = new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[i].clone().invert()).applyMatrix4(mesh.bindMatrixInverse).applyMatrix4(M); });
+  const AXIS = {}; ['l', 'r'].forEach((s) => { Object.assign(AXIS, { [`upperarm_${s}`]: [`upperarm_${s}`, `lowerarm_${s}`, 0.26], [`lowerarm_${s}`]: [`lowerarm_${s}`, `hand_${s}`, 0.14], [`thigh_${s}`]: [`thigh_${s}`, `calf_${s}`, 0.1], [`calf_${s}`]: [`calf_${s}`, `foot_${s}`, 0.06] }); });
+  const bh = bindHeights(mesh); const H = bh.max - bh.min; const n = pos.count;
+  const bind = new Float32Array(n * 3); const arm = new Float32Array(n); const neck = new Float32Array(n);
+  const v = new THREE.Vector3(); const a = new THREE.Vector3(); const d = new THREE.Vector3(); const q = new THREE.Vector3(); const nn = new THREE.Vector3(); const nm = new THREE.Matrix3().getNormalMatrix(M); const nmi = new THREE.Matrix3().getNormalMatrix(inv);
+  const onAxis = (name) => { const [b0, b1] = AXIS[name]; a.copy(at[b0]); d.copy(at[b1]).sub(a); const len = d.length(); d.divideScalar(len); return { t: q.copy(v).sub(a).dot(d) / len, len }; };
   for (let i = 0; i < n; i++) {
-    let best = 0; let bw = -1;
-    for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
-    const b = bones[best] || ''; const y = (bh.ys[i] - bh.min) / H;
-    let r = REGION.SKIN;
-    if (/^(Head|neck)/.test(b)) r = REGION.SKIN;
-    else if (/^(hand|index|middle|ring|pinky|thumb)/.test(b)) r = REGION.HANDS;
-    else if (/^lowerarm/.test(b)) r = REGION.FOREARM;
-    else if (/^(spine|clavicle|upperarm)/.test(b)) r = y < WAIST ? REGION.SHORTS : REGION.SHIRT;
-    else if (/^(pelvis|thigh)/.test(b)) r = y >= WAIST ? REGION.SHIRT : y >= SHORTS_END ? REGION.SHORTS : y >= SOCK_TOP ? REGION.SKIN : REGION.SOCKS;
-    else if (/^calf/.test(b)) r = y >= SOCK_TOP ? (y >= SHORTS_END ? REGION.SHORTS : REGION.SKIN) : y < BOOT_TOP ? REGION.BOOTS : REGION.SOCKS;
-    else if (/^(foot|ball)/.test(b)) r = y < BOOT_TOP ? REGION.BOOTS : REGION.SOCKS;
-    out[i] = r;
+    v.fromBufferAttribute(pos, i).applyMatrix4(M); nn.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize();
+    const y = (v.y - bh.min) / H; let best = ''; let bw = -1; let torso = 0; let nk = 0; let armW = 0;
+    for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); const b = (bones[si.getComponent(i, k)] || {}).name || ''; if (w > bw) { bw = w; best = b; } if (/^(spine|clavicle)/.test(b)) torso += w; if (/^(Head|neck)/.test(b)) nk += w; if (/^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(b)) armW += w; }
+    neck[i] = nk;
+    const side = /_r$/.test(best) || (!/_l$/.test(best) && Math.sign(v.x) === Math.sign(at.upperarm_r.x)) ? 'r' : 'l';
+    // ztenčení kolem os kostí podle vah (bez švů)
+    for (let k = 0; k < 4; k++) {
+      const w = sw.getComponent(i, k); const b = (bones[si.getComponent(i, k)] || {}).name || ''; if (!w || !AXIS[b]) continue;
+      const { t, len } = onAxis(b); q.copy(a).addScaledVector(d, Math.max(0, Math.min(1, t)) * len); v.lerp(q, AXIS[b][2] * w);
+    }
+    if (torso > 0) { v.x *= 1 - 0.07 * torso; v.z = at.spine_02.z + (v.z - at.spine_02.z) * (1 - 0.1 * torso); }
+    if (armW > 0.02) {
+      if (/^(hand|index|middle|ring|pinky|thumb)/.test(best)) arm[i] = 2.2; else { const lo = onAxis(`lowerarm_${side}`).t; const up = onAxis(`upperarm_${side}`).t; arm[i] = up < 1 && lo < 0.02 ? Math.max(0, up) : 1 + Math.max(0, Math.min(1.1, lo)); }
+    }
+    // volný dres: pod hrudníkem visí rovně, svaly nejsou vidět
+    const cloth = nk < 0.5 && arm[i] < 0.78 && y > 0.5 && y < 0.83 ? 1 : 0;
+    if (cloth && arm[i] < 0.02) {
+      const cx = 0; const cz = at.spine_02.z; const dx = v.x - cx; const dz = v.z - cz; const rx = 0.172; const rz = 0.118; const e = Math.hypot(dx / rx, dz / rz);
+      if (y < 0.72 && e < 1 && e > 0.3) { const k = 1 + (1 / e - 1) * Math.min(1, (0.72 - y) / 0.05) * 0.9; v.x = cx + dx * k; v.z = cz + dz * k; }
+      q.set(dx / rx, 0, dz / rz).normalize(); nn.lerp(q, 0.55).normalize();
+    }
+    // trenýrky se dolů rozšiřují
+    if (y < 0.5 && y > 0.335 && arm[i] < 0.02) { const s = v.x >= 0 ? (at.thigh_l.x >= 0 ? 'l' : 'r') : (at.thigh_l.x >= 0 ? 'r' : 'l'); const { t, len } = onAxis(`thigh_${s}`); q.copy(a).addScaledVector(d, Math.max(0, Math.min(1, t)) * len); const f = 0.1 + 0.16 * (0.5 - y) / 0.165; v.x += (v.x - q.x) * f; v.z += (v.z - q.z) * f; }
+    bind.set([v.x, y, v.z - at.spine_02.z], i * 3);
+    v.applyMatrix4(inv); pos.setXYZ(i, v.x, v.y, v.z); nn.applyMatrix3(nmi).normalize(); nor.setXYZ(i, nn.x, nn.y, nn.z);
   }
-  return out;
+  pos.needsUpdate = true; nor.needsUpdate = true;
+  g.setAttribute('aBind', new THREE.BufferAttribute(bind, 3)); g.setAttribute('aArm', new THREE.BufferAttribute(arm, 1)); g.setAttribute('aNeck', new THREE.BufferAttribute(neck, 1));
 }

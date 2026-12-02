@@ -77,7 +77,7 @@ export function buildStadium(scene, renderer, { match, kitsAll, clubs = {}, cres
   const ptex = keepTex(pitchTexture()); ptex.anisotropy = aniso;
   const rtex = keepTex(pitchRoughTexture());
   const pitchMat = new THREE.MeshStandardMaterial({ map: ptex, roughnessMap: rtex, roughness: wet ? 0.42 : 1, metalness: 0 });
-  const grassFx = patchGrass(pitchMat, { wet, snow: cond.weather === 'snow', worn: ground && ground.pitch !== undefined ? groundWorn(ground) : big ? 0 : venue === 'town' ? 0.35 : venue === 'small' ? 0.65 : 1 });
+  const grassFx = patchGrass(pitchMat, { checker: ground ? (ground.pitch >= 2 || (ground.pitch === undefined && ground.stands >= 8) ? 1 : 0) : 1, wet, snow: cond.weather === 'snow', worn: ground && ground.pitch !== undefined ? groundWorn(ground) : big ? 0 : venue === 'town' ? 0.35 : venue === 'small' ? 0.65 : 1 });
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(121, 83, 1, 1), pitchMat);
   pitch.rotation.x = -Math.PI / 2;
   pitch.receiveShadow = true;
