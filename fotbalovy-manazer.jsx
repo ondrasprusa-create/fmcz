@@ -907,7 +907,7 @@ const setpOfG = (g) => ({ ...DEFAULT_SETP, ...((g && g.setp) || {}) });
 const setpOf = (T) => ({ ...DEFAULT_SETP, ...((T && T.setp) || {}) });
 function aiSetp(clubId) {
   const h = strHash(`sp:${clubId}`);
-  return { ...DEFAULT_SETP, corner: ['zadni', 'predni', 'stred', 'kratce', 'zadni'][h % 5], def: ['zona', 'clovek', 'kombinace', 'kombinace'][(h >> 3) % 4], back: [3, 3, 2, 4][(h >> 6) % 4], posts: [1, 1, 0, 2][(h >> 9) % 4], up: [0, 0, 1, 1, 2][(h >> 11) % 5] };
+  return { ...DEFAULT_SETP, corner: ['zadni', 'predni', 'stred', 'kratce', 'zadni'][h % 5], def: ['zona', 'clovek', 'kombinace', 'kombinace'][(h >>> 3) % 4], back: [3, 3, 2, 4][(h >>> 6) % 4], posts: [1, 1, 0, 2][(h >>> 9) % 4], up: [0, 0, 1, 1, 2][(h >>> 11) % 5] };
 }
 function setSetp(g, patch) {
   g.setp = { ...setpOfG(g), ...patch };
@@ -2322,6 +2322,8 @@ function ensureV8(g) {
   ensureSocial(g);
   ensureMol(g);
   ensureCtV(g);
+  // lavička 11: starší hry ji doplní při načtení
+  if (g.players && g.players[g.clubId] && Array.isArray(g.bench) && g.bench.length < BENCH_SIZE && g.players[g.clubId].length > 11 + g.bench.length) repairLineup(g);
 }
 /* Starší uložené hry: doplnění 6.–10. ligy (I. A třída až IV. třída) */
 function ensureV9(g) {
@@ -12495,7 +12497,8 @@ function TacticsScreen({ game, act, locked, notify }) {
         <TacSlotsSection game={game} act={act} locked={locked} />
           </div>
         ) : (
-          <div className="fm-scroll flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
+          <div className="fm-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:flex-row lg:overflow-hidden" data-lineup-layout>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div ref={pitchRef} className="flex min-h-[540px] flex-1 items-start justify-center">
           <FormationEditor game={game} act={act} locked={locked} selSlot={selSlot} onSlotClick={(i) => { if (game.lineup[i]) setFocusId(game.lineup[i]); onSlotClick(i); }} byId={byId} size={size} dropSlot={drag && drag.over && drag.over.slot !== undefined ? drag.over.slot : null} />
         </div>
@@ -12520,20 +12523,23 @@ function TacticsScreen({ game, act, locked, notify }) {
             </div>
           )}
         </div>
-            <div data-zone="bench" className={`mt-3 shrink-0 ${drag && drag.over && drag.over.zone === 'bench' ? 'bg-sky-500/10 ring-1 ring-sky-400/60' : ''}`}>
+        </div>
+        <div className="fm-scroll flex shrink-0 flex-col gap-3 lg:min-h-0 lg:w-[300px] lg:overflow-y-auto lg:pr-1 xl:w-[340px]" data-side-lists>
+            <div data-zone="bench" className={`shrink-0 ${drag && drag.over && drag.over.zone === 'bench' ? 'bg-sky-500/10 ring-1 ring-sky-400/60' : ''}`}>
               <div className="mb-1.5 flex items-baseline justify-between"><h3 className="fm-display text-lg font-bold text-white">Náhradníci</h3><span className="text-xs tabular-nums text-slate-400">{bench.length}/{BENCH_SIZE}</span></div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-6" onMouseLeave={() => setHoverId(null)}>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2" onMouseLeave={() => setHoverId(null)}>
                 {bench.map((p) => <div key={p.id} onMouseEnter={() => setHoverId(p.id)}>{card(p, true)}</div>)}
                 {!bench.length && <p className="col-span-full py-3 text-xs text-slate-500">Lavička je prázdná – přetáhni sem hráče.</p>}
               </div>
             </div>
-            <div data-zone="rest" className={`mt-3 shrink-0 ${drag && drag.over && drag.over.zone === 'rest' ? 'bg-white/5 ring-1 ring-white/30' : ''}`}>
+            <div data-zone="rest" className={`shrink-0 ${drag && drag.over && drag.over.zone === 'rest' ? 'bg-white/5 ring-1 ring-white/30' : ''}`}>
               <div className="mb-1.5 flex items-baseline justify-between"><h3 className="fm-display text-lg font-bold text-white">Mimo nominaci</h3><span className="text-xs tabular-nums text-slate-400">{rest.length}</span></div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-6" onMouseLeave={() => setHoverId(null)}>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2" onMouseLeave={() => setHoverId(null)}>
                 {rest.map((p) => <div key={p.id} onMouseEnter={() => setHoverId(p.id)}>{card(p, false)}</div>)}
                 {!rest.length && <p className="col-span-full py-3 text-xs text-slate-500">Všichni hráči jsou v sestavě nebo na lavičce.</p>}
               </div>
             </div>
+        </div>
           </div>
         )}
       </section>

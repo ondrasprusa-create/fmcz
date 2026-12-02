@@ -76,5 +76,8 @@ E.setSetp(g, { askCorner: true });
 m = E.createMatch(g, { home: g.clubId, away: opp }); m.status = 'live'; let cornerPrompt = 0; n = 0;
 while (m.status !== 'finished' && n < 400) { n += 1; m = E.simulateMinute(m); if (m.spAsk) { if (m.spAsk.kind === 'corner' && m.spAsk.prompt) cornerPrompt += 1; m = E.decideSetPiece(m, {}); } if (m.status === 'halftime') m.status = 'live'; }
 ok(cornerPrompt === 0, 'zaškrtnuté rohy jdou rovnou do rady bez předotázky');
+// nastavení standardek soupeřů je platné u všech klubů (dřív záporný posun → pád panelu)
+const badAi = Object.keys(E.CLUB_BY_ID).filter((id) => { const s = E.aiSetp(id); return !E.SP_DEF[s.def] || !E.SP_CORNER[s.corner] || ![2, 3, 4].includes(s.back) || ![0, 1, 2].includes(s.posts) || ![0, 1, 2].includes(s.up); });
+ok(!badAi.length, `platné nastavení standardek všech klubů (špatně ${badAi.length})`);
 console.log(err ? `${err} chyb` : 'OK – 0 chyb');
 process.exit(err ? 1 : 0);
