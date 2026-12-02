@@ -25,7 +25,7 @@ globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: 
 /* ---------- sestavení enginu ---------- */
 fs.mkdirSync(OUT, { recursive: true });
 const enginePath = path.join(OUT, 'engine.mjs');
-const src = `${fs.readFileSync(path.join(ROOT, 'fotbalovy-manazer.jsx'), 'utf8')}\nexport { createGame, createMatch, simulateMinute, CLUB_BY_ID };\n`;
+const src = `${fs.readFileSync(path.join(ROOT, 'fotbalovy-manazer.jsx'), 'utf8')}\nexport { createGame, createMatch, simulateMinute, decideSetPiece, CLUB_BY_ID };\n`;
 await build({
   stdin: { contents: src, resolveDir: ROOT, sourcefile: 'engine-src.jsx', loader: 'jsx' },
   bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', outfile: enginePath, logLevel: 'error',
@@ -41,7 +41,7 @@ const { createPitchSim } = await import(pathToFileURL(path.join(ROOT, 'src/match
 const M = {
   speeds: [], maxSpeed: 0, kicks: {}, spreadIn: [], spreadOut: [], widthIn: [], teleports: [], offsideBad: [], offsidePlanMiss: [],
   minuteBad: [], phaseLong: [], doneBad: [], stalls: 0, mismatch: 0, fallback: 0, exceptions: [], headDist: [], saveReach: [], phaseDur: [],
-  shotDist: [], hdrDist: [], recover: 0, missed: 0, repick: 0, matches: 0, minutes: 0, goals: 0, shots: 0, simTime: 0,
+  shotDist: [], hdrDist: [], defNear: [], alone: 0, recover: 0, missed: 0, repick: 0, matches: 0, minutes: 0, goals: 0, shots: 0, simTime: 0,
 };
 const push = (k, v) => { (M.kicks[k] = M.kicks[k] || []).push(v); };
 const pct = (a, p) => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]; };
@@ -66,10 +66,20 @@ for (let mi = 0; mi < fixtures.length; mi++) {
   try { sim = createPitchSim(m, { seed: SEED * 1000 + mi, trace: true }); } catch (e) { M.exceptions.push(`create: ${e.stack}`); continue; }
   const W = sim._world;
   // měření v každém vnitřním kroku
-  const prev = {}; let prevB = null; let cut = sim.state.cut; let sampleT = 0;
+  let ti = 0; const prev = {}; let prevB = null; let cut = sim.state.cut; let sampleT = 0;
   const WATCH = DUMP_M !== null && +DUMP_M === mi && arg('watch', null) ? arg('watch').split(',').map(Number) : null; let wnx = 0;
   W.onTick = (W2, h) => {
     const S = W2.S;
+    // obrana při střelách nohou ze hry: nejbližší obránce a jestli stojí někdo mezi střelcem a brankou
+    for (; ti < sim.trace.length; ti++) {
+      const x = sim.trace[ti]; const sh = x.e === 'shot' && !x.pen && !x.header && S.players[x.by];
+      if (!sh) continue;
+      const d = sh.side === 'home' ? 1 : -1; const u = sh.x * d;
+      const opp = Object.values(S.players).filter((p) => p.side !== sh.side && p.slot !== 'BR');
+      const near = Math.min(...opp.map((p) => Math.hypot(p.x - sh.x, p.z - sh.z)));
+      M.defNear.push(near);
+      if (near > 3 && !opp.some((p) => p.x * d > u - 0.5 && Math.abs(p.z - (sh.z * (52.5 - p.x * d)) / Math.max(1, 52.5 - u)) < 6)) M.alone++;
+    }
     if (WATCH && S.t >= WATCH[0] && S.t <= WATCH[1] && S.t >= wnx) {
       wnx = S.t + 0.25; const B = S.ball; const bi = W2.bi; const pb = W2.plan && W2.plan.beats[W2.plan.i];
       console.log(S.t.toFixed(2), 'ball', B.x.toFixed(1), B.z.toFixed(1), B.y.toFixed(1), Math.hypot(B.vx, B.vz).toFixed(1), 'own', B.owner, B.owner && W2.A[B.owner] ? W2.A[B.owner].side : '', 'tgt', bi.target, 'nc', bi.noCollect, 'sp', W2.setpiece && W2.setpiece.type, 'beat', pb && pb.k, pb && (pb.phase || pb.st), 'relay', pb && pb.relay, 'w', pb && pb.w && W2.A[pb.w] ? [W2.A[pb.w].P.x.toFixed(1), W2.A[pb.w].P.z.toFixed(1), W2.A[pb.w].side] : '', 'o', B.owner && W2.A[B.owner] ? [W2.A[B.owner].P.x.toFixed(1), W2.A[B.owner].P.z.toFixed(1), W2.A[B.owner].tx.toFixed(1), W2.A[B.owner].tz.toFixed(1)] : '');
@@ -113,6 +123,8 @@ for (let mi = 0; mi < fixtures.length; mi++) {
       if (want) {
         want = false;
         m = E.simulateMinute(m);
+        if (m.spAsk) m = E.decideSetPiece(m, {}); // rozhodnutí i upozornění čekající na trenéra přeskočit
+        if (m.paused) m = { ...m, paused: false, alert: null };
         if (m.status === 'halftime') m = { ...m, status: 'live' };
         sim.sync(m);
       }
@@ -194,7 +206,7 @@ try {
   let want = false;
   const ctl = { running: true, speed: 8, vmode: 'key', frozen: false, slow: null, done: () => { want = true; } };
   const sim = createPitchSim(m, { seed: 99 });
-  const run = (sec) => { for (let i = 0; i < sec * 60; i++) { sim.step(1 / 60, ctl); if (want) { want = false; m = E.simulateMinute(m); if (m.status === 'halftime') m = { ...m, status: 'live' }; sim.sync(m); } } };
+  const run = (sec) => { for (let i = 0; i < sec * 60; i++) { sim.step(1 / 60, ctl); if (want) { want = false; m = E.simulateMinute(m); if (m.spAsk) m = E.decideSetPiece(m, {}); if (m.paused) m = { ...m, paused: false, alert: null }; if (m.status === 'halftime') m = { ...m, status: 'live' }; sim.sync(m); } } };
   run(20);
   if (sim.state.tick < 3) ctlIssues.push(`8× klíčové momenty: za 20 s jen ${sim.state.tick} minut`);
   ctl.frozen = true; const t0 = sim.state.t; const pos = JSON.stringify(sim.state.players); run(2);
@@ -236,6 +248,9 @@ check('dlouhé míče ≤ 25 m/s', pct(M.kicks.lofted || [0], 100) <= 25, `${f1(
 check('střely ~25–32 m/s', pct(M.kicks.shot || [], 5) >= 24.5 && pct(M.kicks.shot || [], 100) <= 32.5, `${f1(pct(M.kicks.shot || [], 5))}–${f1(pct(M.kicks.shot || [], 100))}`);
 check('střely z rozumné vzdálenosti (≤ 36 m, hlavičky ≤ 18 m)', pct(M.shotDist, 100) <= 36 && pct(M.hdrDist, 100) <= 18, `${f1(pct(M.shotDist, 100))} / ${f1(pct(M.hdrDist, 100))}`);
 check('délka týmu ~30–52 m', pct(M.spreadIn, 50) >= 33 && pct(M.spreadIn, 50) <= 52 && pct(M.spreadOut, 50) >= 28 && pct(M.spreadOut, 50) <= 46, `${f1(pct(M.spreadIn, 50))} / ${f1(pct(M.spreadOut, 50))}`);
+const aloneP = (100 * M.alone) / Math.max(1, M.defNear.length);
+check('střelec sám před brankářem 3–20 % střel ze hry', aloneP >= 3 && aloneP <= 20, `${f1(aloneP)} %`);
+check('obránce u střelce (medián ≤ 3,5 m)', pct(M.defNear, 50) <= 3.5, `${f1(pct(M.defNear, 50))} m`);
 check('žádný nechtěný ofsajd', M.offsideBad.length === 0, `${M.offsideBad.length} ${M.offsideBad.slice(0, 4).join(' | ')}`);
 check('plánované ofsajdy jsou ofsajdy', M.offsidePlanMiss.length === 0, `${M.offsidePlanMiss.length} ${M.offsidePlanMiss.slice(0, 4).join(' | ')}`);
 check('každá minuta skončí správnou událostí', M.minuteBad.length === 0, `${M.minuteBad.length} ${M.minuteBad.slice(0, 6).join(' | ')}`);

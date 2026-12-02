@@ -84,7 +84,9 @@ export function computeTargets(W) {
       const ref = opp ? opp.P : (W.bi.dest || B);
       const cand = list.filter((a) => a.slot !== 'BR' && !a.down).map((a) => ({ a, dd: hyp(a.P.x - ref.x, a.P.z - ref.z) - (W.press[side].includes(a.P.id) ? 3 : 0) }));
       cand.sort((p, q) => p.dd - q.dd);
-      pressers = cand.slice(0, n).map((c) => c.a.P.id);
+      // poslední dva obránci k míči nevystupují, dokud ho nemají na dosah
+      const last = bu > -36 ? cand.filter((c) => c.a.slot === 'OBR').sort((p, q) => p.a.P.x * d - q.a.P.x * d).slice(0, 2) : [];
+      pressers = cand.filter((c) => !last.includes(c) || c.dd < 4).slice(0, n).map((c) => c.a.P.id);
       W.press[side] = pressers;
     } else W.press[side] = [];
     W.support[side] = owner && owner.side === side
@@ -92,6 +94,7 @@ export function computeTargets(W) {
       : [];
     const offL = inPoss ? offLine(W, side) : 0;
     const oppList = agentsOf(W, other(side));
+    const lineU = clamp(bu - 13, -40, -4 + (W.tacs[side].line - 50) * 0.3); // společná linie obránců
     for (const a of list) {
       if (a.leaving) continue;
       const me = uL(a);
@@ -130,6 +133,13 @@ export function computeTargets(W) {
               if (dd < bd) { bd = dd; best = { u: ou - 1.6, l: ol }; }
             }
             if (best) tgt = { u: lerp(tgt.u, best.u, 0.32), l: lerp(tgt.l, best.l, 0.32) };
+            if (a.slot === 'OBR') tgt = { u: lineU, l: bu < 0 ? lerp(tgt.l, bl, 0.25) : tgt.l };
+            // míč za zády: návrat mezi míč a branku (rychlosti laděné na 10–15 % střel bez obránce, viz tools/sim_check.mjs)
+            const obr = a.slot === 'OBR';
+            if (me.u > bu - 1 && bu < 8 && (obr || a.slot === 'ZÁL')) {
+              tgt = { u: Math.max(lerp(bu, -HL, obr ? 0.45 : 0.25), -HL + 6), l: lerp(bl, 0, obr ? 0.45 : 0.25) + a.latM * (obr ? 0.22 : 0.4) };
+              urg = obr ? 0.9 : 0.75;
+            }
           }
         }
       }

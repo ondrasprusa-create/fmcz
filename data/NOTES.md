@@ -401,3 +401,10 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Kolo 41h: Sestava – přetažení karty na kartu ve stejném seznamu (lavička / mimo nominaci) hráče přesune na to místo a ostatní posune (swapSquadSpots insert); mezi seznamy a kliknutím se prohazuje. Profil hráče už neukazuje blok „Skutečnost, podzim 2026/27“ (data FAČR zůstávají jen pro ratingy).
 - Kolo 42 – Soutěže → Statistiky (StatsScreen, data-teamstats): výběr země, soutěže a týmu; „Kde vynikáme / Kde zaostáváme“ (4 nejlepší a nejhorší pořadí), 28 týmových statistik ve skupinách Útok / Hra s míčem / Obrana / Disciplína s hodnotou, průměrem soutěže a pořadím „X. z N“, vpravo žebříček vybrané statistiky. Engine: f.st u zápasů naší soutěže (střely, na branku, xG×100, držení %, rohy, fauly, ŽK, ČK – skutečné), leagueTeamStats(g, lg) sčítá zápasy (naše soutěž g.fixtures, ostatní leagueRoundsView), matchSheet dopočítá přihrávky, driblinky, centry, odebrání, zachycení, hlavičkové souboje, ofsajdy, velké šance z teamProfile (průměrné atributy top 13, brankář, taktika) a výsledku (withSeed → deterministické). TSTAT_DEFS (hi = vyšší je lepší), leagueStatRanks. Cache v paměti. Test: tests/teamstats.mjs.
 - Rohové kopy: výchozí rozehrání „Mix“ (SP_CORNER.mix – každý roh náhodně zadní/přední tyč, malé vápno, krátce). Test v setpieces.mjs.
+
+
+## Přepracování zápasu, krok 1: obrana (2026-12-02)
+- Naměřeno před změnou (24 zápasů): 55 % střel nohou ze hry bez obránce, nejbližší obránce medián 5,6 m. Po změně 15 % a 2,7 m.
+- shape.js: společná linie obránců (lineU), poslední dva obránci nevystupují k míči dál než 4 m, po překonání návrat mezi míč a branku (obránci urg 0,9, záložníci 0,75). Výsledky dál určuje engine.
+- sim_check.mjs: dvě nové kontroly (střelec sám 3–20 %, obránce do 3,5 m) a přeskakování rozhodnutí a upozornění pro trenéra.
+- Další kroky plánu: standardky na nejvýš 3 kliknutí v obrázku, víc druhů šancí, taktika viditelná na hřišti (hřiště dnes čte jen tempo, šířku, výšku obrany a presink), role hráčů.
