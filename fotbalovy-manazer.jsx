@@ -15101,6 +15101,17 @@ function suitOf(pos, slot) {
   return { f, pct: 35, label: 'Zcela nevhodná pozice', short: 'Zcela nevhodná', c: '#ef4444' };
 }
 const splitKey = (s) => { const i = s.indexOf(':'); return [s.slice(0, i), s.slice(i + 1)]; };
+// místo na trávníku zápasové taktiky → klíč grass:x,y (procenta hřiště)
+function grassKeyAt(el, x, y) {
+  const pitch = el && el.closest ? el.closest('.fm-tpitch') : null;
+  if (!pitch) return null;
+  const r = pitch.getBoundingClientRect();
+  if (!r.width || !r.height) return null;
+  const gx = Math.round(clamp(((x - r.left) / r.width) * 100, 4, 96));
+  const gy = Math.round(clamp(((y - r.top) / r.height) * 100, 8, 79));
+  return `grass:${gx},${gy}`;
+}
+const grassSlot = (key) => { const [x, y] = key.slice(6).split(',').map(Number); const role = roleOf(x, y); return { x, y, role, pos: roleBase(role, y) }; };
 const posOf = (e) => ({ slot: e.slot, role: e.role, sx: e.sx, sy: e.sy });
 
 function makeDraft(T) {
@@ -15221,8 +15232,10 @@ function PitchToken({ e, kit, isIn, selected, target, dragging, onDown, onClick 
 }
 
 function TacticalPitch({ d, kitOf, sel, over, dragKey, isIn, freeSlots, onDown, onClick, size }) {
+  const gx = over && over.startsWith('grass:') ? grassSlot(over) : null;
   return (
-    <div className="fm-pitch fm-tpitch relative shrink-0 select-none overflow-hidden rounded-xl shadow-inner ring-1 ring-emerald-950" style={size || undefined}>
+    <div className="fm-pitch fm-tpitch relative shrink-0 select-none overflow-hidden rounded-xl shadow-inner ring-1 ring-emerald-950" style={size || undefined} onClick={(ev) => { if (!sel || !sel.startsWith('pitch:') || (ev.target.closest && ev.target.closest('[data-drop]'))) return; const k = grassKeyAt(ev.target, ev.clientX, ev.clientY); if (k) onClick(k); }}>
+      {gx && <div className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-emerald-300 bg-emerald-400/20 px-2 py-3 text-[11px] font-bold text-emerald-100" style={{ left: `${gx.x}%`, top: `${gx.y}%` }}>{ROLE_LABEL[gx.role] || gx.role}</div>}
       <div className="pointer-events-none absolute inset-3 rounded-sm border-2 border-white/25" />
       <div className="pointer-events-none absolute left-3 right-3 top-1/2 border-t-2 border-white/25" />
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-[18%] w-[26%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/25" />
@@ -15338,6 +15351,17 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
     if (ka === 'bench' && kb === 'pitch') { planSub(ib, ia); return; }
     if (ka === 'pitch' && kb === 'bench') { planSub(ia, ib); return; }
     if (ka === 'pitch' && kb === 'slot') { const s = freeSlots[+ib]; if (s) setD(draftMove(d, ia, s)); return; }
+    if (ka === 'pitch' && kb === 'grass') {
+      const P = d.onPitch.find((e) => e.id === ia);
+      if (!P) return;
+      if (P.slot === 'BR') { say('Brankář zůstává v bráně – prohoď ho s jiným hráčem nebo vystřídej.'); return; }
+      const g2 = grassSlot(b);
+      if (g2.role === 'BR') return;
+      setD(draftMove(d, ia, g2));
+      const s2 = suitFor(P, { slot: g2.pos, role: g2.role, sy: g2.y });
+      say(`${surname(P.name)} se posouvá: ${(ROLE_LABEL[g2.role] || g2.role).toLowerCase()} (${s2.label.toLowerCase()}, ${s2.pct} %).`, s2.f >= 0.85 ? 'ok' : 'warn');
+      return;
+    }
     if (ka === 'bench' && kb === 'slot') say('Náhradník musí vystřídat konkrétního hráče – přetáhni ho přímo na hráče na hřišti.');
   };
   const clickKey = (k) => {
@@ -15361,7 +15385,9 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
       const el = document.elementFromPoint(x, y);
       const t = el && el.closest ? el.closest('[data-drop]') : null;
       const v = t ? t.getAttribute('data-drop') : null;
-      return v && v !== k ? v : null;
+      if (v && v !== k) return v;
+      if (!v && k.startsWith('pitch:')) return grassKeyAt(el, x, y);
+      return null;
     };
     let timer = null;
     const autoScroll = () => {
@@ -15409,6 +15435,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
       else if (kk === 'pitch' && ko === 'bench' && t) { suit = suitFor(t, p); text = `Střídání – přichází ${surname(t.name)}, odchází ${surname(p.name)}`; }
       else if (kk === 'pitch' && ko === 'pitch' && t) { suit = suitFor(p, t); text = `Prohodit pozice: ${surname(t.name)}, ${ROLE_LABEL[t.role] || t.slot}`; }
       else if (kk === 'pitch' && ko === 'slot') { const s = freeSlots[+io]; if (s) { suit = suitFor(p, { slot: s.pos, role: s.role, sy: s.y }); text = `Přesunout na pozici ${ROLE_LABEL[s.role] || s.role}`; } }
+      else if (kk === 'pitch' && ko === 'grass' && p.slot !== 'BR') { const g2 = grassSlot(drag.over); suit = suitFor(p, { slot: g2.pos, role: g2.role, sy: g2.y }); text = `Posunout sem: ${ROLE_LABEL[g2.role] || g2.role}`; }
     }
     return { p, text, suit, kit: kk === 'bench' ? benchKit(p) : kitOf(p) };
   })() : null;
