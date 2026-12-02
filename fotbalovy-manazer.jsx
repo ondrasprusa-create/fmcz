@@ -385,7 +385,9 @@ function simulateLeagueRound(g, lg, r) {
       return [sm.score.home, sm.score.away];
     }
     const res = quickSim(g, h, a);
-    if (g.watch && g.watch.includes(lg)) { quickStats(g, h, res[0], res[1]); quickStats(g, a, res[1], res[0]); }
+    // statistiky hráčů načtených klubů (sledované soutěže, B-týmy, kluby z nabídek); naše rezerva má vlastní
+    if (h !== g.reserveId) quickStats(g, h, res[0], res[1]);
+    if (a !== g.reserveId) quickStats(g, a, res[1], res[0]);
     if (g.reserveId && (h === g.reserveId || a === g.reserveId)) reserveMatchEffects(g, h === g.reserveId ? res[0] : res[1], h === g.reserveId ? res[1] : res[0]);
     return res;
   });
@@ -3259,7 +3261,9 @@ function toggleBench(g, pid) {
 
 function topScorers(g, limit = 10, lg = userLeague(g)) {
   const list = [];
-  (g.leagues[lg] ? g.leagues[lg].clubs : []).forEach((cid) => (g.players[cid] || []).forEach((p) => { if (p.goals > 0) list.push({ ...p, clubId: cid }); }));
+  const tracked = isTracked(g, lg);
+  if (!tracked) shadowStatsLeague(g, lg);
+  (g.leagues[lg] ? g.leagues[lg].clubs : []).forEach((cid) => (g.players[cid] || (!tracked && SHADOW.players[cid]) || []).forEach((p) => { if (p.goals > 0) list.push({ ...p, clubId: cid }); }));
   return list.sort((a, b) => b.goals - a.goals || b.assists - a.assists || a.apps - b.apps).slice(0, limit);
 }
 
@@ -4750,7 +4754,9 @@ function quickStats(g, cid, gf, ga) {
   const sq = g.players[cid];
   if (!sq || sq.length < 11) return;
   const form = (g.aiTactics[cid] && g.aiTactics[cid].formation) || '4-4-2';
-  const { lineup, bench } = autoLineup(sq, form);
+  statsMatch(sq, autoLineup(sq, form), gf, ga);
+}
+function statsMatch(sq, { lineup, bench }, gf, ga) {
   const byId = Object.fromEntries(sq.map((p) => [p.id, p]));
   const xi = lineup.map((id) => byId[id]).filter(Boolean);
   const subs = shuffle(bench.map((id) => byId[id]).filter(Boolean)).slice(0, 3);
@@ -4812,7 +4818,8 @@ function shadowSquad(g, cid) {
 function buildShadow(g) {
   const key = shadowKey(g);
   if (SHADOW.key === key && (SHADOW.building || SHADOW.done >= SHADOW.total)) return;
-  Object.assign(SHADOW, { key, players: {}, done: 0, building: true });
+  if (SHADOW.key !== key) SHADOW.st = {};
+  Object.assign(SHADOW, { key, players: SHADOW.key === key ? SHADOW.players : {}, done: 0, building: true });
   const ids = Object.keys(g.clubs).filter((id) => !g.players[id] && CLUB_BY_ID[id] && !CLUB_BY_ID[id].ghost && LEAGUE_BY_ID[g.clubs[id].lg]);
   SHADOW.total = ids.length;
   let i = 0;
@@ -4822,10 +4829,54 @@ function buildShadow(g) {
     for (; i < end; i++) shadowSquad(g, ids[i]);
     SHADOW.done = i;
     SHADOW.subs.forEach((f) => f(SHADOW.done));
-    if (i < ids.length) setTimeout(step, 0); else { SHADOW.building = false; SHADOW.subs.forEach((f) => f(SHADOW.done)); }
+    if (i < ids.length) { setTimeout(step, 0); return; }
+    // statistiky hráčů všech lig po dávkách, ať se hra nezasekne
+    const lgs = Object.keys(g.leagues); let j = 0;
+    const stats = () => {
+      if (SHADOW.key !== key) return;
+      const e2 = Math.min(lgs.length, j + 25);
+      for (; j < e2; j++) shadowStatsLeague(g, lgs[j]);
+      if (j < lgs.length) setTimeout(stats, 0); else { SHADOW.building = false; SHADOW.subs.forEach((f) => f(SHADOW.done)); }
+    };
+    setTimeout(stats, 0);
   };
   setTimeout(step, 0);
 }
+/* Statistiky hráčů ve všech ostatních ligách: dopočtené z uložených výsledků (stejné při každém spuštění),
+   zapisují se jen na hráče stínové databáze v paměti. Načtené kluby mají skutečné statistiky (quickStats). */
+function shadowReady(g) {
+  const key = shadowKey(g);
+  if (SHADOW.key !== key) Object.assign(SHADOW, { key, players: {}, st: {}, done: 0, total: Infinity, building: false });
+  if (!SHADOW.st) SHADOW.st = {};
+}
+const SH_LINEUP = new WeakMap();
+function shadowStatsLeague(g, lg) {
+  const L = g.leagues[lg];
+  if (!L || !L.res || isTracked(g, lg) || !LEAGUE_BY_ID[lg]) return;
+  shadowReady(g);
+  const S = SHADOW.st[lg] || (SHADOW.st[lg] = {});
+  let P = null;
+  for (let r = 0; r < L.res.length; r++) {
+    if (!L.res[r]) continue;
+    P = P || pairingsFor(g, lg);
+    (P[r] || []).forEach(([h, a], i) => {
+      const k = r * 1000 + i;
+      if (S[k]) return;
+      const res = resAt(L.res[r], i);
+      if (!res) return;
+      S[k] = 1;
+      [[h, res[0], res[1], 'h'], [a, res[1], res[0], 'a']].forEach(([cid, gf, ga, side]) => {
+        if (!cid || g.players[cid] || !g.clubs[cid]) return;
+        const sq = shadowSquad(g, cid);
+        if (sq.length < 11) return;
+        let lu = SH_LINEUP.get(sq);
+        if (!lu) { lu = autoLineup(sq, '4-4-2'); SH_LINEUP.set(sq, lu); }
+        withSeed(strHash(`ds:${lg}:${g.season}:${r}:${i}:${side}`) >>> 0, () => statsMatch(sq, lu, gf, ga));
+      });
+    });
+  }
+}
+function shadowStatsAll(g) { Object.keys(g.leagues).forEach((lg) => shadowStatsLeague(g, lg)); }
 /* klub ze stínové databáze zapsat do hry (při nabídce) – hráči zůstanou stejní, jako je ukázalo hledání */
 function adoptShadow(g, cid) {
   if (g.players[cid] || !g.clubs[cid]) return;
@@ -4839,6 +4890,7 @@ function adoptShadow(g, cid) {
 /* všichni hráči mimo náš klub: načtené soupisky, stínová databáze ostatních klubů, volní hráči */
 function searchPool(g) {
   const out = [];
+  if (SHADOW.key === shadowKey(g) && !SHADOW.building && SHADOW.done >= SHADOW.total) shadowStatsAll(g);
   Object.keys(g.players).forEach((cid) => {
     if (cid === g.clubId || cid === g.reserveId || !g.clubs[cid]) return;
     g.players[cid].forEach((p) => out.push({ p, cid }));
@@ -5642,7 +5694,10 @@ function ensureReserveSquads(g, cap = false) {
     const a = aiResParent(g, b);
     if (!a || !g.players[a]) return;
     if (g.players[b] && !cap) return;
-    if (!g.players[b]) { used = used || allNames(g); materializeClub(g, b, used); }
+    if (!g.players[b]) {
+      if (SHADOW.key === shadowKey(g) && SHADOW.players[b]) adoptShadow(g, b);
+      else { used = used || allNames(g); materializeClub(g, b, used); }
+    }
     if (!g.players[b]) return;
     // B-tým je slabší než základ A-týmu
     const A = g.players[a];
@@ -16925,7 +16980,7 @@ function LeagueScreen({ game, table: userTable, act }) {
   const full = isDetailed(game, lg);
   const detailed = isTracked(game, lg);
   const watched = !full && detailed;
-  const scorers = detailed ? topScorers(game, 10, lg) : [];
+  const scorers = useMemo(() => topScorers(game, 10, lg), [game, lg]);
   const vr = clamp(viewRound, 0, rounds.length - 1);
   const round = rounds[vr] || [];
   const mine = lg === myLg;
@@ -17013,14 +17068,13 @@ function LeagueScreen({ game, table: userTable, act }) {
         <section className={`${cardCls} p-4`}>
           <SectionTitle icon={Crown}>Nejlepší střelci</SectionTitle>
           {!detailed && (
-            <div className="space-y-2 text-sm text-slate-400" data-watch="">
-              <p>Statistiky se zatím nesledují. Zapni sledování.</p>
-              {act && <button type="button" onClick={() => act((g) => watchLeague(g, lg, true))} className={btnGhost}><Search className="h-4 w-4" />Sledovat soutěž</button>}
-              <InfoNote className="mt-2">Sledovat jde nejvýš {WATCH_MAX} soutěží{game.watch && game.watch.length ? ` (teď ${game.watch.length})` : ''}. </InfoNote>
+            <div className="mb-2 flex items-center justify-between gap-2 text-xs text-slate-400" data-watch="">
+              <span>Statistiky dopočtené z výsledků soutěže.</span>
+              {act && <button type="button" onClick={() => act((g) => watchLeague(g, lg, true))} className="rounded-md px-2 py-1 font-semibold hover:bg-white/10" title={`Sledovaná soutěž má načtené soupisky a podrobné statistiky. Sledovat jde nejvýš ${WATCH_MAX} soutěží.`}>Sledovat</button>}
             </div>
           )}
           {watched && <div className="mb-2 flex items-center justify-between gap-2 text-xs text-slate-400"><span>Sledovaná soutěž – statistiky od zapnutí sledování.</span>{act && <button type="button" onClick={() => act((g) => watchLeague(g, lg, false))} className="rounded-md px-2 py-1 hover:bg-white/10">Nesledovat</button>}</div>}
-          {detailed && !scorers.length && <p className="text-sm text-slate-500">Zatím nepadl žádný gól.</p>}
+          {!scorers.length && <p className="text-sm text-slate-500">Zatím nepadl žádný gól.</p>}
           <ol className="space-y-1.5">
             {scorers.map((p, i) => (
               <li key={p.id} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${p.clubId === game.clubId ? 'bg-emerald-500/10' : ''}`}>
@@ -17089,7 +17143,7 @@ function LeagueScreen({ game, table: userTable, act }) {
             <div className="space-y-2 text-sm text-slate-300">
               <p>{L.full}, {game.leagues[lg].clubs.length} týmů, {rounds.length} kol.</p>
               <p className="text-slate-400">{L.tier === 1 ? (rel ? `Nejvyšší soutěž země ${countryName(L.country)}. ${rel === 1 ? 'Poslední tým sestupuje' : `Poslední ${rel} ${rel <= 4 ? 'týmy sestupují' : 'týmů sestupuje'}`} o soutěž níž.` : `Nejvyšší soutěž země ${countryName(L.country)} – uzavřená liga bez sestupu.`) : up ? `Nejlepší ${up === 1 ? 'tým postupuje' : `${up} ${up <= 4 ? 'týmy postupují' : 'týmů postupuje'}`} do vyšší soutěže.` : 'Uzavřená soutěž bez postupu.'}</p>
-              {!detailed && <p className="text-slate-500">Zápasy této soutěže se simulují podle síly týmů, bez podrobných statistik hráčů.</p>}
+              {!detailed && <p className="text-slate-500">Zápasy této soutěže se simulují podle síly týmů, statistiky hráčů se dopočítávají z výsledků.</p>}
             </div>
           </section>
         )}
