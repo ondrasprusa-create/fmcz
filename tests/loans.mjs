@@ -41,6 +41,23 @@ ok(h.players[h.clubId].filter((p) => p.loan).length === 1, 'přijatá nabídka =
 const k = E.createGame('cze-005', 'T'); free(k); k.budget.wage = 1e9;
 for (let i = 0; i < 4; i++) E.advanceRound(k, null);
 ok(k.inbox.some((m) => m.loanOffer), 'během léta přišla nabídka hostování');
+// náš hráč na hostování jinde
+const o = E.createGame('cze-005', 'T');
+const sqO = [...o.players[o.clubId]].sort((a, b) => a.ovr - b.ovr);
+const pl = sqO[Math.floor(sqO.length / 2)];
+ok(E.toggleLoanListed(o, pl.id).ok && pl.loanListed, 'nabídnout k hostování');
+let oid = null; for (let i = 0; i < 30 && !oid; i++) oid = E.loanOutOfferTick(o, true);
+ok(!!oid, 'přišel zájem o hostování našeho hráče');
+if (oid) {
+  const wb0 = E.wageBill(o);
+  const off = o.inbox.find((m) => m.id === oid).loanOutOffer;
+  const r = E.respondLoanOutOffer(o, oid, true);
+  ok(r.ok && !o.players[o.clubId].some((p) => p.id === pl.id) && o.players[off.cid].some((p) => p.id === pl.id), `hráč odešel na hostování (${r.ok || r.error})`);
+  ok(E.wageBill(o) < wb0, 'mzdy klesly o podíl, který platí druhý klub');
+  ok(o.lineup.every((id) => id !== pl.id) && o.bench.every((id) => id !== pl.id), 'hráč zmizel ze sestavy');
+  E.startNewSeason(o);
+  ok(o.players[o.clubId].some((p) => p.id === pl.id && !p.loan) && !(o.loanOut || []).length, 'po sezóně se vrátil');
+}
 // návrat na konci sezóny
 E.startNewSeason(g);
 ok(!g.players[g.clubId].some((p) => p.loan), 'po sezóně se hostování vrátila');
