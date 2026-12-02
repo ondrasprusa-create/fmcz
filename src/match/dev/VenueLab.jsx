@@ -1,53 +1,48 @@
-/* Vývojová stránka (?venue=1): náhled vesnických a menších hřišť pro různé kluby (seed) bez zápasu. */
+/* Vývojová stránka (?venue=1): náhled stadionu pro každý stupeň částí bez zápasu. Stupně jdou zadat i v adrese: &stands=3&cabins=2… */
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { buildVenue } from '../render/venue.js';
+import { buildStadium } from '../render/stadium.js';
+import { venueOfStands } from '../render/venue.js';
 
-const CLUBS = ['hejnice-1945-b', 'hodkovice-nad-mohe', 'tatobity', 'sokol-hvozdany', 'slavoj-suchdol', 'jiskra-mseno', 'union-brevnov', 'frydlant-b'];
-const hash = (s) => { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 2147483646) + 1; };
+const CLUBS = ['hejnice-1945-b', 'hodkovice-nad-mohe', 'tatobity', 'sokol-hvozdany'];
+const PARTS = { stands: 10, cabins: 4, pitch: 3, lights: 3, food: 3 };
+const VIEWS = { tv: [0, 19, 53, 0, 0.6, -1.5, 46], vyska: [0, 60, 130, 0, 0, -10, 42], roh: [-80, 24, 40, 10, 4, -30, 50], za: [-10, 12, -10, -40, 3, -48, 60] };
 
 export default function VenueLab() {
   const mountRef = useRef(null);
+  const url = new URLSearchParams(window.location.search);
   const [club, setClub] = useState(0);
-  const [level, setLevel] = useState('village');
-  const [view, setView] = useState('tv');
-  const st = useRef({});
+  const [view, setView] = useState(url.get('view') || 'vyska');
+  const [night, setNight] = useState(url.get('night') === '1');
+  const [build, setBuild] = useState(url.get('build') === '1');
+  const [lv, setLv] = useState(() => Object.fromEntries(Object.keys(PARTS).map((k) => [k, +(url.get(k) ?? 0)])));
   useEffect(() => {
     const mount = mountRef.current;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.shadowMap.enabled = true;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     mount.appendChild(renderer.domElement);
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9cc6ea); scene.fog = new THREE.Fog(0x9cc6ea, 220, 620);
-    const cam = new THREE.PerspectiveCamera(36, 1, 0.5, 1500);
-    scene.add(new THREE.HemisphereLight(0xdfefff, 0x3a5a2a, 1.5));
-    const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(60, 90, 40); scene.add(sun);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshLambertMaterial({ color: 0x5f8a45 })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
-    const pitch = new THREE.Mesh(new THREE.PlaneGeometry(105, 68), new THREE.MeshLambertMaterial({ color: 0x3f8a3a })); pitch.rotation.x = -Math.PI / 2; pitch.position.y = 0.02; scene.add(pitch);
-    const lines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(100, 64)), new THREE.LineBasicMaterial({ color: 0xffffff })); lines.rotation.x = -Math.PI / 2; lines.position.y = 0.05; scene.add(lines);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(night ? 0x0b1324 : 0x9fc3e3); scene.fog = new THREE.FogExp2(night ? 0x0b1324 : 0x9fc3e3, 0.0016);
+    const P = VIEWS[view] || VIEWS.vyska;
+    const cam = new THREE.PerspectiveCamera(P[6], 1, 0.5, 1600); cam.position.set(P[0], P[1], P[2]); cam.lookAt(P[3], P[4], P[5]);
+    const id = CLUBS[club];
+    const S = buildStadium(scene, renderer, { match: { homeId: id, awayId: 'b' }, kitsAll: { home: ['#1d4ed8', '#ffffff'], away: ['#dc2626', '#ffffff'], gk: {} }, clubs: { [id]: { name: 'TJ Sokol', color: '#1d4ed8', base: 50 }, b: { name: 'Hosté', color: '#dc2626', base: 50 } }, cond: { night, weather: 'clear' }, venue: venueOfStands(lv.stands), ground: { ...lv, fill: 0.6, build: build ? ['stands'] : [] } });
     const resize = () => { const w = mount.clientWidth; const h = mount.clientHeight; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); };
     resize(); window.addEventListener('resize', resize);
-    st.current = { scene, cam, renderer, venue: null };
-    let raf = 0;
-    const loop = () => { raf = requestAnimationFrame(loop); renderer.render(scene, cam); };
-    loop();
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize); renderer.dispose(); mount.removeChild(renderer.domElement); };
-  }, []);
-  useEffect(() => {
-    const S = st.current; if (!S.scene) return;
-    if (S.venue) S.venue.dispose();
-    S.venue = buildVenue(S.scene, { level, night: false, lowQ: false, homeName: CLUBS[club], homeColor: '#1d4ed8', fill: 0.5, seed: hash(CLUBS[club]) });
-    const P = { tv: [0, 32, 78, 0, 0, -10], behind: [-95, 18, 0, 20, 2, 0], far: [0, 60, 150, 0, 0, -60] }[view];
-    S.cam.position.set(P[0], P[1], P[2]); S.cam.lookAt(P[3], P[4], P[5]);
-  }, [club, level, view]);
-  const btn = 'px-3 py-1.5 text-sm font-semibold bg-slate-800 text-white hover:bg-slate-700';
+    let raf = 0; const ball = new THREE.Vector3();
+    const loop = (t) => { raf = requestAnimationFrame(loop); S.update(t || 0, 0.016, null, {}, ball); renderer.render(scene, cam); };
+    loop(0);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize); S.dispose(); renderer.dispose(); mount.removeChild(renderer.domElement); };
+  }, [club, view, night, build, lv]);
+  const B = ({ on, children, ...x }) => <button type="button" className="px-2 py-1 text-xs font-semibold text-white" style={{ background: on ? '#2563eb' : '#1e293b' }} {...x}>{children}</button>;
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
       <div ref={mountRef} style={{ position: 'absolute', inset: 0 }} />
-      <div style={{ position: 'absolute', left: 12, top: 12, display: 'flex', gap: 6, flexWrap: 'wrap', maxWidth: '90vw' }}>
-        {CLUBS.map((c, i) => <button key={c} type="button" className={btn} style={i === club ? { background: '#dc2626' } : undefined} onClick={() => setClub(i)}>{c}</button>)}
-        {['village', 'small'].map((l) => <button key={l} type="button" className={btn} style={l === level ? { background: '#2563eb' } : undefined} onClick={() => setLevel(l)}>{l}</button>)}
-        {['tv', 'behind', 'far'].map((v) => <button key={v} type="button" className={btn} style={v === view ? { background: '#16a34a' } : undefined} onClick={() => setView(v)}>{v}</button>)}
+      <div style={{ position: 'absolute', left: 8, top: 8, display: 'flex', gap: 4, flexWrap: 'wrap', maxWidth: '95vw' }}>
+        {Object.entries(PARTS).map(([k, n]) => <B key={k} on={lv[k] > 0} onClick={() => setLv((x) => ({ ...x, [k]: (x[k] + 1) % (n + 1) }))}>{k} {lv[k]}</B>)}
+        <B on={build} onClick={() => setBuild(!build)}>stavba</B><B on={night} onClick={() => setNight(!night)}>noc</B>
+        {Object.keys(VIEWS).map((v) => <B key={v} on={v === view} onClick={() => setView(v)}>{v}</B>)}
+        {CLUBS.map((c, i) => <B key={c} on={i === club} onClick={() => setClub(i)}>{c}</B>)}
       </div>
     </div>
   );

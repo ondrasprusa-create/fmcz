@@ -110,7 +110,7 @@ export function buildCrowd(scene, stands, pal, fill, opts = {}) {
     S.rows.forEach((r) => {
       S.segs.forEach(([a, b]) => {
         for (let s = a + seat / 2; s < b; s += seat) {
-          if (R() > fill) continue;
+          if (R() > fill || (S.spec.closed && s >= S.spec.closed[0])) continue;
           const away = !!(S.spec.away && s >= S.spec.away[0] && s <= S.spec.away[1]);
           v.set(s + (R() - 0.5) * 0.08, r.y + 0.02, -(S.spec.edge + r.u + 0.32)).applyMatrix4(S.group.matrixWorld);
           pos.push(v.x, v.y, v.z);

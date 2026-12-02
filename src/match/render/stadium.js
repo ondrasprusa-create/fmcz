@@ -7,7 +7,7 @@ import {
 } from './legacyScene.js';
 import { buildCrowd } from './crowd.js';
 import { patchGrass } from './grass.js';
-import { buildVenue, venueStands } from './venue.js';
+import { buildVenue, buildGroundExtras, groundStands, groundWorn, venueStands } from './venue.js';
 
 function daySkyTexture(grey) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
@@ -30,7 +30,7 @@ function daySkyTexture(grey) {
  * @returns        { goals, update(now, dt, m, fx, ball), dispose() }
  *                 fx = { netShake: {side, until} | null, celeb: {side} | null }, ball = Vector3 (kvůli místu vyboulení sítě)
  */
-export function buildStadium(scene, renderer, { match, kitsAll, clubs = {}, crestImage = null, lowQ = false, cond = { night: true, weather: 'clear' }, venue = 'stadium' }) {
+export function buildStadium(scene, renderer, { match, kitsAll, clubs = {}, crestImage = null, lowQ = false, cond = { night: true, weather: 'clear' }, venue = 'stadium', ground = null }) {
   const big = venue === 'stadium';
   const night = cond.night !== false; const wet = cond.weather === 'rain'; const grey = cond.weather === 'rain' || cond.weather === 'cloudy' || cond.weather === 'snow' || cond.weather === 'fog';
   const textures = [];
@@ -70,13 +70,14 @@ export function buildStadium(scene, renderer, { match, kitsAll, clubs = {}, cres
   const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.MeshBasicMaterial({ map: keepTex(night ? skyTexture() : daySkyTexture(grey)), side: THREE.BackSide, fog: false, depthWrite: false }));
   sky.renderOrder = -4;
   scene.add(sky);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ color: big ? 0x0a120e : cond.night ? 0x1d3318 : 0x4a7432 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.04; ground.renderOrder = -3;
-  scene.add(ground);
+  const open = !!ground && ground.stands < 8; // mezi tribunami je vidět okolí
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ color: big && !open ? 0x0a120e : cond.night ? 0x1d3318 : 0x4a7432 }));
+  base.rotation.x = -Math.PI / 2; base.position.y = -0.04; base.renderOrder = -3;
+  scene.add(base);
   const ptex = keepTex(pitchTexture()); ptex.anisotropy = aniso;
   const rtex = keepTex(pitchRoughTexture());
   const pitchMat = new THREE.MeshStandardMaterial({ map: ptex, roughnessMap: rtex, roughness: wet ? 0.42 : 1, metalness: 0 });
-  const grassFx = patchGrass(pitchMat, { wet, snow: cond.weather === 'snow', worn: big ? 0 : venue === 'town' ? 0.35 : venue === 'small' ? 0.65 : 1 });
+  const grassFx = patchGrass(pitchMat, { wet, snow: cond.weather === 'snow', worn: ground && ground.pitch !== undefined ? groundWorn(ground) : big ? 0 : venue === 'town' ? 0.35 : venue === 'small' ? 0.65 : 1 });
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(121, 83, 1, 1), pitchMat);
   pitch.rotation.x = -Math.PI / 2;
   pitch.receiveShadow = true;
@@ -134,7 +135,7 @@ export function buildStadium(scene, renderer, { match, kitsAll, clubs = {}, cres
     ribbon: new THREE.MeshBasicMaterial({ map: ribbonTex }),
   };
   const stands = [];
-  (big ? [
+  (ground ? groundStands(ground) : big ? [
     { L: 124, edge: 44, front: 1.3, tiers: [{ rows: 18, tread: 0.8, riser: 0.38 }, { gapU: 1.2, gapY: 3.4, rows: 14, tread: 0.85, riser: 0.56 }], back: 3, roof: { front: 7, rise: 1.6 }, rot: 0 },
     { L: 124, edge: 44, front: 1.3, tiers: [{ rows: 15, tread: 0.8, riser: 0.38 }], back: 2.5, roof: { front: 3, rise: 1.0 }, rot: Math.PI },
     { L: 88, edge: 61, front: 1.3, tiers: [{ rows: 24, tread: 0.8, riser: 0.43 }], back: 3, roof: { front: 5, rise: 1.4 }, rot: Math.PI / 2 },
@@ -145,9 +146,10 @@ export function buildStadium(scene, renderer, { match, kitsAll, clubs = {}, cres
     stands.push({ ...S, spec });
   });
   // menší hřiště: okolí (zábradlí, kabiny, stromy…) a diváci u zábradlí
-  const V = big ? null : buildVenue(scene, { level: venue, night, lowQ, homeName: hc.name, homeColor: hc.color, fill: clamp((baseStr - 30) / 60, 0, 1), seed: (() => { let h = 2166136261; for (const ch of String(match.homeId || 'x')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 2147483646) + 1; })() });
-  const standFill = big ? fill : venue === 'town' ? clamp(0.22 + (baseStr - 40) * 0.006, 0.15, 0.5) : 0.3;
-  const crowd = buildCrowd(scene, stands, { home: homePal, away: awayPal }, standFill, { lowQ, night, spots: V ? V.spots : [] });
+  const V = big ? null : buildVenue(scene, { ground, level: venue, night, lowQ, homeName: hc.name, homeColor: hc.color, fill: clamp((baseStr - 30) / 60, 0, 1), seed: (() => { let h = 2166136261; for (const ch of String(match.homeId || 'x')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 2147483646) + 1; })() });
+  const X = ground ? buildGroundExtras(scene, ground, { color: hc.color, night, town: big && open, at: V ? { x: V.foodX, z: -43.5 } : { x: -70, z: -52, ry: 0.75 } }) : null;
+  const standFill = ground ? ground.fill : big ? fill : venue === 'town' ? clamp(0.22 + (baseStr - 40) * 0.006, 0.15, 0.5) : 0.3;
+  const crowd = buildCrowd(scene, stands, { home: homePal, away: awayPal }, standFill, { lowQ, night, spots: [...(V ? V.spots : []), ...(X ? X.spots : [])] });
   // LED mantinely (přední strana svítí, zadní je tmavá)
   const boardBack = new THREE.MeshLambertMaterial({ color: 0x0b1220 });
   const boards = [ribbonTex];
@@ -162,7 +164,8 @@ export function buildStadium(scene, renderer, { match, kitsAll, clubs = {}, cres
   const lampTex = keepTex(lampTexture());
   const mastMat = new THREE.MeshLambertMaterial({ color: 0x4b5568 });
   const lampMat = new THREE.MeshBasicMaterial({ map: lampTex });
-  (big ? [[-1, -1], [1, -1], [1, 1], [-1, 1]] : []).forEach(([sx, sz]) => {
+  const mastK = ground && ground.lights !== undefined ? [0, 0, 1, 1.35][ground.lights] : 1;
+  (big && mastK ? [[-1, -1], [1, -1], [1, 1], [-1, 1]] : []).forEach(([sx, sz]) => {
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.9, 52, 10), mastMat);
     mast.position.set(sx * 72, 26, sz * 60); scene.add(mast);
     const head = new THREE.Group();
@@ -175,7 +178,7 @@ export function buildStadium(scene, renderer, { match, kitsAll, clubs = {}, cres
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xfff7d6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     sp.scale.set(36, 36, 1); sp.position.z = 1.6; head.add(sp);
     }
-    head.lookAt(0, 0, 0);
+    head.lookAt(0, 0, 0); head.scale.setScalar(mastK);
     scene.add(head);
   });
   // velkoplošná obrazovka v rohu
@@ -230,6 +233,6 @@ export function buildStadium(scene, renderer, { match, kitsAll, clubs = {}, cres
     if (key !== scrKey) { scrKey = key; drawScreen(scrCtx, 512, 160, m, kitsAll, crOk ? { home: crH.img, away: crA.img } : null); scrTex.needsUpdate = true; }
   }
   };
-  const dispose = () => { textures.forEach((t) => t.dispose()); crowd.dispose(); if (V) V.dispose(); };
+  const dispose = () => { textures.forEach((t) => t.dispose()); crowd.dispose(); if (V) V.dispose(); if (X) X.dispose(); };
   return { goals, update, dispose };
 }

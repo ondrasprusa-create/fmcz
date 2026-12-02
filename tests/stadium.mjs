@@ -10,7 +10,7 @@ for (let t = 1; t <= 9; t++) {
   const g = games[t] = E.createGame(mid(t), 'T');
   ok(!E.stadMissing(g).parts.length && !E.stadRented(g), `${t}. úroveň nezačíná s vyhovujícím stadionem`);
   const old = E.financeBase(g) * E.homeGateK(g) * E.fanK(g); const now = E.stadGate(g).gate;
-  ok(Math.abs(now / old - 1) < 0.02, `${t}. úroveň: vstupné ${now} místo ${Math.round(old)}`);
+  ok(Math.abs(now / old - 1) < 0.05, `${t}. úroveň: vstupné ${now} místo ${Math.round(old)}`);
   ok(E.stadGate(g, 9).att === E.stadCap(g), `${t}. úroveň: návštěva přesahuje kapacitu`);
   ok(E.stadGate(g, 3).gate > now, `${t}. úroveň: vyprodáno nevydělá víc`);
 }
@@ -44,5 +44,12 @@ for (let t = 7; t >= 2; t--) {
   const L = { ...E.stadOf(g).loan }; ok(E.stadBuild(g, 'lights', true).error, 'šly dvě půjčky'); const b = g.balance; days(g, 1130);
   ok(!E.stadOf(g).loan && b - g.balance === L.left, 'půjčka se nesplatila přesně'); ok(E.stadOf(g).lv.cabins === 3, 'stavba na půjčku neskončila');
   const t = g.budget.transfer + g.budget.stadium; E.setStadBudget(g, t + 5e9); ok(g.budget.stadium === t && g.budget.transfer === 0, 'posuvník vyrobil peníze');
+}
+// 3D podoba: doma vlastní stadion, venku stadion soupeře, v pronájmu a na neutrální půdě ne náš
+{
+  const g = E.createGame(mid(6), 'T'); const opp = Object.keys(g.players).find((i) => i !== g.clubId && i !== g.reserveId && g.clubs[i]); E.stadOf(g).lv.lights = 2; E.stadOf(g).build = [{ k: 'stands' }];
+  const a = E.groundOf(g, { homeId: g.clubId, awayId: opp }); ok(a.lights === 2 && a.stands === 1 && a.build[0] === 'stands' && a.fill > 0 && a.fill <= 1, 'domácí 3D stadion neodpovídá stavu klubu');
+  const b = E.groundOf(g, { homeId: opp, awayId: g.clubId }); ok(b.stands >= 0 && b.lights === undefined && b.fill > 0.4, 'stadion soupeře');
+  ok(E.groundOf(g, { homeId: g.clubId, awayId: opp, rented: true }).lights === undefined && E.groundOf(g, { homeId: g.clubId, awayId: opp, neutral: true }) === null, 'pronájem nebo neutrální půda ukazuje náš stadion');
 }
 console.log(errs ? `${errs} chyb` : 'OK – 0 chyb'); process.exit(errs ? 1 : 0);

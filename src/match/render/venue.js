@@ -8,6 +8,31 @@ import * as THREE from 'three';
 
 export function venueOf(tier) { return tier >= 8 ? 'village' : tier >= 6 ? 'small' : tier >= 4 ? 'town' : 'stadium'; }
 
+/* Stadion klubu: `ground` = { stands 0–10, cabins, pitch, lights, food, fill, build } (stupně jako STAD_PARTS ve hře).
+   Chybějící části = soupeř, u kterého známe jen velikost tribun. */
+export const venueOfStands = (n) => (n >= 6 ? 'stadium' : n >= 2 ? 'town' : n === 1 ? 'small' : 'village');
+export const groundWorn = (ground) => [0.75, 0.3, 0.08, 0][ground.pitch];
+const tier = (rows, riser = 0.4, more = {}) => ({ rows, tread: 0.8, riser, ...more });
+// hlavní tribuna (daleko od kamery), protější, za brankami: kapacita roste se stupněm
+const GROUND_STANDS = [
+  [],
+  [{ L: 26, edge: 40, front: 0.7, tiers: [tier(5)], back: 1.6, roof: { front: 2, rise: 1 }, rot: 0 }],
+  [{ L: 44, edge: 40, front: 0.8, tiers: [tier(8)], back: 2, roof: { front: 3, rise: 1.1 }, rot: 0 }],
+  [{ L: 66, edge: 40, front: 1, tiers: [tier(12, 0.42)], back: 2.4, roof: { front: 4, rise: 1.3 }, rot: 0 }],
+  [{ L: 78, edge: 40, front: 1, tiers: [tier(14, 0.42)], back: 2.4, roof: { front: 4, rise: 1.3 }, rot: 0 }, { L: 56, edge: 42, front: 0.8, tiers: [tier(5)], back: 1, rot: Math.PI, away: [-28, -14] }],
+  [{ L: 92, edge: 40, front: 1.1, tiers: [tier(17, 0.42)], back: 2.6, roof: { front: 5, rise: 1.4 }, rot: 0 }, { L: 92, edge: 42, front: 1, tiers: [tier(9, 0.38)], back: 1.6, rot: Math.PI, away: [-46, -30] }],
+  [{ L: 106, edge: 44, front: 1.3, tiers: [tier(18, 0.4)], back: 3, roof: { front: 6, rise: 1.5 }, rot: 0 }, { L: 106, edge: 44, front: 1.2, tiers: [tier(12, 0.38)], back: 2, roof: { front: 2, rise: 0.8 }, rot: Math.PI }, { L: 56, edge: 61, front: 1.2, tiers: [tier(8)], back: 1.6, rot: -Math.PI / 2, away: [-28, 0] }],
+  [{ L: 124, edge: 44, front: 1.3, tiers: [tier(22, 0.4)], back: 3, roof: { front: 6, rise: 1.5 }, rot: 0 }, { L: 124, edge: 44, front: 1.3, tiers: [tier(14, 0.38)], back: 2.2, roof: { front: 3, rise: 1 }, rot: Math.PI }, { L: 80, edge: 61, front: 1.3, tiers: [tier(13)], back: 2, rot: Math.PI / 2 }, { L: 80, edge: 61, front: 1.3, tiers: [tier(13)], back: 2, rot: -Math.PI / 2, away: [-40, -14] }],
+];
+const END = (rows, up) => [1, -1].map((s) => ({ L: up ? 98 : 88, edge: 61, front: 1.3, tiers: [tier(rows, 0.43), ...(up ? [{ gapU: 1.2, gapY: 3.2, rows: up, tread: 0.85, riser: 0.56 }] : [])], back: 3, roof: { front: 5, rise: 1.4 }, rot: s * Math.PI / 2, ...(s < 0 ? { away: [-44, -14] } : {}) }));
+const BIG = (low, up, mid) => [{ L: 124, edge: 44, front: 1.3, tiers: [tier(low, 0.38), { gapU: 1.2, gapY: 3.4, rows: up, tread: 0.85, riser: 0.56 }], back: 3, roof: { front: 7, rise: 1.6 }, rot: 0 }, { L: 124, edge: 44, front: 1.3, tiers: [tier(mid, 0.38)], back: 2.5, roof: { front: 3, rise: 1 }, rot: Math.PI }];
+GROUND_STANDS.push([...BIG(18, 14, 15), ...END(24)], [...BIG(20, 22, 15), ...END(24, 12)], [...BIG(24, 32, 15), ...END(26, 24)]);
+export function groundStands(ground) {
+  const L = GROUND_STANDS[ground.stands].map((s) => ({ ...s }));
+  if (L[0] && ground.build.includes('stands')) L[0].closed = [L[0].L / 4, L[0].L / 2]; // rozestavěná čtvrtina bez diváků
+  return L;
+}
+
 // specifikace tribun pro standBuild (stadium.js)
 export function venueStands(level) {
   if (level === 'small') return [{ L: 26, edge: 40, front: 0.7, tiers: [{ rows: 5, tread: 0.8, riser: 0.4 }], back: 1.6, roof: { front: 2, rise: 1.0 }, rot: 0 }];
@@ -55,7 +80,10 @@ export function buildVenue(scene, o) {
   const sides = [ // [x0, z0, x1, z1]
     [-RAIL_X, -RAIL_Z, RAIL_X, -RAIL_Z], [-RAIL_X, RAIL_Z, RAIL_X, RAIL_Z], [-RAIL_X, -RAIL_Z, -RAIL_X, RAIL_Z], [RAIL_X, -RAIL_Z, RAIL_X, RAIL_Z],
   ];
-  const CX = level === 'town' ? -46 : VAR.side < 0 ? -24 - Math.floor(R() * 10) : 14 + Math.floor(R() * 12); // poloha kabin podle hřiště
+  const G = o.ground || null; const cab = G ? G.cabins ?? 1 : 1;
+  const half = G && G.stands ? GROUND_STANDS[G.stands][0].L / 2 : level === 'town' ? 33 : level === 'small' ? 13 : 0;
+  const cabW = [6, 16, 20, 24, 28][cab];
+  const CX = level === 'town' ? -(half + cabW / 2 + 3) : level === 'small' ? VAR.side * (half + cabW / 2 + 3 + Math.floor(R() * 5)) : VAR.side < 0 ? -24 - Math.floor(R() * 10) : 14 + Math.floor(R() * 12); // poloha kabin podle hřiště
   const gapFar = level === 'town' ? [-24, -20] : [CX, CX + 4]; // průchod ke kabinám
   const railOn = level !== 'town'; // menší stadion má reklamní mantinely
   (railOn ? sides : []).forEach(([x0, z0, x1, z1], si) => {
@@ -108,9 +136,18 @@ export function buildVenue(scene, o) {
     const r = new THREE.Mesh(rg, lam(roof)); r.position.y = h + d * 0.3; r.scale.y = 0.7; g.add(r);
     g.position.set(x, 0, z); g.rotation.y = ry; group.add(g); return g;
   };
-  const club = house(16, 3.4, 7, VAR.wall, VAR.roof, CX, level === 'town' ? -47 : -45.5); // u menšího stadionu vedle tribuny
+  const flat = cab === 0 || cab === 4; // unimobuňka a moderní budova mají rovnou střechu
+  const cabH = [2.6, 3.4, 3.6, 6.4, 7.4][cab]; const cabD = flat ? (cab ? 9 : 2.6) : 7;
+  const wallCol = cab === 0 ? 0x7f93a8 : cab === 4 ? 0xe5e9ee : VAR.wall;
+  const cz = level === 'town' ? -47 : -45.5;
+  const club = flat ? new THREE.Group() : house(cabW, cabH, cabD, wallCol, VAR.roof, CX, cz); // u menšího stadionu vedle tribuny
+  if (flat) {
+    const body = new THREE.Mesh(keep(new THREE.BoxGeometry(cabW, cabH, cabD)), lam(wallCol)); body.position.y = cabH / 2; club.add(body);
+    const top = new THREE.Mesh(keep(new THREE.BoxGeometry(cabW + 0.6, 0.35, cabD + 0.8)), lam(cab ? 0x1f2937 : 0x52616f)); top.position.y = cabH + 0.17; club.add(top);
+    club.position.set(CX, 0, cz); group.add(club);
+  }
   const frontTex = keep(canvasTex(1024, 220, (g, w, h) => {
-    g.fillStyle = `#${VAR.wall.toString(16).padStart(6, '0')}`; g.fillRect(0, 0, w, h);
+    g.fillStyle = `#${wallCol.toString(16).padStart(6, '0')}`; g.fillRect(0, 0, w, h);
     g.fillStyle = '#334155';
     [70, 260, 690, 880].forEach((x) => { g.fillRect(x, 70, 110, 80); g.fillStyle = '#9ca3af'; g.fillRect(x + 52, 70, 6, 80); g.fillStyle = '#334155'; });
     g.fillStyle = '#5b3a1e'; g.fillRect(470, 60, 84, 160);
@@ -118,8 +155,13 @@ export function buildVenue(scene, o) {
     g.fillStyle = '#fff'; g.font = 'bold 30px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(String(o.homeName || 'TJ Sokol').toUpperCase(), 512, 31, 350);
   }));
-  const front = new THREE.Mesh(keep(new THREE.PlaneGeometry(16, 3.4)), keep(new THREE.MeshLambertMaterial({ map: frontTex })));
-  front.position.set(0, 1.7, 3.52); club.add(front);
+  const gfH = Math.min(cabH, 3.5);
+  const front = new THREE.Mesh(keep(new THREE.PlaneGeometry(cabW, gfH)), keep(new THREE.MeshLambertMaterial({ map: frontTex })));
+  front.position.set(0, gfH / 2, cabD / 2 + 0.02); club.add(front);
+  if (cab >= 3) { // patro: okna, u moderní budovy prosklená stěna
+    const glass = lam(cab === 4 ? 0x3b6f94 : 0x334155); const n = cab === 4 ? 1 : 6;
+    for (let i = 0; i < n; i++) { const w = cab === 4 ? cabW - 1.5 : 2; const m = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, cab === 4 ? 2.6 : 1.4)), glass); m.position.set(n === 1 ? 0 : (i - 2.5) * 3.7, cab === 4 ? 5.4 : 5, cabD / 2 + 0.03); club.add(m); }
+  }
 
   // ——— střídačky (malé kryté lavičky mezi čárou a zábradlím) ———
   const dugMat = lam(0x334155); const seatMat = lam(o.homeColor || 0x1d4ed8);
@@ -225,7 +267,7 @@ export function buildVenue(scene, o) {
       const pole = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.06, 0.08, 9, 6)), lam(0xd1d5db)); pole.position.set(CX - VAR.side * 11, 4.5, -44); group.add(pole);
       const fl = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.4, 1.4)), keep(new THREE.MeshLambertMaterial({ color: o.homeColor || 0x1d4ed8, side: THREE.DoubleSide }))); fl.position.set(pole.position.x + 1.2, 8.2, -44); group.add(fl);
     }
-    if (VAR.shelter) { // dřevěná krytá tribunka na lavičky
+    if (VAR.shelter && !(G && G.food)) { // dřevěná krytá tribunka na lavičky
       const sx = CX < 0 ? 38 : -38; const sz = -RAIL_Z - 4.5;
       const wood = lam(0x7a4a2a);
       const roof = new THREE.Mesh(keep(new THREE.BoxGeometry(12, 0.15, 3.4)), lam(VAR.roof)); roof.position.set(sx, 2.8, sz); roof.rotation.x = -0.12; group.add(roof);
@@ -247,20 +289,23 @@ export function buildVenue(scene, o) {
 
   // ——— osvětlení: jednoduché sloupy (jen u menšího stadionu vždy, na vesnici večer) ———
   const lampGlow = [];
-  if (level === 'town' || night) {
+  const lamps = G && G.lights !== undefined ? G.lights : null; // null = neznáme, jako dřív
+  if (lamps === null ? level === 'town' || night : lamps > 0) {
     const poleMat = lam(0x6b7280); const headMat = keep(new THREE.MeshBasicMaterial({ color: night ? 0xfff6d8 : 0x9ca3af }));
-    const H = level === 'town' ? 26 : 15;
-    const xs = level === 'town' ? [-40, 40] : [-35, 0, 35];
+    const tall = lamps === null ? level === 'town' : lamps > 1;
+    const H = tall ? 26 : 13; const hs = lamps > 2 ? 2 : lamps === 2 ? 1.5 : 1;
+    const xs = tall ? [-Math.max(40, half + 4), Math.max(40, half + 4)] : [-35, 0, 35];
     xs.forEach((x) => [-1, 1].forEach((sz) => {
+      if (!tall && sz > 0) { if (!x) return; x = Math.sign(x) * 52; } // u kamery jen v rozích, ať sloup nestojí v záběru
       const pole = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.16, 0.26, H, 6)), poleMat); pole.position.set(x, H / 2, sz * (RAIL_Z + 3)); group.add(pole);
-      const head = new THREE.Mesh(keep(new THREE.BoxGeometry(2.4, 1.1, 0.4)), headMat); head.position.set(x, H, sz * (RAIL_Z + 2.8)); head.lookAt(0, 0, 0); group.add(head);
+      const head = new THREE.Mesh(keep(new THREE.BoxGeometry(2.4 * hs, 1.1 * hs, 0.4)), headMat); head.position.set(x, H, sz * (RAIL_Z + 2.8)); head.lookAt(0, 0, 0); group.add(head);
       if (night) lampGlow.push(head);
     }));
   }
 
   // ——— diváci u zábradlí ve skupinkách ———
   const spots = [];
-  const total = level === 'village' ? Math.round(20 + (o.fill || 0.5) * 60) : level === 'small' ? Math.round(90 + (o.fill || 0.5) * 140) : Math.round(160 + (o.fill || 0.5) * 220);
+  const total = G ? Math.round([20, 40, 60, 80][Math.min(3, G.stands)] + G.fill * [100, 110, 140, 160][Math.min(3, G.stands)]) : level === 'village' ? Math.round(20 + (o.fill || 0.5) * 60) : level === 'small' ? Math.round(90 + (o.fill || 0.5) * 140) : Math.round(160 + (o.fill || 0.5) * 220);
   while (spots.length < total) {
     const r = R(); let x; let z; let ax = 'x';
     if (r < 0.58) { x = -50 + R() * 100; z = -RAIL_Z - 0.55; } else if (r < 0.82) { x = (R() < 0.5 ? -1 : 1) * (RAIL_X + 0.55); z = -30 + R() * 60; ax = 'z'; } else { x = -48 + R() * 96; z = RAIL_Z + 0.55; }
@@ -274,5 +319,48 @@ export function buildVenue(scene, o) {
     }
   }
   const dispose = () => { scene.remove(group); disposables.forEach((d) => d.dispose && d.dispose()); };
-  return { spots, dispose, lampGlow };
+  return { spots, dispose, lampGlow, foodX: level === 'town' ? half + 9 : -Math.sign(CX) * 30 };
+}
+
+/* Občerstvení a rozestavěné části: na vesnici i na velkém stadionu. at = { x, z, ry } místo pro stánky. */
+export function buildGroundExtras(scene, ground, { color, at, night = false, town = false }) {
+  const group = new THREE.Group(); scene.add(group); const bin = []; const keep = (x) => { bin.push(x); return x; };
+  const lam = (c) => keep(new THREE.MeshLambertMaterial({ color: c }));
+  const box = (g, w, h, d, m, x, y, z) => { const b = new THREE.Mesh(keep(new THREE.BoxGeometry(w, h, d)), m); b.position.set(x, y, z); g.add(b); return b; };
+  if (town) { // menší ligový stadion stojí ve městě: domy a stromy kolem dokola
+    let seed = 4711; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const n = 90; const houses = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(1, 1, 1)), lam(0xffffff), n); const trees = new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(1, 1)), lam(0xffffff), n * 2);
+    const M = new THREE.Matrix4(); const Q = new THREE.Quaternion(); const C = new THREE.Color(); const UP = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < n; i++) { const a = R() * Math.PI * 2; const d = 125 + R() * 130; const h = 8 + R() * R() * 26; houses.setMatrixAt(i, M.compose(new THREE.Vector3(Math.cos(a) * d, h / 2, Math.sin(a) * d), Q.setFromAxisAngle(UP, R() * 3), new THREE.Vector3(12 + R() * 16, h, 10 + R() * 8))); houses.setColorAt(i, C.set([0xd8cdb8, 0xc7cbd1, 0xb98f78, 0xe6dfd0, 0x9aa3ad][Math.floor(R() * 5)]).multiplyScalar(night ? 0.35 : 1)); }
+    for (let i = 0; i < n * 2; i++) { const a = R() * Math.PI * 2; const d = 96 + R() * 60; const k = 2.5 + R() * 2.5; trees.setMatrixAt(i, M.compose(new THREE.Vector3(Math.cos(a) * d, k * 1.1, Math.sin(a) * d), Q.setFromAxisAngle(UP, R() * 3), new THREE.Vector3(k, k * 1.25, k))); trees.setColorAt(i, C.setHSL(0.26 + R() * 0.06, 0.4, night ? 0.1 : 0.2 + R() * 0.08)); }
+    group.add(houses, trees);
+  }
+  const spots = []; const food = ground.food;
+  if (food !== undefined) {
+    const g = new THREE.Group(); g.position.set(at.x, 0, at.z); g.rotation.y = at.ry || 0; group.add(g);
+    const wood = lam(0x9a6b3f); const dark = lam(0x1f2937); const acc = lam(color); const white = lam(0xf1ead8);
+    const local = (x, z) => { const c = Math.cos(at.ry || 0); const s = Math.sin(at.ry || 0); spots.push({ x: at.x + x * c + z * s, z: at.z - x * s + z * c, stand: 1, scale: 1, away: false }); };
+    const kiosk = (x, w) => { box(g, w, 2.4, 2.2, food > 1 ? white : wood, x, 1.2, 0); box(g, w - 0.8, 0.9, 0.06, dark, x, 1.55, 1.12); box(g, w + 0.5, 0.12, 3.4, acc, x, 2.5, 0.5).rotation.x = 0.08; for (let i = 0; i < 3 + food; i++) local(x - 0.5 + (i % 2) * 0.7, 2.4 + i * 0.75); };
+    const n = [1, 1, 3, 3][food];
+    for (let i = 0; i < n; i++) kiosk((i - (n - 1) / 2) * 5, food ? 3.6 : 2.6);
+    if (food === 1) { // klubovna s grilem a slunečníky
+      box(g, 7, 3, 4.5, wood, 7, 1.5, -1); box(g, 7.6, 0.2, 5.2, acc, 7, 3.1, -1);
+      [-3.5, 4.2].forEach((x) => { box(g, 0.08, 2.2, 0.08, dark, x, 1.1, 2.6); const p = new THREE.Mesh(keep(new THREE.ConeGeometry(1.5, 0.6, 8)), acc); p.position.set(x, 2.4, 2.6); g.add(p); box(g, 1.1, 0.06, 1.1, white, x, 0.95, 2.6); });
+    }
+    if (food === 3) { box(g, 18, 5, 6, white, 0, 2.5, -6); box(g, 17, 1.2, 0.1, acc, 0, 4.2, -2.94); box(g, 16, 2, 0.08, dark, 0, 2, -2.95); }
+  }
+  if (ground.build.includes('stands')) {
+    const n = ground.stands; const S = GROUND_STANDS[n][0]; const L = S ? S.L : 24; const x0 = S ? L / 4 : -12; const w = S ? L / 4 : 24;
+    const steel = lam(0xcbd5e1); const plank = lam(0xb7793f); const yellow = lam(0xf5b301);
+    const depth = S ? S.tiers.reduce((t, r) => t + r.rows * r.tread + (r.gapU || 0), 0) : 5; const z = -((S ? S.edge : 40) + depth + 2.2); const h = S ? S.front + S.tiers.reduce((t, r) => t + r.rows * r.riser + (r.gapY || 0), 0) + 6 : 4;
+    const bays = Math.max(3, Math.round(w / 2.6)); // lešení za (nebo místo) tribuny
+    for (let i = 0; i <= bays; i++) [0, 1.4].forEach((dz) => box(group, 0.09, h, 0.09, steel, x0 + (i * w) / bays, h / 2, z - dz));
+    for (let y = 2; y <= h; y += 2) { box(group, w, 0.1, 1.4, plank, x0 + w / 2, y, z - 0.7); box(group, w, 0.06, 0.06, steel, x0 + w / 2, y + 1, z); }
+    for (let i = 0; i < 6; i++) box(group, w / 6 - 0.3, 1, 0.1, i % 2 ? yellow : lam(0xf8fafc), x0 + ((i + 0.5) * w) / 6, (S ? S.front + S.tiers[0].riser : 0) + 0.5, -(S ? S.edge - 0.1 : 39.2)); // zábrany
+    if (n >= 3) { // věžový jeřáb
+      const H = h + 16; const cx = x0 + w + 4; const cz = z - 6;
+      box(group, 1.1, H, 1.1, yellow, cx, H / 2, cz); box(group, 34, 0.9, 0.9, yellow, cx - 10, H, cz); box(group, 3, 2, 1.8, lam(0x475569), cx + 6, H - 0.8, cz); box(group, 1.6, 1.8, 1.6, lam(0xe2e8f0), cx - 1.2, H - 1.5, cz); box(group, 0.06, 9, 0.06, steel, cx - 20, H - 4.5, cz); box(group, 2.6, 0.8, 0.8, plank, cx - 20, H - 9.2, cz);
+    }
+  }
+  return { spots, dispose: () => { scene.remove(group); bin.forEach((d) => d.dispose()); } };
 }

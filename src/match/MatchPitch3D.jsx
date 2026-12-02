@@ -55,7 +55,7 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
       const rp = createReplay(); rpRef.current = rp;
       let inReplay = false;
       const kits = kitColors(match.homeId, match.awayId);
-      view = createMatchView(mount, { match, kitsAll: kits, clubs: CLUB_BY_ID, crestImage, date: deps.date, tier: deps.tier || 1 });
+      view = createMatchView(mount, { match, kitsAll: kits, clubs: CLUB_BY_ID, crestImage, date: deps.date, tier: deps.tier || 1, ground: deps.ground || null });
       if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(() => view && view.resize()); ro.observe(mount); }
       let last = null; let lastOv = null; let lastM = null;
       // zvuk: AudioContext smí začít hrát až po interakci uživatele

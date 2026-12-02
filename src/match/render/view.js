@@ -9,13 +9,14 @@ import { makeFigure, animateFigure, lookOf, numberTexture, ballTexture, BALL_R, 
 import { loadPlayerAssets } from './assets.js';
 import { createCharacter } from './character.js';
 import { matchConditions } from './conditions.js';
-import { venueOf } from './venue.js';
+import { venueOf, venueOfStands } from './venue.js';
 import { buildWeather } from './weather.js';
 
-export function createMatchView(mount, { match, kitsAll, clubs = {}, crestImage = null, date = null, tier = 1 }) {
-  let venue = venueOf(tier);
-  try { const v = new URLSearchParams(window.location.search).get('venue'); if (v) venue = v; } catch (e) { /* nic */ }
+export function createMatchView(mount, { match, kitsAll, clubs = {}, crestImage = null, date = null, tier = 1, ground = null }) {
+  let venue = ground ? venueOfStands(ground.stands) : venueOf(tier);
+  try { const v = new URLSearchParams(window.location.search).get('venue'); if (v) { venue = v; ground = null; } } catch (e) { /* nic */ }
   const cond = matchConditions(match, date, venue);
+  if (ground && ground.lights < 2) cond.night = false; // bez zápasového osvětlení se hraje odpoledne
   // ladění: ?wx=rain|snow|fog|cloudy|clear&night=0|1
   try {
     const q = new URLSearchParams(window.location.search);
@@ -45,7 +46,7 @@ export function createMatchView(mount, { match, kitsAll, clubs = {}, crestImage 
   if (!cond.night) renderer.toneMappingExposure = grey ? 1.0 : 0.95;
   const camera = new THREE.PerspectiveCamera(30, W0 / H0, 0.3, 1600);
   camera.position.set(0, 19, 53);
-  const stadium = buildStadium(scene, renderer, { match, kitsAll, clubs, crestImage, lowQ, cond, venue });
+  const stadium = buildStadium(scene, renderer, { match, kitsAll, clubs, crestImage, lowQ, cond, venue, ground });
   const weather = buildWeather(scene, cond.weather, lowQ);
   // prostředí pro odlesky (PBR materiály): obloha + svítící stožáry, předpočítané jednou
   const pmrem = new THREE.PMREMGenerator(renderer);

@@ -426,4 +426,9 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - `g.budget.stadium`: 12 % pokladny na sezónu, z dotace za postup jde nejdřív na chybějící části (nejvýš 70 %). Posuvník `setStadBudget` přesouvá mezi přestupy a stadionem. Půjčka jedna, 36 splátek, +10 %.
 - Kabiny, trávník a osvětlení pomáhají jen o kolik jsou nad požadavkem ligy, aby se nezměnila obtížnost dnešních her.
 - UI: Klub → Stadion (`StadiumScreen`, `StadPic`). Test `tests/stadium.mjs`.
-- Další krok: podoba 3D stadionu podle `g.stad` (dnes `venueOf(tier)`).
+
+## Stadion ve 3D, 2. krok (prosinec 2026)
+- `groundOf(game, match)` → `deps.ground` → `buildStadium`. Doma vlastní stupně a obsazenost podle čekané návštěvy, u soupeřů jen velikost tribun podle soutěže (`stadSize`), neutrální půda a kluby bez ligy = velký stadion jako dřív.
+- `venue.js`: tribuny pro stupně 0–10 (`GROUND_STANDS`), kabiny 0–4, sloupy osvětlení, vyšlapaný trávník, občerstvení, rozestavěná tribuna (čtvrtina prázdná, lešení, jeřáb). Stupně 0–1 vesnice, 2–5 malé město, 6–7 ligový stadion mezi domy, 8+ velký.
+- Bez zápasového osvětlení (stupeň 2) se doma hraje vždy za světla.
+- Laboratoř: `?venue=1&stands=4&cabins=2&pitch=1&lights=2&food=2&build=1&view=tv`.

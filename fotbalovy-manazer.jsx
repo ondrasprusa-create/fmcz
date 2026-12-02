@@ -7191,12 +7191,20 @@ const stadReq = (tier) => STAD_REQ[stadClass(tier)];
 const STAD_PRICE = { nizke: { label: 'Nízké', t: 0.75, d: 1.2, mood: 0.5 }, bezne: { label: 'Běžné', t: 1, d: 1, mood: 0 }, vysoke: { label: 'Vysoké', t: 1.3, d: 0.78, mood: -0.5 } };
 const STAD_GRANT = 0.4;
 const stadTier = (g) => LEAGUE_BY_ID[userLeague(g)].tier;
+// stupeň tribun klubu: podle soutěže, bohaté kluby mají větší
+const stadSize = (tier, id) => Math.min(STAD_CAP.length - 1, (stadReq(tier).stands || 0) + (tier <= 3 ? [100, 700, 2000, 4000].filter((x) => ((CLUB_BY_ID[id] || {}).budget || 0) > x * M1).length : 0));
+/* Podoba stadionu pro 3D přenos. Doma vlastní stadion, u soupeřů jen velikost tribun podle soutěže. null = velký neutrální stadion. */
+function groundOf(g, match) {
+  if (!g || !g.clubs || match.neutral) return null;
+  if (match.homeId === g.clubId && !match.rented) { const S = stadOf(g); return { ...S.lv, build: S.build.map((b) => b.k), fill: clamp(stadGate(g).att / stadCap(g), 0.15, 1) }; }
+  const L = LEAGUE_BY_ID[(g.clubs[match.homeId] || {}).lg];
+  return L ? { stands: stadSize(L.tier, match.homeId), build: [], fill: match.rented ? 0.35 : 0.45 + (strHash(`fill:${match.homeId}:${match.awayId}`) % 40) / 100 } : null;
+}
 /* Stav stadionu. Nový klub i starší uložená hra dostanou stadion, který jejich soutěži stačí. */
 function stadOf(g) {
   if (g.stad && g.stad.club === g.clubId) return g.stad;
-  const tier = stadTier(g); const q = stadReq(tier); const b = CLUB_BY_ID[g.clubId].budget || 0;
-  const extra = tier <= 3 ? [100, 700, 2000, 4000].filter((x) => b > x * M1).length : 0;
-  const lv = { stands: Math.min(STAD_CAP.length - 1, (q.stands || 0) + extra), cabins: q.cabins || 0, pitch: q.pitch || 0, lights: q.lights || 0, food: Math.min(3, Math.floor(stadClass(tier) / 2)) };
+  const tier = stadTier(g); const q = stadReq(tier);
+  const lv = { stands: stadSize(tier, g.clubId), cabins: q.cabins || 0, pitch: q.pitch || 0, lights: q.lights || 0, food: Math.min(3, Math.floor(stadClass(tier) / 2)) };
   g.stad = { club: g.clubId, lv, big: STAD_CAP[lv.stands] / STAD_CAP[q.stands || 0], fans: 1, price: 'bezne', build: [], loan: null, grace: g.season, log: [] };
   if (g.budget && g.budget.stadium === undefined) g.budget.stadium = 0;
   return g.stad;
@@ -16442,7 +16450,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
         <div className="absolute inset-0">
           {use3d ? (
             <Pitch3DBoundary onError={fail3d}>
-              <MatchPitch3DBeta match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} cam={view} onError={fail3d} onHud={setHud} frozen={frozen} slow={slowCtl} deps={{ CLUB_BY_ID, crestImage, kitColors, date: game && game.date, tier: match.neutral || match.euro ? 1 : ((LEAGUE_BY_ID[((game && game.clubs && game.clubs[match.homeId]) || {}).lg] || {}).tier || 1) }} />
+              <MatchPitch3DBeta match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} cam={view} onError={fail3d} onHud={setHud} frozen={frozen} slow={slowCtl} deps={{ CLUB_BY_ID, crestImage, kitColors, date: game && game.date, ground: groundOf(game, match), tier: match.neutral || match.euro ? 1 : ((LEAGUE_BY_ID[((game && game.clubs && game.clubs[match.homeId]) || {}).lg] || {}).tier || 1) }} />
             </Pitch3DBoundary>
           ) : (
             <MatchPitch2D match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} onHud={setHud} frozen={frozen} slow={slowCtl} />
