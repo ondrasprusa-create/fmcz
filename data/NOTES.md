@@ -449,3 +449,8 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Volba v zápase bere hráče nastaveného k tomu místu. Dřív se mohl přimíchat hráč z jiné varianty.
 - Pryč: formulář varianty, rotace, četnost, blokař a dorážka v ovládání.
 - Oprava: černá obrazovka po výkopu – useEffect pojistky standardek (spAsk) byl v MatchScreen až za předčasným return, React spadl na „Rendered more hooks“. Přesunut nad return.
+
+## Růst hráčů v amatérských ligách (prosinec 2026)
+- Dospělý kádr (A-tým a B-tým) roste tréninkem i v `developmentTick` pomaleji: od 6. úrovně níž ×0,5, 4.–5. úroveň ×0,75 (`amateurGrowthK`). Akademie a letní skok beze změny.
+- `developmentTick` platí i pro mladé soupeřů v naší soutěži, dřív rostli jen v létě.
+- Měření 9. úroveň, do 19 let za sezónu: výchozí trénink +4,0 → +1,7, tři tréninky s vysokou intenzitou +6,6 → +3,1. Výhry a tempo postupů zůstaly podobné.

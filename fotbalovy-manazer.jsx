@@ -1345,7 +1345,16 @@ function seasonGrowth(p) {
   return p.age <= 31 ? randInt(-2, 0) : randInt(-4, -1);
 }
 
+// amatéři trénují po práci: dospělý kádr se v nižších soutěžích zlepšuje pomaleji (akademie ne)
+const amateurGrowthK = (g) => { const t = yTier(g); return t >= 6 ? 0.5 : t >= 4 ? 0.75 : 1; };
 function developmentTick(g) {
+  const K = amateurGrowthK(g);
+  // mladí soupeřů rostou během sezóny stejně jako naši
+  g.leagues[userLeague(g)].clubs.filter((id) => id !== g.clubId && id !== g.reserveId && g.players[id]).forEach((id) => g.players[id].forEach((p) => {
+    const recent = (p.apps || 0) - (p.tk || 0); p.tk = p.apps || 0;
+    if (p.age > 23 || (p.pa || p.ovr) - p.ovr < 2 || rnd() >= clamp((0.12 + recent * 0.05) * K, 0, 0.7)) return;
+    p.ovr += 1; p.value = calcValue(p.ovr, p.age);
+  }));
   const ids = [g.clubId, g.reserveId].filter((id) => id && g.players[id]);
   const improved = [];
   ids.forEach((cid) => g.players[cid].forEach((p) => {
@@ -1353,7 +1362,7 @@ function developmentTick(g) {
     const recent = games - (p.tk || 0);
     p.tk = games;
     if (p.age > 23 || (p.pa || p.ovr) - p.ovr < 2) return;
-    if (rnd() < clamp((0.12 + recent * 0.05) * (isSpec(g, 'mladez') && p.age <= 21 ? 1.6 : 1), 0, 0.7)) {
+    if (rnd() < clamp((0.12 + recent * 0.05) * K * (isSpec(g, 'mladez') && p.age <= 21 ? 1.6 : 1), 0, 0.7)) {
       p.ovr += 1;
       p.value = calcValue(p.ovr, p.age);
       if (cid === g.clubId || p.ovr >= clubStrength(g, g.clubId) - 6) improved.push(`${p.name}${cid === g.reserveId ? ' (B-tým)' : ''} → CA ${p.ovr}`);
@@ -1463,7 +1472,7 @@ function trainPlayer(g, p, opts = {}) {
   const iso = g.date;
   const ageF = ageGrowthF(p.age);
   const gap = Math.max(0, (p.pa || p.ovr) - p.ovr);
-  const injF = p.injury > 0 ? 0.25 : 1;
+  const injF = (p.injury > 0 ? 0.25 : 1) * (opts.youth ? 1 : amateurGrowthK(g));
   if (gap > 0) {
     const pts = 0.045 * ageF * clamp(gap / 10, 0.15, 1.6) * I.growth * (F.growth || 1) * injF * (opts.load ?? 1) * (opts.youth ? 1.15 : 1) * (opts.mentor ? 1.15 : 1) * (isSpec(g, 'mladez') && p.age <= 21 ? 1.25 : 1) * rand(0.6, 1.4);
     p.tp = Math.round(((p.tp || 0) + pts) * 1000) / 1000;
