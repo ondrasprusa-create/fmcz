@@ -7,6 +7,7 @@ const env = (typeof import.meta !== 'undefined' && import.meta.env) || {};
 const sb = env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY ? createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY) : null;
 const BUCKET = 'saves';
 const pathOf = (user) => `${user.id}/kariera.json`;
+const namesOf = (user) => `${user.id}/jmena.json`;
 
 export const cloudOn = !!sb;
 
@@ -21,18 +22,27 @@ export function onUser(cb) {
   return () => data.subscription.unsubscribe();
 }
 
-/* { data, savedAt } nebo null, když uživatel na serveru nic nemá */
-export async function loadCloud(user) {
-  const { data, error } = await sb.storage.from(BUCKET).download(pathOf(user));
+/* obsah souboru, nebo null, když na serveru není */
+async function getJson(path) {
+  const { data, error } = await sb.storage.from(BUCKET).download(path);
   if (error) { if (error.status === 404 || error.statusCode === '404' || /not.?found/i.test(error.message)) return null; throw error; }
-  const parsed = JSON.parse(await data.text());
-  return { data: parsed, savedAt: parsed.savedAt || 0 };
+  return JSON.parse(await data.text());
 }
-
-export async function saveCloud(user, payload) {
-  const { error } = await sb.storage.from(BUCKET).upload(pathOf(user), new Blob([JSON.stringify(payload)], { type: 'application/json' }), { upsert: true, contentType: 'application/json' });
+async function putJson(path, payload) {
+  const { error } = await sb.storage.from(BUCKET).upload(path, new Blob([JSON.stringify(payload)], { type: 'application/json' }), { upsert: true, contentType: 'application/json' });
   if (error) throw error;
 }
+
+/* { data, savedAt } nebo null, když uživatel na serveru nic nemá */
+export async function loadCloud(user) {
+  const data = await getJson(pathOf(user));
+  return data && { data, savedAt: data.savedAt || 0 };
+}
+export const saveCloud = (user, payload) => putJson(pathOf(user), payload);
+
+/* jména z osobního balíčku, aby je měl uživatel i na mobilu; vidí je jen on */
+export const loadNames = (user) => getJson(namesOf(user));
+export const saveNames = (user, names) => putJson(namesOf(user), names);
 
 export async function deleteCloud(user) {
   const { error } = await sb.storage.from(BUCKET).remove([pathOf(user)]);

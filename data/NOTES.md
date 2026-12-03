@@ -484,3 +484,7 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - V otevřeném okně berou AI kluby volné hráče zhruba stejně ochotně jako ostatní (`aiTransferTick`), dřív skoro vůbec.
 - Strop ve `fitsClub` (průměr soutěže + 8) je nutný, bez něj se jeden klub nabaloval a za dvě sezóny měl sílu přes 50.
 - Měření 8. úroveň, 16 kariér po 3 sezónách, hráč bere každou volnou posilu: náskok nad průměrem ligy ve 2. sezóně 3,2 → 2,0, ve 3. sezóně 2,7 → 2,1. Procento výher se nad rámec náhody nezměnilo. Test `tests/rivals.mjs`.
+
+## Jména z balíčku na dalších zařízeních
+- `PACK.names` (bez log a fotek) se po přihlášení uloží do `saves/<uživatel>/jmena.json` a na zařízení bez jmen se stáhnou. Značka `fm-jmena-na-serveru` brání opakovanému nahrávání.
+- Smazaný balíček má `names: {}` (ne `null`), aby se jména ze serveru nevrátila.

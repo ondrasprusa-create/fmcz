@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import MatchPitch3DBeta from './src/match/MatchPitch3D.jsx';
 import { createPitchSim } from './src/match/sim/sim.js';
 import { portraitLook, portraitReady, requestPortrait } from './src/match/render/portrait.js';
-import { cloudOn, signInGoogle, signOut, onUser, loadCloud, saveCloud, deleteCloud } from './src/cloud.js';
+import { cloudOn, signInGoogle, signOut, onUser, loadCloud, saveCloud, deleteCloud, loadNames, saveNames } from './src/cloud.js';
 import {
   Trophy, Users, Shirt, ArrowLeftRight, Calendar, LayoutDashboard, Play, Pause, FastForward,
   Inbox, Wallet, TrendingUp, TrendingDown, Shield, Swords, HeartPulse, Activity, RotateCcw, X, Check,
@@ -9613,6 +9613,7 @@ function packRenameGame(g) {
 }
 const PACK_NAME_ORIG = {};
 const PACK_SUBS = new Set();
+const NAMES_MARK = 'fm-jmena-na-serveru';
 const packKey = (name) => String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 function packDb() {
   return new Promise((res, rej) => {
@@ -14821,15 +14822,16 @@ function PackEditor({ notify }) {
   };
   const importPack = (file) => { const rd = new FileReader(); rd.onload = () => { try { const v = JSON.parse(String(rd.result)); if (!v || (!v.comps && !v.leagues && !v.clubs && !v.players)) throw new Error('x'); save(mergePack(PACK, v), `Balíček „${(v.meta && v.meta.name) || 'bez názvu'}“ přidán k tvému balíčku.`); } catch (e) { notify('Tento soubor není grafický balíček.', 'error'); } }; rd.readAsText(file); };
   const [arm, setArm] = useState(null);
-  const clear = (what) => { if (arm !== what) { setArm(what); return; } setArm(null); save(what === 'all' ? {} : { ...PACK, [what]: {} }, 'Smazáno.'); };
+  // prázdná jména (ne null) = smazaná, ze serveru se nevrátí
+  const clear = (what) => { if (arm !== what) { setArm(what); return; } setArm(null); save(what === 'all' ? { names: {} } : { ...PACK, [what]: {} }, 'Smazáno.'); };
   return (
     <div className="fm-scroll grid min-h-0 gap-3 overflow-y-auto lg:grid-cols-2" data-pack="">
       <section className={`${cardCls} p-4 lg:col-span-2`}>
-        <SectionTitle icon={Palette} info={<>Jen pro osobní použití, ukládá se v tomto prohlížeči.</>} right={<span className="text-xs text-slate-400">{st.comps} soutěží, {st.leagues} lig, {st.clubs} log, {st.players} fotek</span>}>Neoficiální grafický balíček</SectionTitle>
+        <SectionTitle icon={Palette} info={<>Jen pro osobní použití, ukládá se v tomto prohlížeči. Po přihlášení se na tvoje další zařízení přenesou jména, loga a fotky ne.</>} right={<span className="text-xs text-slate-400">{st.comps} soutěží, {st.leagues} lig, {st.clubs} log, {st.players} fotek</span>}>Neoficiální grafický balíček</SectionTitle>
         <div className="flex flex-wrap gap-2">
           <FileButton label="Načíst balíček" accept=".json,application/json" onFile={importPack} className={btnGhost} />
           <button type="button" onClick={exportPack} className={btnGhost}><Download className="h-4 w-4" />Uložit balíček do souboru</button>
-          {(st.comps + st.leagues + st.clubs + st.players) > 0 && <button type="button" onClick={() => clear('all')} onBlur={() => setArm(null)} className={btnDanger}><Trash2 className="h-4 w-4" />{arm === 'all' ? 'Opravdu smazat vše?' : 'Smazat balíček'}</button>}
+          {(st.comps + st.leagues + st.clubs + st.players > 0 || Object.keys((PACK.names && PACK.names.players) || {}).length > 0) && <button type="button" onClick={() => clear('all')} onBlur={() => setArm(null)} className={btnDanger}><Trash2 className="h-4 w-4" />{arm === 'all' ? 'Opravdu smazat vše?' : 'Smazat balíček'}</button>}
           {busy && <span className="self-center text-sm text-slate-400">{busy}</span>}
         </div>
       </section>
@@ -19307,8 +19309,20 @@ export default function FotbalovyManazer() {
   const notify = (text, kind = 'info') => setToast({ text, kind, id: Date.now() });
   const [currency, setCur] = useState(CUR);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [, setPackV] = useState(0);
-  useEffect(() => { const f = () => { setGame((g) => (g ? { ...packRenameGame(g) } : g)); setPackV((v) => v + 1); }; /* nová reference, aby se přejmenování uložilo */ PACK_SUBS.add(f); packLoad(); return () => { PACK_SUBS.delete(f); }; }, []);
+  const [packV, setPackV] = useState(0);
+  const [packReady, setPackReady] = useState(false);
+  useEffect(() => { const f = () => { setGame((g) => (g ? { ...packRenameGame(g) } : g)); setPackV((v) => v + 1); }; /* nová reference, aby se přejmenování uložilo */ PACK_SUBS.add(f); packLoad().then(() => setPackReady(true)); return () => { PACK_SUBS.delete(f); }; }, []);
+  /* jména z balíčku jdou s účtem: kde jsou, odtud se pošlou na server, kde chybí, tam se stáhnou
+     shortcut: zařízení, které už jména má, si novější ze serveru nestáhne; až se budou jména měnit častěji, přidat verzi */
+  useEffect(() => {
+    if (!user || !packReady) return;
+    const N = PACK.names;
+    if (!N) { loadNames(user).then((names) => { if (names && !PACK.names) setPack({ ...PACK, names }); }, () => notify('Jména z balíčku se nepodařilo načíst ze serveru.', 'error')); return; }
+    const mark = `${user.id}:${strHash(JSON.stringify(N))}`;
+    try { if (window.localStorage.getItem(NAMES_MARK) === mark) return; } catch (e) { /* bez úložiště */ }
+    cloudRun(() => saveNames(user, N).then(() => { try { window.localStorage.setItem(NAMES_MARK, mark); } catch (e) { /* bez úložiště */ } }, () => notify('Jména z balíčku se nepodařilo uložit na server.', 'error')));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user && user.id, packReady, packV]);
   const changeCurrency = (c) => { setCurrency(c); setCur(c); };
   const importSave = (file) => {
     const rd = new FileReader();

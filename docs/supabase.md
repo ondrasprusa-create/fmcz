@@ -38,5 +38,6 @@ Každý hráč tak vidí jen svou vlastní kariéru.
 ## Jak to funguje
 - Kariéra se dál ukládá do prohlížeče a po přihlášení navíc na server: 4 s po poslední změně, při zavření stránky a před odhlášením. Jdou s ní i úpravy klubů z Editoru.
 - Po přihlášení na jiném počítači se kariéra načte ze serveru. Když je na serveru novější než v prohlížeči, hra se zeptá, kterou chceš hrát.
+- Skutečná jména z osobního balíčku se po přihlášení uloží do `jmena.json` vedle kariéry (vidí je jen jejich majitel) a na zařízení bez balíčku se sama stáhnou. Loga a fotky se nepřenášejí.
 - „Začít novou kariéru“ smaže i kariéru na serveru.
 - Kód je v `src/cloud.js`.
