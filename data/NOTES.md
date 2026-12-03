@@ -467,3 +467,12 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Čísla dresů: p.num v našem kádru (ensureShirtNumbers – brankář 1, obránci 2–6…, unikátní 1–99), setShirtNumber (obsazené číslo se prohodí), sloupec „Č.“ v Soupisce (NumInput, data-shirtnum). toMatchEntry nese num, numberTeam vlastní čísla zachová.
 - Kolo 42f: zázračné děti (p.wk) v dorostu: ovr = PA × youthProg × 0,97 (U19 ≈ 66–70 při PA 92–99), srovnání ensureYouthCap je nebrzdí pod B-tým. Běžní dorostenci zůstávají pod B-týmem.
 - Kolo 42g – 3 verze taktiky: tacSlots[i] = tacSnapshot (rozestavení + custom, sestava, lavička, mentalita, pokyny, standardky) + name/auto. g.tacActive = aktivní verze; syncTacActive po každé akci (v act) ukládá změny do aktivní, auto název tacAutoName („4-3-3 Kombinační hra“) dokud ji trenér nepřejmenuje. switchTac (prázdné místo = nová verze z aktuálního nastavení), loadTacSlot (nejdřív uloží aktivní, obnoví i sestavu a lavičku), renameTac, clearTacSlot (jedna musí zůstat). ensureTacVersions: starší hry → současné nastavení je verze 1. UI: TacVersionBar (data-tacversions) nahoře v Sestavě a taktice (přepnout, přejmenovat, smazat); starý blok Uložené taktiky z Pokynů odstraněn.
+
+## Písmo tlačítek
+- Všechna tlačítka: Barlow Condensed 600, velká písmena, dvě velikosti (malé 13 px, běžné 15 px). Hlavní `fm-go` je větší a kurzívou. Na mobilu zůstávají tlačítka v zápase na 11 px.
+- Řeší to společné pravidlo v `GLOBAL_CSS` („Jednotná tlačítka“), ne třídy u jednotlivých tlačítek. Textový odkaz chovající se jako tlačítko dostane `fm-link`. Jména hráčů a řádky seznamů jsou data, ty zůstávají v Barlow.
+
+## Animace rozhraní
+- CSS je v `GLOBAL_CSS` pod „Animace“, celé v `prefers-reduced-motion:no-preference`, najetí myší navíc v `hover:hover` (mobil má jen stisk).
+- Nástup karet (`fm-enter`) běží jen při prvním otevření obrazovky od spuštění hry. Čísla přes `<Num id>` se poprvé napočítají od nuly, potom jen když se změní. Skóre v přenosu se překlopí (`fm-flip`).
+- Čára pod záložkami se záměrně neanimuje (přání uživatele).

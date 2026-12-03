@@ -9325,7 +9325,7 @@ const GLOBAL_CSS = `
 .fm-btn-primary:focus-visible,.fm-continue:focus-visible{box-shadow:inset 0 0 0 2px #fff}
 .fm-chip-cut{clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}
 .fm-tabs{display:flex;overflow-x:auto;background:rgba(0,0,0,.25);border-bottom:1px solid var(--line)}
-.fm-tabs>button{flex:none;padding:10px 18px 8px;font:600 18px/1 'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#98a0c3;border-bottom:3px solid transparent;transition:color .15s}
+.fm-tabs>button{flex:none;padding:10px 18px 8px;font:600 15px/1 'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#98a0c3;border-bottom:3px solid transparent;transition:color .15s}
 .fm-tabs>button:hover{color:#fff}
 .fm-tabs>button[aria-selected=true]{color:#fff;border-color:var(--acc)}
 .fm-post-pos{box-shadow:inset 3px 0 0 rgba(52,211,153,.55)}
@@ -9394,8 +9394,14 @@ const GLOBAL_CSS = `
 .fm-iconb:hover{background:rgba(255,255,255,.08);color:#fff}
 /* ===== Jednotná tlačítka: šikmý tvar, kondenzované písmo velkými písmeny, barva klubu ===== */
 .fm-root button[class*="px-"]:not(.text-left):not([role=tab]):not(.fm-sec):not(.fm-tile):not(.fm-iconb):not([class*="w-full"][class*="items-start"]){font-family:'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;letter-spacing:.045em;font-weight:600;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);padding-left:max(.9rem,1em);padding-right:max(.9rem,1em)}
-.fm-root button[class*="px-"].text-xs:not(.text-left):not([role=tab]){font-size:13px}
-.fm-root button[class*="px-"].text-sm:not(.text-left):not([role=tab]){font-size:15px}
+/* dvě velikosti písma: malé 13 px, běžné 15 px (jen hlavní POKRAČOVAT je větší) */
+.fm-root button[class*="px-"]:not(.text-left):not(.fm-pick):not(.fm-go):not([class*=" text-"]){font-size:13px}
+.fm-root button[class*="px-"].text-xs:not(.text-left),.fm-root [role=tablist]:not(.fm-tabs) button[role=tab]{font-size:13px}
+.fm-root button[class*="px-"].text-sm:not(.text-left),.fm-root [role=tablist]:not(.fm-tabs) button[role=tab].text-sm{font-size:15px}
+@media (min-width:640px){.fm-root button[class*="px-"][class*="text-[1"]:not(.text-left){font-size:13px}}
+/* textové odkazy a výběr souboru mají stejné písmo jako tlačítka */
+.fm-root .fm-link,.fm-root button.text-sky-300[class*="hover:underline"],.fm-root label:has(input[type=file]){font-family:'Barlow Condensed','Barlow',sans-serif;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.045em}
+.fm-root label.text-sm:has(input[type=file]){font-size:15px}
 /* plné barevné → barva klubu (žlutá a červená zůstávají jako upozornění a nebezpečí) */
 .fm-root button.bg-emerald-500,.fm-root button.bg-emerald-400,.fm-root button.bg-emerald-600,.fm-root button.bg-sky-500,.fm-root button.bg-violet-500,.fm-root button.bg-violet-400{background:var(--acc) !important;color:var(--acc-ink) !important;box-shadow:none !important}
 .fm-root button.bg-emerald-500:hover:not(:disabled),.fm-root button.bg-sky-500:hover:not(:disabled),.fm-root button.bg-violet-500:hover:not(:disabled){filter:brightness(1.1)}
@@ -9408,6 +9414,33 @@ const GLOBAL_CSS = `
 /* záložky a přepínače ve stránkách */
 .fm-root [role=tablist]:not(.fm-tabs)>button[role=tab],.fm-root [role=tablist]:not(.fm-tabs) button[role=tab]{font-family:'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;letter-spacing:.04em;font-weight:600}
 .fm-root .fm-card [role=tablist]:not(.fm-tabs),.fm-root [role=tablist].rounded-xl{border-radius:0 !important}
+/* ===== Animace: najetí myší, stisk, nástup obrazovky, gól ===== */
+@media (prefers-reduced-motion:no-preference){
+.fm-root button[class*="px-"],.fm-root .fm-go,.fm-root .fm-tile,.fm-root .fm-pick{transition:color .14s,background-color .14s,border-color .14s,box-shadow .14s,filter .14s,opacity .14s,transform .18s ease-out,scale .1s ease-out}
+.fm-root button[class*="px-"]:not(.text-left):active:not(:disabled),.fm-root .fm-go:active:not(:disabled),.fm-root .fm-tile:active,.fm-root .fm-pick:active:not(:disabled){scale:.97}
+.fm-go svg,.fm-tile-big{transition:transform .22s ease-out,color .22s}
+.fm-btn-primary,.fm-go{position:relative}
+.fm-btn-primary::after,.fm-go::after{content:'';position:absolute;top:0;bottom:0;left:0;width:36%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);transform:translateX(-160%) skewX(-18deg);pointer-events:none}
+.fm-root tbody tr{transition:background-color .12s,box-shadow .16s ease-out}
+@media (hover:hover){
+.fm-btn-primary:hover:not(:disabled)::after,.fm-go:hover:not(:disabled)::after{transform:translateX(420%) skewX(-18deg);transition:transform .55s ease-out}
+.fm-go:hover:not(:disabled) svg{transform:translateX(5px)}
+.fm-tile:hover{transform:translateY(-3px);border-color:rgba(var(--acc-rgb),.7)}
+.fm-tile:hover .fm-tile-big{transform:translate(-10px,-8px);color:rgba(255,255,255,.14)}
+.fm-pick:hover:not(:disabled){transform:translateY(-2px)}
+}
+@keyframes fmRise{from{opacity:0;transform:translateY(10px)}}
+@keyframes fmGrow{from{transform:scaleX(0)}}
+@keyframes fmFlip{0%{transform:translateY(-80%);opacity:0;background:var(--acc)}25%{transform:none;opacity:1;background:var(--acc)}60%{background:var(--acc)}100%{background:transparent}}
+.fm-enter .fm-card,.fm-enter .fm-card-hero,.fm-enter .fm-tile{animation:fmRise .28s cubic-bezier(.2,.8,.2,1) backwards}
+.fm-enter :nth-child(2):is(.fm-card,.fm-card-hero,.fm-tile){animation-delay:.04s}
+.fm-enter :nth-child(3):is(.fm-card,.fm-card-hero,.fm-tile){animation-delay:.08s}
+.fm-enter :nth-child(4):is(.fm-card,.fm-card-hero,.fm-tile){animation-delay:.12s}
+.fm-enter :nth-child(n+5):is(.fm-card,.fm-card-hero,.fm-tile){animation-delay:.16s}
+.fm-enter .fm-bar{transform-origin:left;animation:fmGrow .6s cubic-bezier(.2,.8,.2,1) backwards}
+.fm-flip{animation:fmFlip 1.6s ease-out}
+}
+@media (hover:hover){.fm-root tbody tr:hover{background-color:rgba(255,255,255,.05);box-shadow:inset 3px 0 0 var(--acc)}.fm-root button.w-full.text-left:hover:not(:disabled):not(.fm-pick):not(.fm-tile):not([class*="ring-1"]):not([aria-current]){box-shadow:inset 3px 0 0 var(--acc)}}
 @keyframes fmPulse{0%,100%{opacity:1}50%{opacity:.3}}.fm-live{animation:fmPulse 1.2s ease-in-out infinite}
 @keyframes fmGoal{0%{background-color:rgba(52,211,153,.35)}100%{background-color:rgba(52,211,153,.07)}}.fm-goal{animation:fmGoal 1.8s ease-out}
 @keyframes fmTick{0%{transform:translateY(-3px);opacity:.4}100%{transform:none;opacity:1}}.fm-tick{animation:fmTick .14s ease-out}
@@ -10020,7 +10053,7 @@ function RetrainDialog({ game, act, pid, preset, onClose }) {
 function Bar({ value, cls = 'bg-emerald-400', track = 'bg-slate-800', h = 'h-1.5' }) {
   return (
     <div className={`${h} w-full overflow-hidden  ${track}`}>
-      <div className={`h-full  ${cls} transition-all duration-500`} style={{ width: `${clamp(value, 0, 100)}%` }} />
+      <div className={`fm-bar h-full  ${cls} transition-all duration-500`} style={{ width: `${clamp(value, 0, 100)}%` }} />
     </div>
   );
 }
@@ -10139,11 +10172,33 @@ function Toast({ toast }) {
   );
 }
 
+/** Číslo, které se napočítá: poprvé od nuly, potom jen když se změní. Jednotka za číslem stojí. */
+const NUM_LAST = new Map();
+const numParts = (t) => { const m = /^(\D*)(\d(?:[\d\s]*\d)?)(,\d+)?(\D*)$/.exec(t); return m && { pre: m[1], n: +(m[2].replace(/\s/g, '') + (m[3] || '').replace(',', '.')), dec: m[3] ? m[3].length - 1 : 0, suf: m[4] }; };
+function Num({ id, children }) {
+  const text = String(children); const ref = useRef(null);
+  React.useLayoutEffect(() => {
+    const prev = NUM_LAST.get(id); NUM_LAST.set(id, text);
+    const b = numParts(text); const a = prev === undefined ? b && { ...b, n: 0 } : numParts(prev);
+    if (prev === text || !a || !b || a.pre !== b.pre || a.suf !== b.suf || window.matchMedia('(prefers-reduced-motion:reduce)').matches) return undefined;
+    const node = ref.current.firstChild; let t0 = 0; let raf;
+    const step = (t) => {
+      t0 = t0 || t; // čas běží až od prvního snímku, ne během načítání
+      const k = clamp((t - t0) / 500, 0, 1);
+      node.nodeValue = k === 1 ? text : b.pre + (a.n + (b.n - a.n) * (1 - (1 - k) ** 3)).toLocaleString('cs-CZ', { minimumFractionDigits: b.dec, maximumFractionDigits: b.dec }) + b.suf;
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    step(0);
+    return () => cancelAnimationFrame(raf);
+  }, [id, text]);
+  return <span ref={ref}>{text}</span>;
+}
+
 function StatTile({ label, value, sub, icon: Icon, tone = 'text-white' }) {
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
       <div className="flex items-center gap-1.5 text-xs text-slate-400">{Icon && <Icon className="h-3.5 w-3.5" />}{label}</div>
-      <div className={`fm-display mt-1 text-2xl font-bold tabular-nums ${tone}`}>{value}</div>
+      <div className={`fm-display mt-1 text-2xl font-bold tabular-nums ${tone}`}>{typeof value === 'string' || typeof value === 'number' ? <Num id={label}>{value}</Num> : value}</div>
       {sub && <div className="mt-0.5 text-xs text-slate-500">{sub}</div>}
     </div>
   );
@@ -10690,8 +10745,8 @@ function TopBar({ game, tab, setTab, match, shownDate, onContinue, advancing }) 
           </div>
         ) : <div className="fm-display truncate text-base font-bold uppercase text-slate-300">{ev ? ev.label : ''}</div>}
         <div className="ml-auto hidden shrink-0 items-center gap-5 lg:flex">
-          <div className="leading-tight"><div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Pokladna</div><div className={`fm-display text-lg font-bold tabular-nums ${game.balance < 0 ? 'text-rose-300' : 'text-white'}`}>{fmtMoney(game.balance)}</div></div>
-          <div className="w-28 leading-tight" title={`Spokojenost vedení: ${bi.label}`}><div className="flex justify-between text-xs"><span className="font-semibold uppercase tracking-wider text-slate-400">Vedení</span><span className={`font-bold tabular-nums ${bi.cls}`}>{Math.round(game.board)} %</span></div><div className="mt-1.5"><Bar value={game.board} cls={bi.bar} track="bg-white/10" /></div></div>
+          <div className="leading-tight"><div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Pokladna</div><div className={`fm-display text-lg font-bold tabular-nums ${game.balance < 0 ? 'text-rose-300' : 'text-white'}`}><Num id="dock-pokladna">{fmtMoney(game.balance)}</Num></div></div>
+          <div className="w-28 leading-tight" title={`Spokojenost vedení: ${bi.label}`}><div className="flex justify-between text-xs"><span className="font-semibold uppercase tracking-wider text-slate-400">Vedení</span><span className={`font-bold tabular-nums ${bi.cls}`}><Num id="dock-vedeni">{`${Math.round(game.board)} %`}</Num></span></div><div className="mt-1.5"><Bar value={game.board} cls={bi.bar} track="bg-white/10" /></div></div>
         </div>
       </div>
       {showGo && (
@@ -14157,7 +14212,7 @@ function FanMood({ game, compact }) {
   const tone = m >= 62 ? 'text-emerald-300' : m >= 45 ? 'text-slate-200' : m >= 28 ? 'text-amber-300' : 'text-rose-300';
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Nálada fanoušků</span><b className={`fm-display text-2xl ${tone}`}>{m} %</b></div>
+      <div className="flex items-baseline justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Nálada fanoušků</span><b className={`fm-display text-2xl ${tone}`}><Num id="nalada">{`${m} %`}</Num></b></div>
       <div className="relative mt-2 h-2.5" style={{ background: 'linear-gradient(90deg,#f43f5e,#fbbf24 50%,#34d399)' }} aria-hidden="true"><i className="absolute -top-1.5 h-5 w-1 bg-white shadow-[0_0_0_2px_#0b1020]" style={{ left: `calc(${m}% - 2px)` }} /></div>
       <div className="mt-1 flex justify-between text-xs text-slate-500"><span>Naštvaní</span><span className={tone}>{SOC_MOOD_LABEL(m)}</span><span>Nadšení</span></div>
       {!compact && <p className="mt-3 text-sm text-slate-400">Nálada mění návštěvnost (teď {fanK(game) >= 1 ? '+' : '−'}{Math.abs(Math.round((fanK(game) - 1) * 100))} % vstupného) a pomalu i trpělivost vedení. Hráči čtou, co se o nich píše: chvála jim zvedne morálku, kritika ji srazí.</p>}
@@ -15453,7 +15508,7 @@ function TvScoreBar({ match, shown, settled = true }) {
     <div className="fm-glass pointer-events-auto overflow-hidden rounded-xl">
       <div className="flex items-stretch">
         {team(H, kits.home, false)}
-        <div className="fm-display flex items-center whitespace-nowrap bg-white px-2.5 text-xl font-bold tabular-nums leading-none text-slate-950 sm:text-2xl"><span>{shown.home}</span><span className="mx-1 text-slate-400">–</span><span>{shown.away}</span></div>
+        <div className="fm-display flex items-center whitespace-nowrap bg-white px-2.5 text-xl font-bold tabular-nums leading-none text-slate-950 sm:text-2xl"><span key={`h${shown.home}`} className={`inline-block px-0.5 ${shown.home ? 'fm-flip' : ''}`}>{shown.home}</span><span className="mx-0.5 text-slate-400">–</span><span key={`a${shown.away}`} className={`inline-block px-0.5 ${shown.away ? 'fm-flip' : ''}`}>{shown.away}</span></div>
         {team(A, kits.away, true)}
         <div className={`flex items-center gap-1.5 px-2 text-sm font-bold tabular-nums sm:px-2.5 sm:text-base ${ticking ? 'bg-emerald-500 text-slate-950' : 'bg-slate-700 text-white'}`}>
           {ticking && <span className="fm-live h-1.5 w-1.5 rounded-full bg-slate-950" />}{status}
@@ -16282,7 +16337,7 @@ function MiniMatchStats({ match, onAll }) {
         </div>
       )}
       {rows.map(([l, h, a]) => <div key={l} className="grid grid-cols-[3.5rem_1fr_3.5rem] items-center py-px"><b className="text-left tabular-nums text-white">{h}</b><span className="text-slate-400">{l}</span><b className="text-right tabular-nums text-white">{a}</b></div>)}
-      <button type="button" onClick={onAll} className="mt-1.5 inline-flex items-center gap-1 font-semibold text-emerald-300 hover:text-emerald-200" data-matchstats-btn><BarChart3 className="h-3.5 w-3.5" />Známky všech hráčů</button>
+      <button type="button" onClick={onAll} className="fm-link mt-1.5 inline-flex items-center gap-1 text-emerald-300 hover:text-emerald-200" data-matchstats-btn><BarChart3 className="h-3.5 w-3.5" />Známky všech hráčů</button>
     </div>
   );
 }
@@ -16385,7 +16440,7 @@ function ShootoutPanel({ so, H, A, us }) {
       <div className="fm-display text-lg font-bold uppercase italic text-amber-300">Penaltový rozstřel</div>
       {row('home', H)}{row('away', A)}
       <div className="h-5 text-slate-200">{all ? <b className={so.w === us ? 'text-emerald-300' : 'text-rose-300'}>{so.w === us ? 'Rozstřel jsme vyhráli' : `Rozstřel vyhrál ${(so.w === 'home' ? H : A).nick}`}</b> : last ? `${surname(last.name)} ${last.ok ? 'proměnil' : 'neproměnil'}` : 'Začínáme'}</div>
-      {!all && <button type="button" onClick={() => setN(so.kicks.length)} className="text-xs text-slate-400 hover:text-white">Přeskočit</button>}
+      {!all && <button type="button" onClick={() => setN(so.kicks.length)} className="fm-link text-slate-400 hover:text-white">Přeskočit</button>}
     </div>
   );
 }
@@ -19333,6 +19388,16 @@ export default function FotbalovyManazer() {
   };
   const openMsg = (id) => { setInboxSel(id); setTab('schranka'); act((g) => { const m = g.inbox.find((x) => x.id === id); if (m) m.read = true; }); };
 
+  // nástup karet jen při prvním otevření obrazovky, při dalším překlikávání nezdržuje
+  const pageRef = useRef(null); const seenTabs = useRef(new Set());
+  React.useLayoutEffect(() => {
+    const el = pageRef.current;
+    if (!el || seenTabs.current.has(tab)) return undefined;
+    seenTabs.current.add(tab); el.classList.add('fm-enter');
+    let t; const raf = requestAnimationFrame(() => { t = setTimeout(() => el.classList.remove('fm-enter'), 900); });
+    return () => { cancelAnimationFrame(raf); clearTimeout(t); el.classList.remove('fm-enter'); };
+  }, [tab, !!game, loaded]);
+
   if (!loaded) return <div className="fm-root min-h-screen bg-slate-950" />;
 
   return (
@@ -19347,7 +19412,7 @@ export default function FotbalovyManazer() {
           <div className="flex min-w-0 flex-1 flex-col">
           <SectionNav game={game} tab={tab} setTab={setTab} match={match} unread={unread} onRestart={restart} onSettings={() => setSettingsOpen(true)} storageOk={storageOk} />
           <main className={`fm-scroll min-h-0 flex-1 overflow-y-auto p-3 ${FILL_TABS.has(tab) ? 'lg:overflow-hidden' : ''}`}>
-          <div key={currency} className={FILL_TABS.has(tab) ? 'lg:h-full' : 'mx-auto max-w-screen-2xl'}>
+          <div key={currency} ref={pageRef} className={FILL_TABS.has(tab) ? 'lg:h-full' : 'mx-auto max-w-screen-2xl'}>
             {tab === 'schranka' && <InboxScreen game={game} onLoanOutOffer={(id, ok) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondLoanOutOffer(g, id, ok)); }} onLoanOffer={(id, ok) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondLoanOffer(g, id, ok)); }} sel={inboxSel} setSel={setInboxSel} onTalk={(id, i) => act((g) => respondTalk(g, id, i))} onRead={(id) => act((g) => { const m = g.inbox.find((x) => x.id === id); if (m) m.read = true; })} onOffer={(id, accept) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondOffer(g, id, accept)); }} onNegotiate={(fn) => { if (locked) { notify('Během zápasu nelze vyjednávat.', 'error'); return; } act(fn); }} onPress={(id, idx) => act((g) => respondPress(g, id, idx))} onYouthDec={(mid, pid, a) => { if (locked) { notify('Během zápasu nelze měnit smlouvy.', 'error'); return; } act((g) => youthDecide(g, mid, pid, a)); }} onJob={(id, a) => { if (locked) { notify('Během zápasu nelze měnit angažmá.', 'error'); return; } act((g) => respondJob(g, id, a)); }} onScout={(rid, dest) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => buyScouted(g, rid, dest)); }} onScoutDismiss={(rid) => act((g) => dismissReport(g, rid))} locked={locked} />}
             {tab === 'klub' && <ClubScreen game={game} setTab={setTab} act={act} onSettings={() => setSettingsOpen(true)} />}
             {tab === 'taktika' && <TacticsScreen game={game} act={act} locked={locked} notify={notify} />}
