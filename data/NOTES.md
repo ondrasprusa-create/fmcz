@@ -493,3 +493,9 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - `soStart` → opakovaně `soKick(m, so, { taker, dir, dive })` → `so.w`. `shootout(m)` dohraje zbytek sám (i rozehraný), používá ho postup v pohárech a „Dohrát automaticky“. Stav je v `match.so`, takže se uloží s hrou.
 - Směry 0/1/2 jsou vlevo/střed/vpravo z pohledu střelce. Konstanty `SO_AIM`, `SO_DIVE` a posuny šancí v `soKick` jsou vyvážené, při změně jedné je potřeba přepočítat ostatní. Hlídá `tests/mol.mjs`.
 - Soupeř má oblíbenou stranu podle nohy (`soFav`), brankář soupeře čte, když kopeš víc na jednu stranu. Střelec kope znovu, až když se vystřídají všichni.
+
+## Mobil (do 639 px)
+- Široké tabulky s tlačítky používají `CardTable` místo `<table>`: na mobilu se z řádků stanou karty, popisky hodnot se berou z hlavičky (`data-l`). Řazení zůstává jako posuvná řádka nahoře. Nová tabulka hráčů má použít `CardTable`.
+- Tabulka ligy (`fm-ltable`) na mobilu schová V, R, P, +/− a formu přes pořadí sloupců (`nth-child`). Při změně sloupců uprav i CSS.
+- Hlavní menu jsou ikony s popiskem, všechny sekce jsou vidět najednou. Hřiště v sestavě je na mobilu vyšší (68/112).
+- Přenos na mobilu vyplní plochu mezi menu a lištou: 119 px v `.fm-stage` je výška menu (55) a lišty (64).
