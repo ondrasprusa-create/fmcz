@@ -488,3 +488,8 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 ## Jména z balíčku na dalších zařízeních
 - `PACK.names` (bez log a fotek) se po přihlášení uloží do `saves/<uživatel>/jmena.json` a na zařízení bez jmen se stáhnou. Značka `fm-jmena-na-serveru` brání opakovanému nahrávání.
 - Smazaný balíček má `names: {}` (ne `null`), aby se jména ze serveru nevrátila.
+
+## Penaltový rozstřel hraje trenér
+- `soStart` → opakovaně `soKick(m, so, { taker, dir, dive })` → `so.w`. `shootout(m)` dohraje zbytek sám (i rozehraný), používá ho postup v pohárech a „Dohrát automaticky“. Stav je v `match.so`, takže se uloží s hrou.
+- Směry 0/1/2 jsou vlevo/střed/vpravo z pohledu střelce. Konstanty `SO_AIM`, `SO_DIVE` a posuny šancí v `soKick` jsou vyvážené, při změně jedné je potřeba přepočítat ostatní. Hlídá `tests/mol.mjs`.
+- Soupeř má oblíbenou stranu podle nohy (`soFav`), brankář soupeře čte, když kopeš víc na jednu stranu. Střelec kope znovu, až když se vystřídají všichni.

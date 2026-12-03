@@ -6797,19 +6797,47 @@ function molTick(g, force = false) {
   }
 }
 
-/* Penaltový rozstřel: pět kopů, potom náhlá smrt. Kopou nejlepší střelci, kteří dohráli zápas. */
+/* Penaltový rozstřel: pět kopů, potom náhlá smrt. so = { first, kicks: [{ s, id, name, ok, dir, dive, how }], home, away, w }, w je null, dokud se kope.
+   Směry jsou z pohledu střelce: 0 vlevo, 1 střed, 2 vpravo. Šance (SO_*) jsou vyvážené tak, aby při náhodném kopání a skákání
+   žádný směr nebyl lepší než jiný a průměr odpovídal síle střelce a brankáře. */
+const SO_AIM = [0.357, 0.286, 0.357]; const SO_DIVE = [0.4255, 0.149, 0.4255];
+const soStart = () => ({ first: rnd() < 0.5 ? 'home' : 'away', kicks: [], home: 0, away: 0, w: null });
+const soNext = (so) => { const n = (s) => so.kicks.filter((k) => k.s === s).length; return n(so.first) <= n(other(so.first)) ? so.first : other(so.first); };
+const soKeeper = (m, s) => { const a = active(m.teams[s]); return a.find((e) => e.slot === 'BR') || a[0]; };
+/* kdo může kopat: znovu až potom, co se vystřídají všichni; nejlepší střelci první, brankář poslední */
+function soTakers(m, so, s) {
+  const a = [...active(m.teams[s])].sort((x, y) => (x.slot === 'BR') - (y.slot === 'BR') || spPenScore(AT(y)) - spPenScore(AT(x)));
+  const used = so.kicks.filter((k) => k.s === s).map((k) => k.id);
+  const round = used.slice(Math.floor(used.length / a.length) * a.length);
+  return a.filter((e) => !round.includes(e.id));
+}
+const soFav = (e) => (e.ft === 'O' ? null : e.ft === 'L' ? 2 : 0); // pravák kope raději doleva, levák doprava, obounohý nemá oblíbenou stranu
+const soPick = (w) => weightedPick([0, 1, 2], (i) => w[i]);
+/* jeden kop; o: { taker, dir, dive }, co chybí, zvolí hra */
+function soKick(m, so, o = {}) {
+  if (so.w) return so;
+  const s = soNext(so); const us = m.userSide; const list = soTakers(m, so, s);
+  const e = list.find((x) => x.id === o.taker) || list[0]; const G = soKeeper(m, other(s));
+  const aim = [...SO_AIM]; if (s !== us && soFav(e) !== null) { aim[soFav(e)] += 0.1; aim[2 - soFav(e)] -= 0.1; }
+  const div = [...SO_DIVE]; // kdo kope pořád na stejnou stranu, toho brankář přečte
+  if (s === us) { const c = [0, 2].map((d) => so.kicks.filter((k) => k.s === s && k.dir === d).length); const q = c[0] - c[1]; if (Math.abs(q) >= 2) { div[q > 0 ? 0 : 2] += 0.2; div[q > 0 ? 2 : 0] -= 0.2; } }
+  const dir = o.dir ?? soPick(aim); const dive = o.dive ?? soPick(div);
+  const p = clamp(0.77 + (spPenScore(AT(e)) * (0.8 + e.fitness / 500) - effRating(G, 'BR')) / 200, 0.58, 0.9);
+  const k = Math.min(1, (0.98 - p) / 0.2);
+  const d = dir === 1 ? (dive === 1 ? -0.6 : 0.105) : dive === dir ? -0.27 : 0.2;
+  const ok = rnd() < clamp(p + k * d, 0.03, 0.98);
+  const how = ok ? 'gol' : dive === dir ? 'chytil' : rnd() < 0.6 ? 'mimo' : dir === 1 ? 'brevno' : 'tyc';
+  const r = { ...so, kicks: [...so.kicks, { s, id: e.id, name: e.name, ok, dir, dive, how }], [s]: so[s] + (ok ? 1 : 0) };
+  const n = { home: 0, away: 0 }; r.kicks.forEach((x) => { n[x.s] += 1; });
+  const left = (t) => Math.max(0, 5 - n[t]);
+  if (n.home >= 5 && n.away >= 5 ? n.home === n.away && r.home !== r.away : r.home > r.away + left('away') || r.away > r.home + left('home')) r.w = r.home > r.away ? 'home' : 'away';
+  return r;
+}
+/* dokope rozstřel bez hráče (i rozehraný) */
 function shootout(m) {
-  const K = {}; const G = {};
-  ['home', 'away'].forEach((s) => { const a = active(m.teams[s]); G[s] = a.find((e) => e.slot === 'BR') || a[0]; K[s] = [...a].sort((x, y) => (x.slot === 'BR') - (y.slot === 'BR') || spPenScore(AT(y)) - spPenScore(AT(x))); });
-  const first = rnd() < 0.5 ? 'home' : 'away'; const n = { home: 0, away: 0 }; const sc = { home: 0, away: 0 }; const kicks = [];
-  while (kicks.length < 60) {
-    const s = n[first] <= n[other(first)] ? first : other(first); const e = K[s][n[s] % K[s].length];
-    const ok = rnd() < clamp(0.76 + (effRating(e, e.slot) - effRating(G[other(s)], 'BR')) / 200, 0.58, 0.9);
-    n[s] += 1; if (ok) sc[s] += 1; kicks.push({ s, name: e.name, ok });
-    const left = (t) => Math.max(0, 5 - n[t]);
-    if (n.home >= 5 && n.away >= 5 ? n.home === n.away && sc.home !== sc.away : sc.home > sc.away + left('away') || sc.away > sc.home + left('home')) break;
-  }
-  return { first, kicks, home: sc.home, away: sc.away, w: sc.home > sc.away ? 'home' : 'away' };
+  let so = m.so || soStart();
+  while (!so.w) so = soKick(m, so);
+  return so;
 }
 // musí o postupu v tomhle zápase rozhodnout penalty?
 function needsShootout(g, m) {
@@ -6828,7 +6856,7 @@ function advanceMolMatch(g, m, q) {
   if (!t) return;
   const us = m.userSide; const gf = m.score[us]; const ga = m.score[other(us)];
   let won = gf > ga; let pen = false;
-  const so = gf === ga ? m.so || shootout(m) : null;
+  const so = gf === ga ? shootout(m) : null;
   if (so) { won = so.w === us; pen = true; }
   Object.assign(t, { hg: m.score.home, ag: m.score.away, w: won ? g.clubId : q.opp, pen });
   U.log.push({ key: q.key, label: q.label, home: m.homeId, away: m.awayId, hg: m.score.home, ag: m.score.away, kind: 'mol', after: q.after, pen, won, mol: true });
@@ -6959,7 +6987,7 @@ function advanceCupMatch(g, m, q) {
       let won = T.us > T.them;
       let extra = '';
       if (T.us === T.them) {
-        const so = m.so || shootout(m);
+        const so = shootout(m);
         won = so.w === us;
         extra = soText(so, us);
       }
@@ -7103,7 +7131,7 @@ function respondPre(g, accept) {
 function preResult(g, q, m) {
   const us = m.userSide; const gf = m.score[us]; const ga = m.score[other(us)];
   let won = gf > ga; let note = '';
-  if (gf === ga) { const so = m.so || shootout(m); won = so.w === us; note = ` (${so[us]}:${so[other(us)]} na penalty)`; }
+  if (gf === ga) { const so = shootout(m); won = so.w === us; note = ` (${so[us]}:${so[other(us)]} na penalty)`; }
   return { a: g.clubId, b: q.opp, sa: gf, sb: ga, w: won ? g.clubId : q.opp, note };
 }
 
@@ -16491,27 +16519,62 @@ function MatchReportDialog({ match, onClose }) {
     </div>
   );
 }
-/* Penaltový rozstřel po remíze: kopy se odkrývají jeden po druhém */
-function ShootoutPanel({ so, H, A, us }) {
-  const [n, setN] = useState(0); const all = n >= so.kicks.length;
-  useEffect(() => { if (all) return undefined; const t = setTimeout(() => setN(n + 1), n ? 850 : 500); return () => clearTimeout(t); }, [n, all]);
-  const shown = so.kicks.slice(0, n); const last = shown[n - 1];
-  const row = (s, T) => { const k = shown.filter((x) => x.s === s); return (
+/* Penaltový rozstřel po remíze: při našem kopu vybíráš střelce a stranu, při kopu soupeře stranu pro brankáře */
+const SO_SIDE = ['vlevo', 'doprostřed', 'vpravo'];
+const SO_HOW = { gol: 'proměnil', chytil: 'neproměnil, brankář chytil', tyc: 'trefil tyč', brevno: 'trefil břevno', mimo: 'kopl mimo' };
+function ShootoutPanel({ match, setMatch, H, A, us, onDone }) {
+  const so = match.so; const n = so.kicks.length;
+  const [taker, setTaker] = useState(null);
+  const [seen, setSeen] = useState(n); // poslední kop se nejdřív zahraje v bráně, potom se ukáže výsledek
+  useEffect(() => { if (seen >= n) return undefined; const t = setTimeout(() => setSeen(n), 1000); return () => clearTimeout(t); }, [seen, n]);
+  useEffect(() => { if (so.w && seen >= n) onDone(so); }, [so, seen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const flying = seen < n; const shown = so.kicks.slice(0, seen); const last = so.kicks[n - 1];
+  const s = soNext(so); const ours = s === us; const list = so.w ? [] : soTakers(match, so, s);
+  const e = list.find((x) => x.id === taker) || list[0]; const play = !so.w && !flying;
+  const kick = (dir) => { if (!play) return; const r = soKick(match, so, ours ? { taker: e.id, dir } : { dive: dir }); setTaker(null); setMatch((m) => ({ ...m, so: r })); };
+  const skip = () => { const r = shootout(match); setSeen(r.kicks.length); setMatch((m) => ({ ...m, so: r })); };
+  const row = (t, T) => { const k = shown.filter((x) => x.s === t); return (
     <div className="flex items-center gap-2"><span className="w-24 truncate text-left font-semibold text-white">{T.nick}</span>
-      <span className="flex flex-1 flex-wrap gap-1.5">{k.map((x, i) => <span key={i} title={x.name} className="h-4 w-4 rounded-full" style={{ background: x.ok ? '#34d399' : 'transparent', border: `2px solid ${x.ok ? '#34d399' : '#fb7185'}` }} />)}{Array.from({ length: Math.max(0, 5 - k.length) }, (_, i) => <span key={`e${i}`} className="h-4 w-4 rounded-full border-2 border-white/20" />)}</span>
+      <span className="flex flex-1 flex-wrap gap-1.5">{k.map((x, i) => <span key={i} title={`${x.name} ${SO_HOW[x.how] || ''}`} className="h-4 w-4 rounded-full" style={{ background: x.ok ? '#34d399' : 'transparent', border: `2px solid ${x.ok ? '#34d399' : '#fb7185'}` }} />)}{Array.from({ length: Math.max(0, 5 - k.length) }, (_, i) => <span key={`e${i}`} className="h-4 w-4 rounded-full border-2 border-white/20" />)}</span>
       <b className="fm-display text-2xl leading-none tabular-nums text-white">{k.filter((x) => x.ok).length}</b></div>); };
+  const shot = flying ? last : null;
+  const bx = shot ? (shot.how === 'mimo' ? [8, 150, 292][shot.dir] : shot.how === 'tyc' ? [30, 150, 270][shot.dir] : [62, 150, 238][shot.dir]) : 150;
+  const by = shot ? (shot.how === 'mimo' ? 4 : shot.how === 'brevno' ? 20 : 52) : 138;
+  const gx = shot ? [-78, 0, 78][shot.dive] : 0;
+  const move = { transition: 'transform .55s cubic-bezier(.2,.7,.3,1)' };
   return (
     <div className="mt-3 space-y-2 bg-black/30 px-3 py-3 text-sm" data-shootout aria-live="polite">
       <div className="fm-display text-lg font-bold uppercase italic text-amber-300">Penaltový rozstřel</div>
       {row('home', H)}{row('away', A)}
-      <div className="h-5 text-slate-200">{all ? <b className={so.w === us ? 'text-emerald-300' : 'text-rose-300'}>{so.w === us ? 'Rozstřel jsme vyhráli' : `Rozstřel vyhrál ${(so.w === 'home' ? H : A).nick}`}</b> : last ? `${surname(last.name)} ${last.ok ? 'proměnil' : 'neproměnil'}` : 'Začínáme'}</div>
-      {!all && <button type="button" onClick={() => setN(so.kicks.length)} className="fm-link text-slate-400 hover:text-white">Přeskočit</button>}
+      <div className="min-h-[20px] text-slate-200">{flying ? `${surname(last.name)} kope…` : so.w ? <b className={so.w === us ? 'text-emerald-300' : 'text-rose-300'}>{so.w === us ? 'Rozstřel jsme vyhráli' : `Rozstřel vyhrál ${(so.w === 'home' ? H : A).nick}`}</b> : last ? `${surname(last.name)} ${SO_HOW[last.how] || ''}` : 'Začínáme'}</div>
+      {(play || flying) && <>
+        <div className="relative mx-auto max-w-[340px]">
+          <svg viewBox="0 0 300 150" className="block w-full" aria-hidden="true">
+            <rect x="0" y="84" width="300" height="66" fill="#1f6b3a" />
+            <path d="M30 84V20H270V84" fill="rgba(255,255,255,.06)" stroke="#fff" strokeWidth="4" />
+            {Array.from({ length: 11 }, (_, i) => <path key={i} d={`M${50 + i * 20} 22V84`} stroke="rgba(255,255,255,.13)" />)}
+            {[34, 46, 58, 70].map((y) => <path key={y} d={`M32 ${y}H268`} stroke="rgba(255,255,255,.13)" />)}
+            <g style={{ ...move, transform: `translate(${150 + gx}px, ${gx ? 60 : 56}px) rotate(${gx ? Math.sign(gx) * 68 : 0}deg)` }}>
+              <circle cx="0" cy="-20" r="6" fill="#e8c3a0" /><rect x="-7" y="-14" width="14" height="22" fill="#fbbf24" /><path d="M-7 -11L-18 -22M7 -11L18 -22" stroke="#fbbf24" strokeWidth="5" /><path d="M-4 8V26M4 8V26" stroke="#111827" strokeWidth="5" />
+            </g>
+            <circle r="6" cx="0" cy="0" fill="#fff" stroke="#111827" style={{ ...(flying ? move : {}), transform: `translate(${bx}px, ${by}px)` }} />
+          </svg>
+          {play && <div className="absolute inset-x-[10%] top-[12%] grid h-[46%] grid-cols-3">{[0, 1, 2].map((d) => <button key={d} type="button" onClick={() => kick(d)} data-so-dir={d} aria-label={ours ? `Kopnout ${SO_SIDE[d]}` : d === 1 ? 'Brankář zůstane uprostřed' : `Brankář skočí ${SO_SIDE[d]}`} className="border-2 border-dashed border-white/40 hover:border-white hover:bg-white/20 focus-visible:border-white focus-visible:bg-white/20" />)}</div>}
+        </div>
+        {play && ours && <>
+          <div className="font-semibold text-white">Vyber střelce a klepni do brány, kam má kopnout</div>
+          <select value={e.id} onChange={(ev) => setTaker(list.find((x) => String(x.id) === ev.target.value).id)} aria-label="Střelec" className="w-full border border-white/10 bg-black/40 px-3 py-2 text-sm text-slate-100">{list.map((x) => <option key={x.id} value={x.id}>{x.name}, {x.slot}, penalty {Math.round(spPenScore(AT(x)))}</option>)}</select>
+        </>}
+        {play && !ours && <div className="text-slate-200"><b className="text-white">Kope {e.name}</b>, {soFav(e) === null ? 'kope oběma nohama, stranu neprozradí' : e.ft === 'L' ? 'levák, častěji kope doprava' : 'pravák, častěji kope doleva'}. Klepni, kam má skočit {surname(soKeeper(match, us).name)}.</div>}
+        <button type="button" onClick={skip} className="fm-link text-slate-400 hover:text-white">Dohrát automaticky</button>
+      </>}
     </div>
   );
 }
 function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, onFinish, onPlay, setTab, visual, setVisual, vmode, setVmode, cam3d, setCam3d, slowCfg, setSlowCfg, autoSlow, setAutoSlow }) {
   // remíza ve vyřazovacím zápase: rozstřel hned po konci
-  useEffect(() => { if (match && match.status === 'finished' && !match.so && needsShootout(game, match)) setMatch((m) => (m && !m.so ? { ...m, so: shootout(m) } : m)); }, [match && match.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (match && match.status === 'finished' && !match.so && needsShootout(game, match)) setMatch((m) => (m && !m.so ? { ...m, so: soStart() } : m)); }, [match && match.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [soDone, setSoDone] = useState(null); // rozstřel, jehož poslední kop už je vidět
   const [showAll, setShowAll] = useState(true);
   const [note3d, setNote3d] = useState(null);
   const [hud, setHud] = useState(null);
@@ -16613,6 +16676,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
   const U = match.teams[us];
   const kits = kitColors(match.homeId, match.awayId);
   const finished = match.status === 'finished';
+  const soOpen = finished && needsShootout(game, match) && !(match.so && match.so.w && soDone === match.so); // penalty se ještě kopou
   const halftime = match.status === 'halftime';
   const live = match.status === 'live';
   const running = live && (!match.paused || !!(match.spAsk && !match.spAsk.ready));
@@ -16758,13 +16822,13 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
                   <ClubBadge club={CLUB_BY_ID[A.clubId]} size="md" />
                 </div>
                 {!finished && <div className="mt-1 text-xs text-slate-300">xG {(st.home.xg || 0).toFixed(2)} – {(st.away.xg || 0).toFixed(2)}, střely {st.home.shots}:{st.away.shots}</div>}
-                {finished && match.so && <ShootoutPanel so={match.so} H={H} A={A} us={us} />}
-                {finished && pom && <div className="mt-3 rounded-xl bg-black/30 px-3 py-2 text-sm"><Star className="mr-1 inline h-4 w-4 text-amber-300" />Hráč zápasu: <b className="text-white">{pom.name}</b> <span className={`ml-1 rounded px-1 text-xs font-bold ${ratingTone(ratingOf(pom))}`}>{ratingOf(pom).toFixed(1)}</span></div>}
-                {finished && <MiniMatchStats match={match} onAll={() => setReport(true)} />}
+                {finished && match.so && <ShootoutPanel match={match} setMatch={setMatch} H={H} A={A} us={us} onDone={setSoDone} />}
+                {finished && !soOpen && pom && <div className="mt-3 rounded-xl bg-black/30 px-3 py-2 text-sm"><Star className="mr-1 inline h-4 w-4 text-amber-300" />Hráč zápasu: <b className="text-white">{pom.name}</b> <span className={`ml-1 rounded px-1 text-xs font-bold ${ratingTone(ratingOf(pom))}`}>{ratingOf(pom).toFixed(1)}</span></div>}
+                {finished && !soOpen && <MiniMatchStats match={match} onAll={() => setReport(true)} />}
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {halftime && <button type="button" onClick={() => openDrawer()} className={btnGhost}><Repeat className="h-4 w-4" />Taktika a střídání</button>}
                   {halftime && <button type="button" onClick={() => setMatch((m) => ({ ...m, status: 'live', paused: false, freeze: false }))} className={btnPrimary}><Play className="h-4 w-4" />Zahájit 2. poločas</button>}
-                  {finished && <button type="button" onClick={onFinish} className={btnPrimary}><Check className="h-4 w-4" />Pokračovat</button>}
+                  {finished && !soOpen && <button type="button" onClick={onFinish} className={btnPrimary}><Check className="h-4 w-4" />Pokračovat</button>}
                 </div>
               </div>
             </div>

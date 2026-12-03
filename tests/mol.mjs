@@ -50,6 +50,18 @@ for (let s = 0; s < seasons; s++) {
     if (so.home === so.away || so[so.w] < so[so.w === 'home' ? 'away' : 'home'] || Math.abs(n.home - n.away) > 1 || (Math.max(n.home, n.away) > 5 && n.home !== n.away)) { fail(`rozstřel ${so.home}:${so.away} po ${n.home}/${n.away} kopech`); break; }
   }
   console.log(`rozstřel: proměněno ${Math.round((100 * goals) / shots)} %, vyhráli jsme ${Math.round(wins / 6)} %`); if (goals / shots < 0.62 || goals / shots > 0.88) fail('nereálná úspěšnost penalt');
+  // hráčovy volby: náhodné klikání je férové, kopání pořád na jednu stranu se nevyplatí, čtení kopů soupeře pomáhá, nikdo nekope dvakrát před ostatními
+  const oth = m.userSide === 'home' ? 'away' : 'home'; const r3 = () => Math.floor(Math.random() * 3);
+  const play = (pick) => { let w = 0; let g = 0; let k = 0; for (let i = 0; i < 4000; i++) { let so = E.soStart(); while (!so.w) so = E.soKick(m, so, pick(so)); if (so.w === m.userSide) w++; so.kicks.forEach((x) => { if (x.s === m.userSide) { k++; if (x.ok) g++; } }); } return { w: Math.round(w / 40), g: Math.round((100 * g) / k) }; };
+  const ours = (so) => E.soNext(so) === m.userSide;
+  const R = { hra: play(() => ({})), nahoda: play((so) => (ours(so) ? { dir: r3() } : { dive: r3() })), porad: play((so) => (ours(so) ? { dir: 0 } : {})), stred: play((so) => (ours(so) ? { dir: 1 } : { dive: 1 })), cteni: play((so) => (ours(so) ? {} : { dive: E.soFav(E.soTakers(m, so, oth)[0]) ?? 0 })) };
+  console.log('rozstřel podle voleb (výhry %, naše proměněné %):', Object.entries(R).map(([k, v]) => `${k} ${v.w}/${v.g}`).join(', '));
+  if (Math.abs(R.nahoda.w - R.hra.w) > 7) fail('náhodné klikání má jinou šanci než hra sama');
+  if (R.porad.g > R.hra.g) fail('kopat pořád na jednu stranu se vyplácí');
+  if (R.cteni.w <= R.hra.w || R.cteni.w > R.hra.w + 18) fail('čtení kopů soupeře nepomáhá, nebo moc');
+  if (R.stred.w > R.hra.w + 7) fail('střed je vždycky nejlepší volba');
+  { let so = E.soStart(); for (let i = 0; i < 40 && !so.w; i++) { const L = E.soTakers(m, so, E.soNext(so)); so = E.soKick(m, so, { taker: L[L.length - 1].id }); } ['home', 'away'].forEach((s) => { const ids = so.kicks.filter((k) => k.s === s).map((k) => k.id).slice(0, 11); if (new Set(ids).size !== ids.length) fail('stejný hráč kopal dvakrát'); }); }
+  { let so = E.soKick(m, E.soStart(), {}); const f = E.shootout({ ...m, so }); if (!f.w || f.kicks[0] !== so.kicks[0]) fail('rozehraný rozstřel se nedohrál od stejného místa'); }
   for (const w of ['home', 'away']) {
     let g2 = null; let q = null; for (let t = 0; t < 12 && !(q && q.src === 'mol'); t++) { g2 = E.createGame('cze-005', 'T'); let k = 0; while (k++ < 80 && !((q = E.dueExtra(g2)) && q.src === 'mol') && !g2.seasonOver) { if (q) E.advanceEuro(g2, E.simulateToEnd(E.createMatch(g2, { ...E.euroFixture(g2), euro: true }))); else E.advanceRound(g2, null); } }
     if (!q || q.src !== 'mol') { fail('nenašel se pohárový zápas'); break; }
