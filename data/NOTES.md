@@ -476,3 +476,11 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - CSS je v `GLOBAL_CSS` pod „Animace“, celé v `prefers-reduced-motion:no-preference`, najetí myší navíc v `hover:hover` (mobil má jen stisk).
 - Nástup karet (`fm-enter`) běží jen při prvním otevření obrazovky od spuštění hry. Čísla přes `<Num id>` se poprvé napočítají od nuly, potom jen když se změní. Skóre v přenosu se překlopí (`fm-flip`).
 - Čára pod záložkami se záměrně neanimuje (přání uživatele).
+
+## Souboj o hráče
+- **Volní hráči:** každé pondělí (i mimo okno) `huntTick` vybere hráče, které chtějí kluby z naší soutěže a podobně silné z okolí (`rivalClubs`, `fitsClub`). Zájem je v `g.hunt = { [pid]: { clubId, due } }`, vidět je na trhu, v hledání a ve složce Zájem (`HuntNote`). Za 1–2 týdny tam hráč podepíše, pokud s ním nejednáme.
+- **Jednání:** klub z `g.hunt` je v jednání vždycky jako konkurence. Jinak se konkurence najde u volného hráče v 55 %, u placeného v 35 % případů (jen u hráčů, kteří by nám pomohli). S konkurencí má jednání lhůtu i v jednací místnosti.
+- **Prohraný souboj:** hráč opravdu přejde ke konkurentovi (`signRival`), dřív jen zmizel z trhu.
+- V otevřeném okně berou AI kluby volné hráče zhruba stejně ochotně jako ostatní (`aiTransferTick`), dřív skoro vůbec.
+- Strop ve `fitsClub` (průměr soutěže + 8) je nutný, bez něj se jeden klub nabaloval a za dvě sezóny měl sílu přes 50.
+- Měření 8. úroveň, 16 kariér po 3 sezónách, hráč bere každou volnou posilu: náskok nad průměrem ligy ve 2. sezóně 3,2 → 2,0, ve 3. sezóně 2,7 → 2,1. Procento výher se nad rámec náhody nezměnilo. Test `tests/rivals.mjs`.
