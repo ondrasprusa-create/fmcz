@@ -512,3 +512,9 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - **Sestava:** hřiště se vejde na výšku okna, dresy se zmenší (`kitK`). `touch-none` mají jen dresy, aby šlo na mobilu scrollovat.
 - **Profil hráče:** mapa pozic je první v prostředním sloupci (na mobilu hned pod jménem).
 - **Střídání v zápase** (`TacticalOverlay`): stejné dresy, karty `BenchCard` a `PlayerInfoPanel` jako v Sestavě. Karta náhradníka ukazuje přesnou pozici, další pozice se znalostí od 60 % a po výběru hráče na hřišti znalost a sílu na jeho místě.
+
+## Kolo 43: hlavní menu a 3 sloty kariér, specializace Lovec talentů
+- **Menu** (`MainMenu`): po načtení hry a tlačítkem s domečkem v horní liště (místo „Nová kariéra“). Nabízí Pokračovat v kariéře, Nová kariéra (výběr slotu, pak `StartScreen`) a Načíst kariéru (3 sloty, smazání, načtení ze souboru). Rozehraný zápas se při otevření menu pozastaví.
+- **Sloty:** klíče `fotbalovy-manazer-cz` (slot 1, staré uložené hry), `-2`, `-3`. Krátký popis slotu je v `<klíč>-info`, aktivní slot je v `fotbalovy-manazer-cz-slot`. Na serveru jsou soubory `kariera.json`, `kariera-2.json` a `kariera-3.json`. Kariéra, která je jen na serveru, se v Načíst kariéru dá stáhnout.
+- Obsazený slot se přepíše až po výběru klubu. Konec kariéry slot vymaže a vrátí hráče do menu. Když je úložiště plné, objeví se upozornění.
+- **Lovec talentů** (`skaut`): skauti hledají o 30 % rychleji, odhad je přesnější (kvalita skauta +0,12) a klub má jednoho skauta navíc zdarma.

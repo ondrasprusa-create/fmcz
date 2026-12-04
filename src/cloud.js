@@ -6,7 +6,8 @@ import { createClient } from '@supabase/supabase-js';
 const env = (typeof import.meta !== 'undefined' && import.meta.env) || {};
 const sb = env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY ? createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY) : null;
 const BUCKET = 'saves';
-const pathOf = (user) => `${user.id}/kariera.json`;
+// slot 1 je původní soubor kariera.json, další sloty kariera-2.json a kariera-3.json
+const pathOf = (user, slot = 1) => `${user.id}/kariera${slot > 1 ? `-${slot}` : ''}.json`;
 const namesOf = (user) => `${user.id}/jmena.json`;
 
 export const cloudOn = !!sb;
@@ -34,17 +35,17 @@ async function putJson(path, payload) {
 }
 
 /* { data, savedAt } nebo null, když uživatel na serveru nic nemá */
-export async function loadCloud(user) {
-  const data = await getJson(pathOf(user));
+export async function loadCloud(user, slot = 1) {
+  const data = await getJson(pathOf(user, slot));
   return data && { data, savedAt: data.savedAt || 0 };
 }
-export const saveCloud = (user, payload) => putJson(pathOf(user), payload);
+export const saveCloud = (user, payload, slot = 1) => putJson(pathOf(user, slot), payload);
 
 /* jména z osobního balíčku, aby je měl uživatel i na mobilu; vidí je jen on */
 export const loadNames = (user) => getJson(namesOf(user));
 export const saveNames = (user, names) => putJson(namesOf(user), names);
 
-export async function deleteCloud(user) {
-  const { error } = await sb.storage.from(BUCKET).remove([pathOf(user)]);
+export async function deleteCloud(user, slot = 1) {
+  const { error } = await sb.storage.from(BUCKET).remove([pathOf(user, slot)]);
   if (error) throw error;
 }
