@@ -1,4 +1,4 @@
-/* Vývojová stránka (?venue=1): náhled stadionu pro každý stupeň částí bez zápasu. Stupně jdou zadat i v adrese: &stands=3&cabins=2… */
+/* Vývojová stránka (?venue=1): náhled stadionu pro každý stupeň částí bez zápasu. Stupně jdou zadat i v adrese: &stands=3&cabins=2… Skutečný stadion: &cap=19370&form=A (A, U, D, T, M). */
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { buildStadium } from '../render/stadium.js';
@@ -26,7 +26,7 @@ export default function VenueLab() {
     const P = VIEWS[view] || VIEWS.vyska;
     const cam = new THREE.PerspectiveCamera(P[6], 1, 0.5, 1600); cam.position.set(P[0], P[1], P[2]); cam.lookAt(P[3], P[4], P[5]);
     const id = CLUBS[club];
-    const S = buildStadium(scene, renderer, { match: { homeId: id, awayId: 'b' }, kitsAll: { home: ['#1d4ed8', '#ffffff'], away: ['#dc2626', '#ffffff'], gk: {} }, clubs: { [id]: { name: 'TJ Sokol', color: '#1d4ed8', base: 50 }, b: { name: 'Hosté', color: '#dc2626', base: 50 } }, cond: { night, weather: 'clear' }, venue: venueOfStands(lv.stands), ground: { ...lv, fill: 0.6, build: build ? ['stands'] : [] } });
+    const S = buildStadium(scene, renderer, { match: { homeId: id, awayId: 'b' }, kitsAll: { home: ['#1d4ed8', '#ffffff'], away: ['#dc2626', '#ffffff'], gk: {} }, clubs: { [id]: { name: 'TJ Sokol', color: '#1d4ed8', base: 50 }, b: { name: 'Hosté', color: '#dc2626', base: 50 } }, cond: { night, weather: 'clear' }, venue: venueOfStands(lv.stands), ground: { ...lv, ...(url.get('cap') ? { cap: +url.get('cap'), form: url.get('form') || 'A' } : {}), fill: 0.6, build: build ? ['stands'] : [] } });
     const resize = () => { const w = mount.clientWidth; const h = mount.clientHeight; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); };
     resize(); window.addEventListener('resize', resize);
     let raf = 0; const ball = new THREE.Vector3();

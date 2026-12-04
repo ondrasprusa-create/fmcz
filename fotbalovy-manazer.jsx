@@ -7015,7 +7015,7 @@ function ensureMol(g) {
 
 function extraItems(g) {
   const out = [];
-  if (g.pre && g.pre.status === 'accepted' && g.pre.queue.length) out.push({ src: 'pre', ord: 0, ...g.pre.queue[0] });
+  preList(g).forEach((P) => { if (P.status === 'accepted' && P.queue.length) out.push({ src: 'pre', ord: 0, ...P.queue[0] }); });
   if (g.cups && g.cups.user.queue.length) out.push({ src: 'cup', ord: 1, ...g.cups.user.queue[0] });
   if (g.mol && g.mol.season === g.season && g.mol.user.queue.length) out.push({ src: 'mol', ord: 1, ...g.mol.user.queue[0] });
   (g.friendlies || []).filter((f) => !f.played).forEach((f) => out.push({ src: 'fr', ord: 2, ...f }));
@@ -7190,39 +7190,65 @@ function sharpInfo(v) {
   return { label: 'Bez zápasů', cls: 'text-rose-300' };
 }
 
+const PRE_NAMES_DOM = ['Velká letní cena', 'Letní Grand Prix', 'Pohár přátelství', 'Turnaj nejlepších', 'Letní pohár regionu'];
+const preList = (g) => (g.pres || []).filter((P) => P.season === g.season);
+const preOffers = (g) => preList(g).filter((P) => P.status === 'offer');
+/* tři pozvánky na letní turnaje čtyř týmů: silný (zahraničí nebo silnější soupeři), domácí u soupeře a vlastní turnaj doma */
 function setupPre(g) {
   const L = LEAGUE_BY_ID[userLeague(g)];
   const our = clubStrength(g, g.clubId);
   const tier = L.tier;
   const used = new Set([g.clubId, g.reserveId]);
-  const near = (ids, n, spread) => shuffle(ids.filter((id) => !used.has(id) && Math.abs(clubStrength(g, id) - our) <= spread)).slice(0, n);
   const domestic = Object.keys(g.clubs).filter((id) => CLUB_BY_ID[id] && !RESERVE_PARENT[id] && clubNation(id) === userNation(g) && Math.abs(LEAGUE_BY_ID[g.clubs[id].lg].tier - tier) <= 1);
-  const picks = [];
-  const take = (arr) => arr.forEach((id) => { if (picks.length < 3 && !used.has(id)) { picks.push(id); used.add(id); } });
-  if (tier <= 2) {
-    const foreign = EURO_LIST.filter((c) => c.country !== userNation(g)).map((c) => c.id);
-    take(near(foreign, 2, 5));
-    if (picks.length < 2) take(foreign.filter((id) => !used.has(id)).sort((a, b) => Math.abs(clubStrength(g, a) - our) - Math.abs(clubStrength(g, b) - our)).slice(0, 2 - picks.length));
-  }
-  take(near(domestic.filter((id) => g.clubs[id].lg !== userLeague(g)), 3, 6));
-  take(near(domestic, 3, 10));
-  take(near(domestic, 3, 25));
+  const near = (ids, n, lo, hi) => shuffle(ids.filter((id) => !used.has(id) && clubStrength(g, id) - our >= lo && clubStrength(g, id) - our <= hi)).slice(0, n);
+  const closest = (ids, n) => ids.filter((id) => !used.has(id)).sort((a, b) => Math.abs(clubStrength(g, a) - our) - Math.abs(clubStrength(g, b) - our)).slice(0, n);
   const bill = financeBase(g);
-  const prize = [1.2, 0.8, 0.5, 0.3].map((x) => roundMoney(bill * x));
   const abroad = tier <= 2;
-  const name = abroad ? pick(PRE_NAMES_TOP) : `Letní pohár ${CLUB_BY_ID[g.clubId].nick === CLUB_BY_ID[g.clubId].name ? CLUB_BY_ID[g.clubId].short : CLUB_BY_ID[g.clubId].nick}`;
-  const order = [g.clubId, ...shuffle(picks)];
-  g.pre = { season: g.season, status: 'offer', name, abroad, teams: order, sf: [[order[0], order[1]], [order[2], order[3]]], res: {}, prize, place: null, queue: [] };
-  addMsg(g, 'vedeni', `Pozvánka: ${name}`, `Před startem sezóny nás pořadatelé zvou na přípravný turnaj čtyř týmů${abroad ? ' během soustředění v Rakousku' : ' na našem stadionu'}.\n\nÚčastníci: ${order.map((id) => CLUB_BY_ID[id].name).join(', ')}.\nSemifinále: ${CLUB_BY_ID[order[0]].nick} – ${CLUB_BY_ID[order[1]].nick} a ${CLUB_BY_ID[order[2]].nick} – ${CLUB_BY_ID[order[3]].nick}, potom finále a zápas o 3. místo.\n\nOdměny: vítěz ${fmtFull(prize[0])}, 2. místo ${fmtFull(prize[1])}, 3. místo ${fmtFull(prize[2])}, 4. místo ${fmtFull(prize[3])}.\n\nTurnajové zápasy nabírají zápasovou kondici zhruba dvakrát rychleji než mistrovská utkání a nezapočítávají se do statistik. Přihlásit se můžeš na Přehledu nebo v Kalendáři – nabídka platí do 1. ligového kola.`);
+  const plans = [
+    { kind: 'top', k: 1.3, pools: abroad ? [() => near(EURO_LIST.filter((c) => c.country !== userNation(g)).map((c) => c.id), 3, -3, 8), () => closest(EURO_LIST.filter((c) => c.country !== userNation(g)).map((c) => c.id), 3)] : [() => near(domestic, 3, 1, 12), () => near(domestic, 3, -4, 20)] },
+    { kind: 'dom', k: 0.9, pools: [() => near(domestic.filter((id) => g.clubs[id].lg !== userLeague(g)), 3, -6, 6), () => near(domestic, 3, -10, 10)] },
+    { kind: 'home', k: 0.6, pools: [() => near(domestic, 3, -14, 0), () => near(domestic, 3, -25, 10)] },
+  ];
+  g.pres = (g.pres || []).filter((P) => P.season !== g.season);
+  plans.forEach((pl, idx) => {
+    const picks = [];
+    const take = (arr) => arr.forEach((id) => { if (picks.length < 3 && !used.has(id)) { picks.push(id); used.add(id); } });
+    pl.pools.forEach((f) => { if (picks.length < 3) take(f()); });
+    if (picks.length < 3) take(closest(domestic, 3));
+    if (picks.length < 3) return;
+    const prize = [1.2, 0.8, 0.5, 0.3].map((x) => roundMoney(bill * x * pl.k));
+    const nick = CLUB_BY_ID[g.clubId].nick === CLUB_BY_ID[g.clubId].name ? CLUB_BY_ID[g.clubId].short : CLUB_BY_ID[g.clubId].nick;
+    const host = pl.kind === 'dom' ? picks[0] : null;
+    const name = pl.kind === 'top' ? (abroad ? pick(PRE_NAMES_TOP) : pick(PRE_NAMES_DOM)) : pl.kind === 'home' ? `Letní pohár ${nick}` : `Turnaj ${CLUB_BY_ID[host].nick || CLUB_BY_ID[host].name}`;
+    const where = pl.kind === 'top' ? (abroad ? 'během soustředění v Rakousku' : 'na neutrální půdě') : pl.kind === 'home' ? 'na našem stadionu' : `na hřišti klubu ${CLUB_BY_ID[host].name}`;
+    const order = [g.clubId, ...shuffle(picks)];
+    const id = `t${g.season}-${idx + 1}`;
+    g.pres.push({ id, kind: pl.kind, season: g.season, status: 'offer', name, where, abroad: pl.kind === 'top' && abroad, neutral: pl.kind !== 'home', teams: order, sf: [[order[0], order[1]], [order[2], order[3]]], res: {}, prize, place: null, queue: [] });
+  });
+  g.prep = { season: g.season, seen: false };
+  const list = preList(g);
+  if (!list.length) return;
+  addMsg(g, 'vedeni', 'Pozvánky na přípravné turnaje', `Před startem sezóny nás zvou na ${list.length} přípravné turnaje čtyř týmů. Přihlásit se můžeš na víc z nich, nebo na žádný.\n\n${list.map((P) => `${P.name} (${P.where}): ${P.teams.slice(1).map((x) => CLUB_BY_ID[x].name).join(', ')}. Vítěz bere ${fmtFull(P.prize[0])}.`).join('\n\n')}\n\nTurnajové zápasy nabírají zápasovou kondici zhruba dvakrát rychleji než mistrovská utkání a nezapočítávají se do statistik. Přihlásit se můžeš v okně Letní příprava na Přehledu nebo v Kalendáři. Nabídka platí do 1. ligového kola.`);
 }
 
-function respondPre(g, accept) {
-  const P = g.pre;
+/* id turnaje, bez něj první čekající pozvánka */
+function respondPre(g, accept, id) {
+  const P = id ? preList(g).find((x) => x.id === id) : preOffers(g)[0];
   if (!P || P.status !== 'offer' || g.round > 0) return { error: 'Nabídka už neplatí.' };
-  if (!accept) { P.status = 'declined'; return { ok: 'Účast v přípravném turnaji jsi odmítl.' }; }
+  if (!accept) { P.status = 'declined'; return { ok: `Turnaj ${P.name} jsi odmítl.` }; }
   P.status = 'accepted';
-  P.queue = [{ key: 'sf', after: 0, stage: 'sf', opp: P.sf[0][1], home: true, neutral: P.abroad, label: `${P.name}, semifinále` }];
-  return { ok: `Přihlášeno: ${P.name}. Semifinále se hraje ještě před 1. ligovým kolem.` };
+  P.queue = [{ key: `${P.id}-sf`, tid: P.id, after: 0, stage: 'sf', opp: P.sf[0][1], home: true, neutral: P.neutral, label: `${P.name}, semifinále` }];
+  return { ok: `Přihlášeno: ${P.name}. Turnaj se hraje ještě před 1. ligovým kolem.` };
+}
+/* okno Letní příprava: přihlásí vybrané turnaje, ostatní odmítne */
+function decidePreseason(g, ids) {
+  const want = new Set(ids || []);
+  if (g.round > 0) return { error: 'Sezóna už začala.' };
+  const offers = preOffers(g);
+  offers.forEach((P) => respondPre(g, want.has(P.id), P.id));
+  g.prep = { season: g.season, seen: true };
+  const n = offers.filter((P) => want.has(P.id)).length;
+  return { ok: n ? `Přihlášeno na ${n} ${plural(n, 'turnaj', 'turnaje', 'turnajů')}.` : 'Letos na žádný přípravný turnaj nejedeme.' };
 }
 
 function preResult(g, q, m) {
@@ -7233,7 +7259,8 @@ function preResult(g, q, m) {
 }
 
 function advancePre(g, m, q) {
-  const P = g.pre;
+  const P = (g.pres || []).find((x) => x.id === q.tid) || preList(g).find((x) => x.status === 'accepted' && x.queue.length);
+  if (!P) return;
   P.queue.shift();
   const rec = preResult(g, q, m);
   const won = rec.w === g.clubId;
@@ -7243,7 +7270,7 @@ function advancePre(g, m, q) {
     P.res.sf2 = koWinner(g, c, d, 1);
     const w2 = P.res.sf2.w; const l2 = w2 === c ? d : c;
     const stage = won ? 'f' : 't';
-    P.queue.push({ key: stage, after: 0, stage, opp: won ? w2 : l2, home: true, neutral: P.abroad, label: `${P.name}, ${won ? 'finále' : 'zápas o 3. místo'}` });
+    P.queue.push({ key: `${P.id}-${stage}`, tid: P.id, after: 0, stage, opp: won ? w2 : l2, home: true, neutral: P.neutral, label: `${P.name}, ${won ? 'finále' : 'zápas o 3. místo'}` });
     addMsg(g, 'kadr', `${P.name}: ${won ? 'jsme ve finále' : 'hrajeme o 3. místo'}`, `Semifinále: ${CLUB_BY_ID[g.clubId].nick} – ${CLUB_BY_ID[q.opp].nick} ${rec.sa}:${rec.sb}${rec.note}. Druhé semifinále: ${CLUB_BY_ID[c].nick} – ${CLUB_BY_ID[d].nick} ${P.res.sf2.sa}:${P.res.sf2.sb}${P.res.sf2.note}.\n\n${won ? `Ve finále nás čeká ${CLUB_BY_ID[w2].name}.` : `O 3. místo zabojujeme s týmem ${CLUB_BY_ID[l2].name}.`}`);
     return;
   }
@@ -7275,7 +7302,7 @@ function friendlyCapacity(g, gap) {
   const R = roundsOf(g);
   if (gap < g.round || gap >= R || g.seasonOver) return 0;
   const used = (g.friendlies || []).filter((f) => f.after === gap && !f.played).length + (g.friendlies || []).filter((f) => f.after === gap && f.played).length;
-  const base = gap === 0 ? 2 : gap === winterGap(g) ? 3 : 1;
+  const base = gap === 0 ? 3 : gap === winterGap(g) ? 3 : 1;
   const queued = (g.cups ? g.cups.user.queue.filter((q) => q.after === gap).length : 0) + molQueued(g, gap);
   const blocked = Math.max(queued, cupReservedSlots(g).has(gap) || molReserved(g).has(gap) ? 1 : 0);
   return Math.max(0, base - used - blocked);
@@ -7332,7 +7359,12 @@ function ensureV5(g) {
   }
   if (!g.coef) g.coef = { ...CUP_COEF };
   if (!g.friendlies) g.friendlies = [];
-  if (g.pre === undefined) g.pre = null;
+  if (g.pre !== undefined) { // jeden turnaj → seznam turnajů
+    if (g.pre && !g.pres) g.pres = [{ ...g.pre, id: 't1', kind: 'top', neutral: !!g.pre.abroad, where: g.pre.abroad ? 'během soustředění v Rakousku' : 'na našem stadionu', queue: (g.pre.queue || []).map((q) => ({ ...q, tid: 't1', key: `t1-${q.key}` })) }];
+    delete g.pre;
+  }
+  if (!g.pres) g.pres = [];
+  if (!g.prep) g.prep = { season: g.season, seen: !(g.round === 0 && !g.seasonOver && preOffers(g).length) };
   Object.values(g.players).forEach((sq) => sq.forEach((p) => { if (p.sh === undefined) p.sh = 80; }));
   if (!g.cups) { setupEuro(g); cupsTick(g); }
   if (!g.date) g.date = g.round > 0 ? roundDateISO(g, Math.min(g.round, roundsOf(g))) : seasonStartISO(g);
@@ -7379,9 +7411,10 @@ function extraDateISO(g, q) {
   const played = (g.friendlies || []).filter((f) => f.played && f.after === gap).length
     + (g.cups ? g.cups.user.log.filter((l) => l.after === gap).length : 0)
     + (g.mol && g.mol.season === g.season ? g.mol.user.log.filter((l) => l.after === gap).length : 0)
-    + (gap === 0 && g.pre && g.pre.season === g.season && g.pre.res && g.pre.res.sf1 ? (g.pre.status === 'done' ? 2 : 1) : 0);
+    + (gap === 0 ? preList(g).reduce((n, P) => n + (P.res && P.res.sf1 ? (P.status === 'done' ? 2 : 1) : 0), 0) : 0);
   let base; let step = 1;
-  if (gap === 0) { base = isoOf(nextSatUTC(Y, 6, 8)); step = 3; }
+  // v létě se vejdou až tři turnaje a tři přáteláky, proto zápas každý druhý den od 4. 7.
+  if (gap === 0) { base = isoOf(new Date(Date.UTC(Y, 6, 4, 12))); step = 2; }
   else if (gap >= R) base = addDays(roundDateISO(g, R), 4);
   else if (gap === Math.floor(R / 2)) { base = isoOf(new Date(Date.UTC(Y + 1, 0, 20, 12))); step = 3; }
   else base = addDays(roundDateISO(g, gap), 3);
@@ -7558,6 +7591,44 @@ function priceEntries(g, entries) {
 }
 /* ---- Stadion: úrovně částí, požadavky lig, stavby, dotace, půjčka a návštěvnost ---- */
 const STAD_CAP = [120, 200, 500, 800, 1500, 3000, 5000, 10000, 20000, 35000, 55000];
+/* Skutečné stadiony českých klubů: kapacita a tvar (A uzavřená aréna, U tři strany, D dvě dlouhé tribuny,
+   T s atletickou dráhou, M hlavní tribuna). Ostatní kluby mají stadion dopočítaný podle soutěže a peněz (clubStadium). */
+const STAD_REAL = {
+  'cze-001': '19370A', 'cze-002': '18349A', 'cze-003': '11700A', 'cze-004': '15123T', 'cze-005': '9900A', 'cze-006': '6108A', 'cze-007': '12566A', 'cze-008': '9300A',
+  'cze-009': '5000A', 'cze-010': '6300U', 'cze-011': '18221A', 'cze-012': '4620A', 'cze-013': '8121U', 'cze-014': '5898A', 'cze-015': '10200U', 'cze-016': '2500D',
+  'cze-017': '4833D', 'cze-018': '8150T', 'cze-019': '7758U', 'cze-020': '9100A', 'cze-021': '5600U', 'cze-022': '4500D', 'cze-023': '3000M', 'cze-024': '3500T',
+  'cze-025': '2200D', 'cze-026': '3000M', 'cze-027': '3000M', 'cze-028': '4000D', 'cze-029': '2000M', 'cze-030': '2000M',
+  'dynamo-ceske-budej': '6681A', 'varnsdorf': '5000M', 'chrudim': '2000M', 'frydek-mistek': '2500T', 'havirov': '2500T', 'vitkovice': '1500M', 'most-sous': '1500M',
+};
+const levelOfCap = (cap) => { let i = 0; STAD_CAP.forEach((c, k) => { if (c <= cap) i = k; }); return i; };
+const STAD_MEMO = {};
+/* kapacita a tvar stadionu klubu: skutečné údaje, jinak podle soutěže, peněz a síly klubu (každý klub trochu jinak) */
+function clubStadium(id, tier) {
+  const key = `${id}:${tier || ''}`;
+  if (STAD_MEMO[key]) return STAD_MEMO[key];
+  const real = STAD_REAL[id];
+  let out;
+  if (real) out = { cap: +real.slice(0, -1), form: real.slice(-1), real: true };
+  else {
+    const c = CLUB_BY_ID[id] || {};
+    const h = strHash(`stad:${id}`) >>> 0;
+    const jit = 0.75 + ((h % 1000) / 1000) * 0.55;
+    const t = tier || 5;
+    let cap;
+    if (RESERVE_PARENT[id]) cap = 600 + (h % 900);
+    else if (c.budget > 0 && (c.world || c.euro)) cap = Math.sqrt(c.budget / M1) * 800 * jit;
+    else if (c.euro || c.world) cap = 6000 * 1.11 ** ((c.base || 60) - 60) * jit;
+    else cap = STAD_CAP[stadSize(t, id)] * jit;
+    const lo = t <= 1 ? 6000 : t === 2 ? 2500 : t === 3 ? 1200 : 0;
+    const hi = t <= 1 ? 81000 : t === 2 ? 42000 : t === 3 ? 16000 : 6000;
+    cap = Math.round(Math.max(lo, Math.min(hi, cap)) / 50) * 50;
+    const r = ((h >>> 10) % 100) / 100;
+    const form = cap >= 30000 ? (r < 0.85 ? 'A' : r < 0.96 ? 'U' : 'T') : cap >= 8000 ? (r < 0.45 ? 'A' : r < 0.65 ? 'U' : r < 0.82 ? 'T' : 'D') : cap >= 3000 ? (r < 0.25 ? 'A' : r < 0.45 ? 'U' : r < 0.65 ? 'T' : r < 0.85 ? 'D' : 'M') : (r < 0.15 ? 'U' : r < 0.35 ? 'T' : r < 0.6 ? 'D' : 'M');
+    out = { cap, form, real: false };
+  }
+  STAD_MEMO[key] = out;
+  return out;
+}
 const M1 = 1000000;
 // cost[i] a days[i] = stavba úrovně i (0 = to, co má každé hřiště)
 const STAD_PARTS = {
@@ -7579,16 +7650,21 @@ const stadSize = (tier, id) => Math.min(STAD_CAP.length - 1, (stadReq(tier).stan
 /* Podoba stadionu pro 3D přenos. Doma vlastní stadion, u soupeřů jen velikost tribun podle soutěže. null = velký neutrální stadion. */
 function groundOf(g, match) {
   if (!g || !g.clubs || match.neutral) return null;
-  if (match.homeId === g.clubId && !match.rented) { const S = stadOf(g); return { ...S.lv, build: S.build.map((b) => b.k), fill: clamp(stadGate(g).att / stadCap(g), 0.15, 1) }; }
+  if (match.homeId === g.clubId && !match.rented) { const S = stadOf(g); return { ...S.lv, cap: stadCap(g), form: S.form, build: S.build.map((b) => b.k), fill: clamp(stadGate(g).att / stadCap(g), 0.15, 1) }; }
   const L = LEAGUE_BY_ID[(g.clubs[match.homeId] || {}).lg];
-  return L ? { stands: stadSize(L.tier, match.homeId), build: [], fill: match.rented ? 0.35 : 0.45 + (strHash(`fill:${match.homeId}:${match.awayId}`) % 40) / 100 } : null;
+  if (!L) return null;
+  const C = match.rented ? null : clubStadium(match.homeId, L.tier);
+  const fill = match.rented ? 0.35 : 0.45 + (strHash(`fill:${match.homeId}:${match.awayId}`) % 40) / 100;
+  return C && C.cap >= 1500 ? { stands: Math.max(levelOfCap(C.cap), 4), cap: C.cap, form: C.form, build: [], fill } : { stands: stadSize(L.tier, match.homeId), build: [], fill };
 }
 /* Stav stadionu. Nový klub i starší uložená hra dostanou stadion, který jejich soutěži stačí. */
 function stadOf(g) {
-  if (g.stad && g.stad.club === g.clubId) return g.stad;
+  if (g.stad && g.stad.club === g.clubId) { if (!g.stad.seats) ensureStadSeats(g); return g.stad; }
   const tier = stadTier(g); const q = stadReq(tier);
-  const lv = { stands: stadSize(tier, g.clubId), cabins: q.cabins || 0, pitch: q.pitch || 0, lights: q.lights || 0, food: Math.min(3, Math.floor(stadClass(tier) / 2)) };
-  g.stad = { club: g.clubId, lv, big: STAD_CAP[lv.stands] / STAD_CAP[q.stands || 0], fans: 1, price: 'bezne', build: [], loan: null, grace: g.season, log: [] };
+  const C = clubStadium(g.clubId, tier);
+  const seats = Math.max(C.cap, STAD_CAP[q.stands || 0]);
+  const lv = { stands: Math.max(q.stands || 0, levelOfCap(seats)), cabins: q.cabins || 0, pitch: q.pitch || 0, lights: q.lights || 0, food: Math.min(3, Math.floor(stadClass(tier) / 2)) };
+  g.stad = { club: g.clubId, lv, seats, form: C.form, big: seats / STAD_CAP[q.stands || 0], fans: 1, price: 'bezne', build: [], loan: null, grace: g.season, log: [] };
   if (g.budget && g.budget.stadium === undefined) g.budget.stadium = 0;
   return g.stad;
 }
@@ -7601,7 +7677,22 @@ function stadMissing(g, tier = stadTier(g)) {
   return { parts, own: Math.round(own) };
 }
 const stadRented = (g) => stadOf(g).grace !== g.season && stadMissing(g).parts.length > 0;
-const stadCap = (g) => { const S = stadOf(g); const c = STAD_CAP[S.lv.stands]; return S.build.some((b) => b.k === 'stands') ? Math.round(c * 0.75) : c; };
+/* starší uložená hra: stadion dostane skutečnou kapacitu, pokud ho hráč mezitím výrazně nerozšířil */
+function ensureStadSeats(g) {
+  const S = g.stad;
+  if (!S || S.club !== g.clubId || S.seats) return;
+  const q = stadReq(stadTier(g)); const C = clubStadium(g.clubId, stadTier(g));
+  if (STAD_CAP[S.lv.stands] > C.cap * 1.6) { S.seats = STAD_CAP[S.lv.stands]; S.form = C.form; return; }
+  S.seats = Math.max(C.cap, STAD_CAP[q.stands || 0]); S.form = C.form;
+  S.lv.stands = Math.max(q.stands || 0, levelOfCap(S.seats));
+}
+/* popis stupně části stadionu; tribuny ukazují skutečný počet míst */
+const stadLvLabel = (S, k, l) => {
+  if (k !== 'stands' || !S.seats) return STAD_PARTS[k].lv[l];
+  const n = l === S.lv.stands ? S.seats : Math.round(S.seats * STAD_CAP[l] / STAD_CAP[S.lv.stands] / 50) * 50;
+  return `${n.toLocaleString('cs-CZ')} míst`;
+};
+const stadCap = (g) => { const S = stadOf(g); const c = S.seats || STAD_CAP[S.lv.stands]; return S.build.some((b) => b.k === 'stands') ? Math.round(c * 0.75) : c; };
 const stadGateK = (g) => (stadRented(g) ? 0.5 : 1) * (1 + 0.1 * stadOf(g).lv.food) / (1 + 0.1 * Math.min(3, Math.floor(stadClass(stadTier(g)) / 2)));
 /* průměrný zájem o zápas a cena lístku: při plném uspokojení zájmu dá přesně vstupné odpovídající soutěži */
 function stadDemand(g) {
@@ -7657,8 +7748,10 @@ function setStadBudget(g, v) {
 function stadDay(g, iso) {
   const S = stadOf(g); const tier = stadTier(g); const before = stadMissing(g).parts.length;
   S.build.filter((b) => iso >= b.due).forEach((b) => {
-    S.lv[b.k] = b.to; const P = STAD_PARTS[b.k];
-    addMsg(g, 'vedeni', `Stadion: ${P.label.toLowerCase()} hotové`, `Stavba skončila. Nově máme: ${P.lv[b.to].toLowerCase()}.`, { imp: true });
+    const P = STAD_PARTS[b.k];
+    if (b.k === 'stands' && S.seats) S.seats = Math.round(S.seats * STAD_CAP[b.to] / STAD_CAP[S.lv.stands] / 50) * 50;
+    S.lv[b.k] = b.to;
+    addMsg(g, 'vedeni', `Stadion: ${P.label.toLowerCase()} hotové`, `Stavba skončila. Nově máme: ${stadLvLabel(S, b.k, b.to).toLowerCase()}.`, { imp: true });
     if (b.to <= (stadReq(tier)[b.k] || 0)) g.board = clamp(g.board + 3, 0, 100);
   });
   S.build = S.build.filter((b) => iso < b.due);
@@ -8350,7 +8443,7 @@ function createGame(clubId, managerName = '', nat = 'CZE', spec = 'taktik') {
   const best = [...g.players[clubId]].sort((a, b) => b.ovr - a.ovr)[0];
   const first = g.fixtures[0].find((f) => f.home === clubId || f.away === clubId);
   const opp = first ? CLUB_BY_ID[first.home === clubId ? first.away : first.home] : null;
-  addMsg(g, 'kadr', 'Plán letní přípravy', `Letní příprava startuje ${fmtDateCz(g.date)}. Během července nás čekají přípravné zápasy${g.pre ? ' a pozvánka na přípravný turnaj' : ''}. První ligové kolo se hraje ${fmtDateCz(roundDateISO(g, 1))}.\n\nTlačítkem Pokračovat posouváš hru den po dni. Hra se zastaví, když přijde důležitá zpráva (skautská zpráva, tisková konference, nabídka na hráče, zranění) nebo když je den zápasu. Přátelská utkání domluvíš v Kalendáři.\n\nTvoje specializace: ${specOf(g).label}. ${specOf(g).desc}`);
+  addMsg(g, 'kadr', 'Plán letní přípravy', `Letní příprava startuje ${fmtDateCz(g.date)}. Během července nás čekají přípravné zápasy${preList(g).length ? ' a pozvánky na přípravné turnaje' : ''}. První ligové kolo se hraje ${fmtDateCz(roundDateISO(g, 1))}.\n\nTlačítkem Pokračovat posouváš hru den po dni. Hra se zastaví, když přijde důležitá zpráva (skautská zpráva, tisková konference, nabídka na hráče, zranění) nebo když je den zápasu. Přátelská utkání domluvíš v Kalendáři.\n\nTvoje specializace: ${specOf(g).label}. ${specOf(g).desc}`);
   addMsg(g, 'kadr', 'Zpráva od asistenta trenéra', `Připravil jsem základní sestavu v rozestavení 4-4-2. Nejlepším hráčem kádru je ${best.name} (${POS_LABEL[best.pos].toLowerCase()}, CA ${best.ovr}). Sestavu i taktiku můžeš kdykoli upravit v záložce Kádr a taktika. Jména hráčů lze opravit tužkou u každého hráče.`);
   addMsg(g, 'liga', `Los soutěže ${L.full} ${seasonLabel(1)} je hotový`, `Ročník má ${roundsOf(g)} kol a hraje se v něm ${g.leagues[userLeague(g)].clubs.length} týmů.${opp ? ` V úvodním kole nás čeká ${opp.name} (${first.home === clubId ? 'doma' : 'venku'}).` : ''}\n\n${L.tier > 1 ? `Nejlepší ${promoSpots(userLeague(g)) === 1 ? 'tým postupuje' : `${promoSpots(userLeague(g))} týmy postupují`} do vyšší soutěže.` : 'Mistr ligy získá titul, poslední dva týmy sestupují.'}`);
   addMsg(g, 'vedeni', `Vítejte v klubu ${club.name}!`, `Představenstvo vás jmenovalo hlavním trenérem. Pro sezónu ${seasonLabel(1)} v soutěži ${L.full} očekáváme: ${exp.label} (alespoň ${exp.target}. místo).\n\nKlubová pokladna: ${fmtFull(g.balance)}.\nPřestupový rozpočet: ${fmtFull(g.budget.transfer)}\nRozpočet stadionu: ${fmtFull(g.budget.stadium)}\nMzdový rozpočet: ${fmtFull(g.budget.wage)} týdně (aktuálně vyplácíme ${fmtFull(wageBill(g))}). Hospodařte rozumně – trvale záporný zůstatek vedení nebude tolerovat.`);
@@ -8420,7 +8513,7 @@ function applyMatchToPlayers(g, m) {
 function advanceRound(g, m) {
   const ri = g.round;
   if (ri < roundsOf(g)) catchUpTo(g, roundDateISO(g, ri + 1));
-  if (g.pre && g.pre.status === 'offer') { g.pre.status = 'declined'; addMsg(g, 'vedeni', 'Přípravný turnaj bez nás', `Na turnaj ${g.pre.name} jsme se nepřihlásili a sezóna už začala.`); }
+  if (preOffers(g).length) { const off = preOffers(g); off.forEach((P) => { P.status = 'declined'; }); if (!preList(g).some((P) => P.status !== 'declined')) addMsg(g, 'vedeni', 'Přípravné turnaje bez nás', `Na turnaje ${off.map((P) => P.name).join(', ')} jsme se nepřihlásili a sezóna už začala.`); }
   const fixtures = g.fixtures[ri];
   const user = g.clubId;
   const ulg = userLeague(g);
@@ -8727,7 +8820,7 @@ function seasonRepDelta(g, row, exp, up, down, L) {
   d += clamp((avg - 6.8) * 6, -3, 3);
   const cu = g.cups && g.cups.user;
   if (cu && cu.result) d += cu.result === 'VÍTĚZ' ? 10 : cu.result === 'Finále' ? 6 : cu.result === 'Semifinále' ? 4 : cu.result === 'Čtvrtfinále' ? 2.5 : cu.comp ? 1 : 0;
-  if (g.pre && g.pre.season === g.season && g.pre.place === 1) d += 0.5;
+  if (preList(g).some((P) => P.place === 1)) d += 0.5;
   return { d, avg };
 }
 function jobCandidates(g) {
@@ -11136,7 +11229,7 @@ function upcomingItems(game) {
     row.ev.forEach((e) => {
       if (e.type === 'cup' && !e.c.played) items.push({ key: `c${e.c.key}`, opp: e.c.opp, sub: e.c.label });
       if (e.type === 'fr' && !e.f.played) items.push({ key: e.f.key, opp: e.f.opp, sub: `Přátelák, ${e.f.home ? 'doma' : 'venku'}` });
-      if (e.type === 'pre' && game.pre.status === 'accepted') game.pre.queue.forEach((q) => items.push({ key: `p${q.key}`, opp: q.opp, sub: q.label }));
+      if (e.type === 'pre' && e.P.status === 'accepted') e.P.queue.forEach((q) => items.push({ key: `p${q.key}`, opp: q.opp, sub: q.label }));
     });
   });
   return items;
@@ -11503,17 +11596,14 @@ function InboxFinanceCard({ game, openMsg, setTab, className }) {
   );
 }
 
-function PreseasonBanner({ game, onPre }) {
-  const P = game.pre;
+function PreseasonBanner({ game, onOpen }) {
+  const offers = preOffers(game);
   return (
     <section className={`${cardCls} flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 xl:flex-nowrap`}>
-      <span className="flex shrink-0 items-center gap-2 text-sm font-semibold text-amber-200"><Sun className="h-4 w-4" />Pozvánka na turnaj</span>
-      <span className="fm-display shrink-0 text-lg font-bold text-white">{P.name}</span>
-      <span className="min-w-0 flex-1 truncate text-xs text-slate-400">{P.sf.map((pair) => pair.map((id) => CLUB_BY_ID[id].nick).join(' – ')).join(', ')}, vítěz <b className="text-emerald-300">{fmtMoney(P.prize[0])}</b>, zápasová kondice XI <b className={sharpInfo(xiSharp(game)).cls}>{xiSharp(game)} %</b></span>
-      <div className="ml-auto flex shrink-0 gap-2">
-        <button type="button" onClick={() => onPre(false)} className={`${btnGhost} py-1.5`}>Odmítnout</button>
-        <button type="button" onClick={() => onPre(true)} className={`${btnPrimary} py-1.5`}><Medal className="h-4 w-4" />Přihlásit se na turnaj</button>
-      </div>
+      <span className="flex shrink-0 items-center gap-2 text-sm font-semibold text-amber-200"><Sun className="h-4 w-4" />Letní příprava</span>
+      <span className="fm-display shrink-0 text-lg font-bold text-white">{offers.length} {plural(offers.length, 'pozvánka', 'pozvánky', 'pozvánek')} na turnaj</span>
+      <span className="min-w-0 flex-1 truncate text-xs text-slate-400">{offers.map((P) => P.name).join(', ')}, zápasová kondice XI <b className={sharpInfo(xiSharp(game)).cls}>{xiSharp(game)} %</b></span>
+      <button type="button" onClick={onOpen} className={`${btnPrimary} ml-auto shrink-0 py-1.5`}><Medal className="h-4 w-4" />Vybrat turnaje</button>
     </section>
   );
 }
@@ -11660,7 +11750,7 @@ function ProgramCard({ game, setTab, className }) {
     row.ev.forEach((e) => {
       if (e.type === 'cup' && !e.c.played) items.push({ key: `c${e.c.key}`, opp: e.c.opp, sub: e.c.label, icon: Star });
       if (e.type === 'fr' && !e.f.played) items.push({ key: e.f.key, opp: e.f.opp, sub: `Přátelák, ${e.f.home ? 'doma' : 'venku'}`, icon: Handshake });
-      if (e.type === 'pre' && game.pre.status === 'accepted') game.pre.queue.forEach((q) => items.push({ key: `p${q.key}`, opp: q.opp, sub: q.label, icon: Medal }));
+      if (e.type === 'pre' && e.P.status === 'accepted') e.P.queue.forEach((q) => items.push({ key: `p${q.key}`, opp: q.opp, sub: q.label, icon: Medal }));
     });
   });
   return (
@@ -11830,11 +11920,11 @@ function SocialMiniCard({ game, setTab, className = '' }) {
   );
 }
 function Dashboard({ game, table, match, onPlay, onFixLineup, onNewSeason, onRead, onOffer, onPre, setTab, shownDate, openMsg }) {
-  const pre = game.pre && game.pre.status === 'offer' && game.round === 0 && !game.seasonOver && !match;
+  const pre = preOffers(game).length > 0 && game.round === 0 && !game.seasonOver && !match;
   const om = openMsg || (() => setTab('schranka'));
   return (
     <div className="flex flex-col gap-3">
-      {pre && <div className="shrink-0"><PreseasonBanner game={game} onPre={onPre} /></div>}
+      {pre && <div className="shrink-0"><PreseasonBanner game={game} onOpen={onPre} /></div>}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         <CareerCard game={game} table={table} className="lg:col-span-7" />
         <NextMatchCard game={game} match={match} onPlay={onPlay} onFixLineup={onFixLineup} onNewSeason={onNewSeason} setTab={setTab} shownDate={shownDate} className="lg:col-span-5" />
@@ -12472,7 +12562,7 @@ function StadiumScreen({ game, act }) {
           {Object.entries(STAD_PARTS).map(([k, x]) => { const bb = S.build.find((y) => y.k === k); const miss = M.parts.includes(k); return (
             <button key={k} type="button" role="radio" aria-checked={sel === k} onClick={() => setSel(k)} className={`fm-pick min-w-0 px-3 py-2 text-left last:col-span-2 sm:last:col-span-1 ${sel === k ? 'fm-pick-on' : ''}`}>
               <div className="flex items-center justify-between gap-1"><span className="truncate font-semibold text-white">{x.label}</span>{miss && !bb && <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />}{bb && <Wrench className="h-4 w-4 shrink-0 text-sky-300" />}</div>
-              <div className="truncate text-xs text-slate-400">{bb ? `hotovo za ${left(bb)} dní` : x.lv[S.lv[k]]}</div>
+              <div className="truncate text-xs text-slate-400">{bb ? `hotovo za ${left(bb)} dní` : stadLvLabel(S, k, S.lv[k])}</div>
             </button>); })}
         </div>
       </section>
@@ -12480,9 +12570,9 @@ function StadiumScreen({ game, act }) {
         <div className="fm-display text-2xl font-bold uppercase italic leading-none text-white">{P.label}</div>
         <div className="mt-1 text-sm text-slate-400">{P.gain}</div>
         <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
-          <div className="bg-black/20 px-2 py-3"><div className="text-xs text-slate-400">Teď</div><div className="font-semibold text-white">{P.lv[cur]}</div></div>
+          <div className="bg-black/20 px-2 py-3"><div className="text-xs text-slate-400">Teď</div><div className="font-semibold text-white">{stadLvLabel(S, sel, cur)}</div></div>
           <ChevronRight className="h-5 w-5 text-slate-500" />
-          <div className="bg-black/20 px-2 py-3"><div className="text-xs text-slate-400">Nově</div><div className="fm-acc font-semibold">{O ? P.lv[O.to] : 'nejvyšší stupeň'}</div></div>
+          <div className="bg-black/20 px-2 py-3"><div className="text-xs text-slate-400">Nově</div><div className="fm-acc font-semibold">{O ? stadLvLabel(S, sel, O.to) : 'nejvyšší stupeň'}</div></div>
         </div>
         {O && (
           <>
@@ -17468,37 +17558,101 @@ function xiSharp(game) {
   return xi.length ? Math.round(xi.reduce((s, p) => s + (p.sh ?? 80), 0) / xi.length) : 0;
 }
 
-function PreseasonCard({ game, onPre }) {
-  const P = game.pre;
+/* Letní příprava: velké okno na začátku sezóny, víc turnajů najednou, žádný turnaj a přáteláky */
+const PRE_KIND = { top: { label: 'Silný turnaj', tone: 'text-amber-300' }, dom: { label: 'U soupeře', tone: 'text-sky-300' }, home: { label: 'Na našem stadionu', tone: 'text-emerald-300' } };
+function PreseasonModal({ game, act, onClose, onDone }) {
+  const offers = preOffers(game);
+  const [sel, setSel] = useState(() => new Set());
+  const [none, setNone] = useState(false);
+  const [fr, setFr] = useState(false);
+  const our = clubStrength(game, game.clubId);
+  const toggle = (id) => { setNone(false); setSel((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; }); };
+  const frGaps = calendarRows(game).filter((r) => r.kind === 'gap' && r.cap > 0).map((r) => r.gap);
+  const frs = (game.friendlies || []).filter((f) => f.season === game.season && !f.played);
+  const accepted = preList(game).filter((P) => P.status === 'accepted');
+  const ready = sel.size > 0 || none;
+  const confirm = () => { act((g) => decidePreseason(g, [...sel])); onDone(); };
   return (
-    <section className={`${cardCls} overflow-hidden`}>
-      <div className="flex items-center gap-2 border-b border-white/10 bg-amber-500/[0.07] px-5 py-3 text-sm font-semibold text-amber-200"><Sun className="h-4 w-4" />Letní příprava, pozvánka na turnaj</div>
-      <div className="p-5">
-        <div className="fm-display text-2xl font-bold text-white">{P.name}</div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {P.sf.map((pair, i) => (
-            <div key={i} className="rounded-xl bg-slate-950/60 px-3 py-2">
-              <div className="text-xs text-slate-500">{i + 1}. semifinále</div>
-              <div className="mt-1 flex items-center gap-2 text-sm">
-                <ClubBadge club={CLUB_BY_ID[pair[0]]} size="sm" /><span className={`truncate ${pair[0] === game.clubId ? 'font-bold text-white' : 'text-slate-200'}`}>{CLUB_BY_ID[pair[0]].nick}</span>
-                <span className="text-slate-600">–</span>
-                <ClubBadge club={CLUB_BY_ID[pair[1]]} size="sm" /><span className="truncate text-slate-200">{CLUB_BY_ID[pair[1]].nick}</span>
-              </div>
+    <>
+      <Modal
+        title={`Letní příprava ${seasonLabel(game.season)}`}
+        onClose={onClose}
+        wide="x"
+        actions={(
+          <>
+            <button type="button" onClick={onClose} className={btnGhost}>Rozhodnu později</button>
+            <button type="button" disabled={!ready} onClick={confirm} className={btnPrimary} data-prep="ok"><Medal className="h-4 w-4" />{none ? 'Potvrdit: bez turnaje' : sel.size ? `Přihlásit ${sel.size} ${plural(sel.size, 'turnaj', 'turnaje', 'turnajů')}` : 'Vyber turnaje'}</button>
+          </>
+        )}
+      >
+        <div className="space-y-4" data-prep="modal">
+          <div className="fm-card-hero flex flex-wrap items-center gap-x-6 gap-y-2 p-4">
+            <Sun className="h-8 w-8 shrink-0 text-amber-300" />
+            <div className="min-w-0 flex-1">
+              <div className="fm-display text-xl font-bold uppercase italic text-white">Pozvánky na přípravné turnaje</div>
+              <div className="text-sm text-slate-300">Přihlas se na jeden, víc, nebo žádný. Každý turnaj jsou dva zápasy (semifinále, pak finále nebo o 3. místo) a hrají se do 1. ligového kola {fmtDateCz(roundDateISO(game, 1))}.</div>
             </div>
-          ))}
+            <div className="text-right text-xs text-slate-400">Zápasová kondice XI<div className={`fm-display text-2xl font-bold ${sharpInfo(xiSharp(game)).cls}`}>{xiSharp(game)} %</div></div>
+          </div>
+          {accepted.length > 0 && <InfoNote>Už přihlášeno: {accepted.map((P) => P.name).join(', ')}.</InfoNote>}
+          <div className="grid gap-3 lg:grid-cols-3">
+            {offers.map((P) => {
+              const on = sel.has(P.id); const K = PRE_KIND[P.kind] || PRE_KIND.dom;
+              return (
+                <button key={P.id} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(P.id)} className={`fm-pick flex flex-col p-4 text-left ${on ? 'fm-pick-on' : ''}`} data-tour={P.id}>
+                  <span className="flex items-start gap-2">
+                    <span className="min-w-0 flex-1">
+                      <span className={`block text-xs font-semibold uppercase tracking-wider ${K.tone}`}>{K.label}</span>
+                      <span className="fm-display block text-lg font-bold leading-tight text-white">{P.name}</span>
+                      <span className="block text-xs text-slate-400">{P.where}</span>
+                    </span>
+                    <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border ${on ? 'fm-acc-bg border-transparent' : 'border-white/20'}`}>{on && <Check className="h-4 w-4" />}</span>
+                  </span>
+                  <span className="mt-3 block space-y-1">
+                    {P.teams.slice(1).map((id) => { const st = Math.round(clubStrength(game, id)); return (
+                      <span key={id} className="flex items-center gap-2 text-sm">
+                        <ClubBadge club={CLUB_BY_ID[id]} size="sm" />
+                        <span className="min-w-0 flex-1 truncate text-slate-200">{CLUB_BY_ID[id].name}</span>
+                        <span className={`shrink-0 text-xs font-bold tabular-nums ${st > our + 3 ? 'text-rose-300' : st < our - 3 ? 'text-emerald-300' : 'text-slate-300'}`}>{st}</span>
+                      </span>
+                    ); })}
+                  </span>
+                  <span className="mt-2 block text-xs text-slate-400">Semifinále s týmem {CLUB_BY_ID[P.sf[0][1]].nick || CLUB_BY_ID[P.sf[0][1]].name}</span>
+                  <span className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                    {P.prize.map((v, i) => <span key={i} className="rounded-md bg-white/5 px-1.5 py-0.5 text-slate-300">{i + 1}. <b className="text-emerald-300">{fmtMoney(v)}</b></span>)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <button type="button" role="checkbox" aria-checked={none} onClick={() => { setNone(!none); setSel(new Set()); }} className={`fm-pick flex w-full items-center gap-3 p-3 text-left ${none ? 'fm-pick-on' : ''}`} data-tour="none">
+            <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border ${none ? 'fm-acc-bg border-transparent' : 'border-white/20'}`}>{none && <Check className="h-4 w-4" />}</span>
+            <span className="min-w-0 flex-1"><span className="block font-semibold text-white">Nejet na žádný turnaj</span><span className="block text-xs text-slate-400">Tým si odpočine, kondici nabere jen v přátelácích a v lize.</span></span>
+          </button>
+          <section className="rounded-xl border border-white/10 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Handshake className="h-4 w-4 text-sky-300" />
+              <span className="font-semibold text-white">Přátelská utkání</span>
+              <span className="text-xs text-slate-400">Před ligou se vejdou až 3 přáteláky.</span>
+              <button type="button" disabled={!frGaps.length} onClick={() => setFr(true)} className={`${btnGhost} ml-auto`} data-prep="friendly"><CalendarPlus className="h-4 w-4" />Uspořádat přátelské utkání</button>
+            </div>
+            {frs.length > 0 && (
+              <div className="mt-2 space-y-1">
+                {frs.map((f) => (
+                  <div key={f.key} className="flex items-center gap-2 text-sm">
+                    <ClubBadge club={CLUB_BY_ID[f.opp]} size="sm" />
+                    <span className="min-w-0 flex-1 truncate text-slate-200">{CLUB_BY_ID[f.opp].name}<span className="ml-2 text-xs text-slate-500">{gapLabel(game, f.after)}, {f.home ? 'doma' : 'venku'}</span></span>
+                    <span className={`text-xs tabular-nums ${f.money.net >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{f.money.net >= 0 ? '+' : ''}{fmtMoney(f.money.net)}</span>
+                    <button type="button" onClick={() => act((g) => cancelFriendly(g, f.key))} className="fm-iconb" aria-label="Zrušit přátelák" title="Zrušit přátelák"><X className="h-4 w-4" /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2 text-xs">
-          {P.prize.map((v, i) => <span key={i} className="rounded-md bg-slate-800/80 px-2 py-1 text-slate-300">{i + 1}. místo <b className="text-emerald-300">{fmtMoney(v)}</b></span>)}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/40 px-5 py-3">
-        <span className="text-sm text-slate-400">Zápasová kondice základní sestavy: <b className={sharpInfo(xiSharp(game)).cls}>{xiSharp(game)} %</b></span>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => onPre(false)} className={btnGhost}>Odmítnout</button>
-          <button type="button" onClick={() => onPre(true)} className={btnPrimary}><Medal className="h-4 w-4" />Přihlásit se na turnaj</button>
-        </div>
-      </div>
-    </section>
+      </Modal>
+      {fr && <FriendlyModal game={game} gaps={frGaps} initialGap={frGaps[0]} onClose={() => setFr(false)} onConfirm={(gap, opp, home) => { act((g) => scheduleFriendly(g, gap, opp, home)); setFr(false); }} />}
+    </>
   );
 }
 
@@ -17546,7 +17700,7 @@ function calendarRows(g) {
   const reserved = new Set([...cupReservedSlots(g), ...molReserved(g)]);
   for (let gap = 0; gap <= R; gap++) {
     const ev = [];
-    if (gap === 0 && g.pre && g.pre.season === g.season && g.pre.status !== 'declined') ev.push({ type: 'pre' });
+    if (gap === 0) preList(g).filter((P) => P.status !== 'declined').forEach((P) => ev.push({ type: 'pre', P }));
     cupItems.filter((c) => c.after === gap).forEach((c, i) => ev.push({ type: 'cup', c, i }));
     (g.friendlies || []).filter((f) => f.after === gap).forEach((f) => ev.push({ type: 'fr', f }));
     ((g.academy && g.academy.tours) || []).filter((t) => t.season === g.season && t.after === gap).forEach((t) => ev.push({ type: 'yt', t }));
@@ -17577,7 +17731,7 @@ function UpcomingCard({ game, setTab }) {
     row.ev.forEach((e) => {
       if (e.type === 'cup' && !e.c.played) items.push({ key: `c${e.c.key}`, icon: Star, title: CLUB_BY_ID[e.c.opp].name, sub: e.c.label });
       if (e.type === 'fr' && !e.f.played) items.push({ key: e.f.key, icon: Handshake, title: CLUB_BY_ID[e.f.opp].name, sub: `Přátelák, ${e.f.home ? 'doma' : 'venku'}` });
-      if (e.type === 'pre' && game.pre.status === 'accepted') game.pre.queue.forEach((q) => items.push({ key: `p${q.key}`, icon: Medal, title: CLUB_BY_ID[q.opp].name, sub: q.label }));
+      if (e.type === 'pre' && e.P.status === 'accepted') e.P.queue.forEach((q) => items.push({ key: `p${q.key}`, icon: Medal, title: CLUB_BY_ID[q.opp].name, sub: q.label }));
     });
   });
   return (
@@ -17709,7 +17863,6 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
   const rows = calendarRows(game);
   const freeGaps = rows.filter((r) => r.kind === 'gap' && r.cap > 0).map((r) => r.gap);
   const lg = userLeague(game);
-  const P = game.pre && game.pre.season === game.season ? game.pre : null;
   const frs = (game.friendlies || []).filter((f) => f.season === game.season);
   const squad = game.players[game.clubId];
   const sorted = [...squad].sort((a, b) => (a.sh ?? 80) - (b.sh ?? 80));
@@ -17759,8 +17912,9 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
                     {row.reserved && <div className="text-xs text-indigo-300/80">Termín rezervovaný pro evropské poháry</div>}
                     {row.ev.map((e, i) => {
                       if (e.type === 'pre') {
+                        const P = e.P;
                         return (
-                          <div key={`pre${i}`} className="flex flex-wrap items-center gap-2 text-sm">
+                          <div key={`pre${P.id}`} className="flex flex-wrap items-center gap-2 text-sm">
                             <Medal className="h-4 w-4 text-amber-300" />
                             <span className="font-semibold text-slate-200">{P.name}</span>
                             {P.status === 'offer' && <span className="text-xs text-amber-300">pozvánka čeká na odpověď</span>}
@@ -17768,8 +17922,8 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
                             {P.status === 'done' && <span className="text-xs font-bold text-emerald-300">{P.place}. místo, {fmtMoney(P.prize[P.place - 1])}</span>}
                             {P.status === 'offer' && game.round === 0 && !locked && (
                               <span className="ml-auto flex gap-1">
-                                <button type="button" onClick={() => act((g) => respondPre(g, false))} className="rounded-md border border-slate-700 px-2 py-0.5 text-xs text-slate-300 hover:bg-slate-800">Odmítnout</button>
-                                <button type="button" onClick={() => act((g) => respondPre(g, true))} className="rounded-md bg-emerald-500 px-2 py-0.5 text-xs font-bold text-slate-950 hover:bg-emerald-400">Přihlásit se</button>
+                                <button type="button" onClick={() => act((g) => respondPre(g, false, P.id))} className="rounded-md border border-slate-700 px-2 py-0.5 text-xs text-slate-300 hover:bg-slate-800">Odmítnout</button>
+                                <button type="button" onClick={() => act((g) => respondPre(g, true, P.id))} className="rounded-md bg-emerald-500 px-2 py-0.5 text-xs font-bold text-slate-950 hover:bg-emerald-400">Přihlásit se</button>
                               </span>
                             )}
                           </div>
@@ -17839,8 +17993,8 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
           </div>
           <div className="mt-2 text-xs text-slate-500">Nejméně rozehraní hráči – vhodní kandidáti pro přátelák.</div>
         </section>
-        {P && (
-          <section className={`${cardCls} p-4`}>
+        {preList(game).filter((x) => x.status !== 'declined').map((P) => (
+          <section key={P.id} className={`${cardCls} p-4`}>
             <SectionTitle icon={Medal}>Přípravný turnaj</SectionTitle>
             <div className="text-sm font-semibold text-white">{P.name}</div>
             <div className="mt-2 space-y-1 text-xs text-slate-400">
@@ -17850,7 +18004,7 @@ function CalendarScreen({ game, act, locked, onPlay, setTab }) {
             </div>
             <div className="mt-2 text-sm">{P.status === 'done' ? <span className="font-bold text-emerald-300">Konečné umístění: {P.place}. místo</span> : P.status === 'declined' ? <span className="text-slate-500">Účast odmítnuta</span> : P.status === 'accepted' ? <span className="text-sky-300">Přihlášeno – hraje se před 1. kolem</span> : <span className="text-amber-300">Čeká na tvoje rozhodnutí</span>}</div>
           </section>
-        )}
+        ))}
         <section className={`${cardCls} p-4`}>
           <SectionTitle icon={Handshake}>Přátelská utkání</SectionTitle>
           {frs.length ? (
@@ -19457,6 +19611,7 @@ export default function FotbalovyManazer() {
   const [uiDate, setUiDate] = useState(null);
   const [advancing, setAdvancing] = useState(false);
   const [inboxSel, setInboxSel] = useState(null);
+  const [prepOpen, setPrepOpen] = useState(false);
   const [edSel, setEdSel] = useState(null);
   const editorNav = useMemo(() => ({ open: (s) => { setEdSel(s); setTab('editor'); } }), []);
   const contTimer = useRef(null);
@@ -19816,7 +19971,7 @@ export default function FotbalovyManazer() {
                 onFixLineup={() => act((g) => { repairLineup(g); return { ok: 'Asistent doplnil sestavu.' }; })}
                 onNewSeason={() => act((g) => { startNewSeason(g); return { ok: `Sezóna ${seasonLabel(g.season)} začíná!` }; })}
                 onRead={(id) => act((g) => { const m = g.inbox.find((x) => x.id === id); if (m) m.read = true; })}
-                onPre={(acc) => act((g) => respondPre(g, acc))}
+                onPre={() => setPrepOpen(true)}
                 onOffer={(id, accept) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondOffer(g, id, accept)); }}
                 setTab={setTab}
                 shownDate={shownDate}
@@ -19861,6 +20016,10 @@ export default function FotbalovyManazer() {
         >
           {confirm.body}
         </Modal>
+      )}
+
+      {inGame && !game.gameOver && !match && game.round === 0 && !game.seasonOver && preOffers(game).length > 0 && (prepOpen || (game.prep && game.prep.season === game.season && !game.prep.seen)) && (
+        <PreseasonModal game={game} act={act} onDone={() => setPrepOpen(false)} onClose={() => { setPrepOpen(false); if (game.prep && !game.prep.seen) act((g) => { g.prep = { season: g.season, seen: true }; }); }} />
       )}
 
       {inGame && game.gameOver && (

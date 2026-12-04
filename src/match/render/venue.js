@@ -27,7 +27,44 @@ const GROUND_STANDS = [
 const END = (rows, up) => [1, -1].map((s) => ({ L: up ? 98 : 88, edge: 61, front: 1.3, tiers: [tier(rows, 0.43), ...(up ? [{ gapU: 1.2, gapY: 3.2, rows: up, tread: 0.85, riser: 0.56 }] : [])], back: 3, roof: { front: 5, rise: 1.4 }, rot: s * Math.PI / 2, ...(s < 0 ? { away: [-44, -14] } : {}) }));
 const BIG = (low, up, mid) => [{ L: 124, edge: 44, front: 1.3, tiers: [tier(low, 0.38), { gapU: 1.2, gapY: 3.4, rows: up, tread: 0.85, riser: 0.56 }], back: 3, roof: { front: 7, rise: 1.6 }, rot: 0 }, { L: 124, edge: 44, front: 1.3, tiers: [tier(mid, 0.38)], back: 2.5, roof: { front: 3, rise: 1 }, rot: Math.PI }];
 GROUND_STANDS.push([...BIG(18, 14, 15), ...END(24)], [...BIG(20, 22, 15), ...END(24, 12)], [...BIG(24, 32, 15), ...END(26, 24)]);
+/* Stadion podle skutečnosti: kapacita `cap` a tvar `form`
+   A = uzavřená aréna (4 tribuny), U = tři strany, D = dvě dlouhé tribuny, T = s atletickou dráhou (tribuny dál od hřiště),
+   M = jedna hlavní tribuna a nízké sezení naproti. Řady se dopočítají z kapacity (asi 2 sedačky na metr řady). */
+const FORM_SIDES = { A: ['M', 'O', 'E', 'E'], U: ['M', 'O', 'E'], D: ['M', 'O'], T: ['M', 'O', 'E', 'E'], M: ['M', 'O'] };
+const SIDE_W = { M: 1.35, O: 1, E: 0.7 };
+export function formStands(cap, form, opts = {}) {
+  const sides = FORM_SIDES[form] || FORM_SIDES.A;
+  const track = form === 'T';
+  const w = sides.map((k, i) => (form === 'M' && k === 'O' ? 0.25 : track && k === 'E' ? 0.45 : SIDE_W[k]) * (k === 'E' && i === 3 ? 1 : 1));
+  const sum = w.reduce((a, b) => a + b, 0);
+  const longL = cap >= 9000 ? 124 : cap >= 4000 ? 106 : cap >= 1500 ? 92 : 70;
+  const endL = cap >= 9000 ? 88 : cap >= 4000 ? 76 : 60;
+  const out = [];
+  let endN = 0;
+  sides.forEach((k, i) => {
+    const L = k === 'E' ? endL : form === 'M' && k === 'O' ? Math.min(longL, 80) : longL;
+    const seats = (cap * w[i]) / sum;
+    const rows = clampN(Math.round(seats / (L * 2)), 3, 64);
+    const two = rows > 26;
+    const low = two ? Math.round(rows * 0.55) : rows;
+    const tiers = [tier(low, rows > 14 ? 0.4 : 0.38), ...(two ? [{ gapU: 1.2, gapY: 3.4, rows: rows - low, tread: 0.85, riser: 0.56 }] : [])];
+    const roofed = k === 'M' || form === 'A' || (cap >= 8000 && !(form === 'M' && k === 'O'));
+    const big = rows >= 14;
+    const edge = (k === 'E' ? 61 : k === 'M' ? 40 + (cap >= 9000 ? 4 : 0) : 42) + (track ? (k === 'E' ? 16 : 9) : 0);
+    const rot = k === 'M' ? 0 : k === 'O' ? Math.PI : (endN++ === 0 ? Math.PI / 2 : -Math.PI / 2);
+    const s = { L, edge, front: big ? 1.3 : 1, tiers, back: big ? 3 : rows >= 8 ? 2.2 : 1.4, rot };
+    if (roofed) s.roof = { front: two ? 7 : big ? 5 : 3, rise: big ? 1.5 : 1.1 };
+    out.push(s);
+  });
+  // hosté: na konci, nebo na protější tribuně, když konce nejsou
+  const awayS = out.find((x) => x.rot === -Math.PI / 2) || out.find((x) => x.rot === Math.PI / 2) || out.find((x) => x.rot === Math.PI);
+  if (awayS) awayS.away = [-Math.round(awayS.L / 2) + 2, -Math.round(awayS.L / 6)];
+  if (opts.build && out[0]) out[0].closed = [out[0].L / 4, out[0].L / 2];
+  return out;
+}
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 export function groundStands(ground) {
+  if (ground.cap && ground.form && ground.cap >= 1500) return formStands(ground.cap, ground.form, { build: (ground.build || []).includes('stands') });
   const L = GROUND_STANDS[ground.stands].map((s) => ({ ...s }));
   if (L[0] && ground.build.includes('stands')) L[0].closed = [L[0].L / 4, L[0].L / 2]; // rozestavěná čtvrtina bez diváků
   return L;

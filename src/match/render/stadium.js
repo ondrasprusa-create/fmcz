@@ -70,7 +70,8 @@ export function buildStadium(scene, renderer, { match, kitsAll, clubs = {}, cres
   const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.MeshBasicMaterial({ map: keepTex(night ? skyTexture() : daySkyTexture(grey)), side: THREE.BackSide, fog: false, depthWrite: false }));
   sky.renderOrder = -4;
   scene.add(sky);
-  const open = !!ground && ground.stands < 8; // mezi tribunami je vidět okolí
+  // mezi tribunami je vidět okolí (uzavřená aréna podle skutečnosti ho zakryje)
+  const open = !!ground && (ground.form ? !(ground.form === 'A' && ground.cap >= 9000) : ground.stands < 8);
   const base = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ color: big && !open ? 0x0a120e : cond.night ? 0x1d3318 : 0x4a7432 }));
   base.rotation.x = -Math.PI / 2; base.position.y = -0.04; base.renderOrder = -3;
   scene.add(base);
@@ -83,6 +84,16 @@ export function buildStadium(scene, renderer, { match, kitsAll, clubs = {}, cres
   pitch.receiveShadow = true;
   pitch.renderOrder = -2;
   scene.add(pitch);
+  // atletická dráha kolem hřiště (stadiony tvaru T)
+  if (ground && ground.form === 'T') {
+    const rr = (sh, hx, hz, r, hole) => { const f = hole ? sh : sh; f.moveTo(-hx + r, -hz); f.lineTo(hx - r, -hz); f.quadraticCurveTo(hx, -hz, hx, -hz + r); f.lineTo(hx, hz - r); f.quadraticCurveTo(hx, hz, hx - r, hz); f.lineTo(-hx + r, hz); f.quadraticCurveTo(-hx, hz, -hx, hz - r); f.lineTo(-hx, -hz + r); f.quadraticCurveTo(-hx, -hz, -hx + r, -hz); return f; };
+    const outer = rr(new THREE.Shape(), 75, 49, 22);
+    outer.holes.push(rr(new THREE.Path(), 63, 43.5, 12, true));
+    const tg = new THREE.ShapeGeometry(outer, 24);
+    const tr = new THREE.Mesh(tg, new THREE.MeshLambertMaterial({ color: cond.night ? 0x7a3328 : 0xa5493a }));
+    tr.rotation.x = -Math.PI / 2; tr.position.y = -0.02; tr.renderOrder = -2; tr.receiveShadow = true;
+    scene.add(tr);
+  }
   const gtex = keepTex(grassDetailTexture());
   gtex.wrapS = THREE.RepeatWrapping; gtex.wrapT = THREE.RepeatWrapping; gtex.repeat.set(121 / 2.2, 83 / 2.2); gtex.anisotropy = aniso;
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(121, 83, 1, 1), new THREE.MeshLambertMaterial({ map: gtex, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));

@@ -518,3 +518,15 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - **Sloty:** klíče `fotbalovy-manazer-cz` (slot 1, staré uložené hry), `-2`, `-3`. Krátký popis slotu je v `<klíč>-info`, aktivní slot je v `fotbalovy-manazer-cz-slot`. Na serveru jsou soubory `kariera.json`, `kariera-2.json` a `kariera-3.json`. Kariéra, která je jen na serveru, se v Načíst kariéru dá stáhnout.
 - Obsazený slot se přepíše až po výběru klubu. Konec kariéry slot vymaže a vrátí hráče do menu. Když je úložiště plné, objeví se upozornění.
 - **Lovec talentů** (`skaut`): skauti hledají o 30 % rychleji, odhad je přesnější (kvalita skauta +0,12) a klub má jednoho skauta navíc zdarma.
+
+## Kolo 44: Letní příprava (víc turnajů, žádný turnaj, přáteláky)
+- `setupPre` dává každou sezónu 3 pozvánky do `g.pres`: silný turnaj (Rakousko u 1. a 2. ligy, jinak silnější domácí soupeři, odměny ×1,3), turnaj u soupeře (×0,9) a vlastní turnaj doma (×0,6). Soupeři se mezi turnaji neopakují. Starý `g.pre` se při načtení převede do `g.pres`.
+- Na začátku sezóny vyskočí okno `PreseasonModal`, dokud `g.prep.seen` není true. Hráč v něm vybere libovolný počet turnajů, nebo „Nejet na žádný turnaj“, a může rovnou domluvit přáteláky. Potvrzení dělá `decidePreseason(g, ids)`. „Rozhodnu později“ okno zavře a na Přehledu zůstane pruh s tlačítkem Vybrat turnaje.
+- Před 1. kolem se vejdou až 3 přáteláky. Letní zápasy se hrají od 4. 7. každý druhý den, takže i 3 turnaje a 3 přáteláky skončí před ligou.
+- Test: `tests/preseason.mjs`.
+
+## Kolo 45: Stadiony podle skutečnosti
+- `STAD_REAL`: skutečná kapacita a tvar stadionu u českých klubů 1. a 2. ligy a u několika klubů ČFL a MSFL. Tvary: A uzavřená aréna, U tři strany, D dvě dlouhé tribuny, T atletická dráha, M hlavní tribuna.
+- Ostatní kluby dopočítá `clubStadium(id, tier)`: zahraniční podle rozpočtu (√rozpočet v mil. × 800) nebo síly, české podle soutěže. K tomu malý rozptyl podle klubu. Tvar se vybere podle velikosti stadionu.
+- Vlastní stadion: `g.stad.seats` je přesný počet míst a `lv.stands` je stupeň podle kapacity (aspoň takový, jaký chce soutěž). Rozšíření tribun násobí místa poměrem stupňů. Starší uložené hry dostanou skutečnou kapacitu přes `ensureStadSeats`, pokud hráč tribuny výrazně nerozšířil.
+- 3D: `formStands(cap, form)` ve `venue.js` dopočítá řady a tribuny z kapacity (asi 2 místa na metr řady, nad 26 řad dvě patra). U tvaru T kreslí `stadium.js` atletickou dráhu. Náhled: `?venue=1&stands=7&cap=15123&form=T&view=roh`.
