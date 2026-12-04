@@ -9508,7 +9508,7 @@ const GLOBAL_CSS = `
 .fm-tile{position:relative;overflow:hidden;text-align:left;padding:12px 14px 40px;background:linear-gradient(180deg,#1b2146,#151a35);border:1px solid var(--line);transition:transform .15s,background-color .15s}
 .fm-tile:hover{transform:translateY(-2px);border-color:var(--line-2)}
 .fm-tile h3{font:italic 700 21px/1 'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;color:#fff}
-.fm-tile .fm-tile-big{position:absolute;right:-4px;bottom:-12px;font:italic 800 58px/1 'Barlow Condensed','Barlow',sans-serif;color:rgba(255,255,255,.06);pointer-events:none}
+.fm-tile .fm-tile-big{position:absolute;right:10px;bottom:4px;font:italic 800 58px/1 'Barlow Condensed','Barlow',sans-serif;color:rgba(255,255,255,.06);pointer-events:none}
 .fm-tile .fm-tile-alert{position:absolute;left:14px;bottom:11px;font:700 12px 'Barlow Condensed','Barlow',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#fbbf24}
 .fm-tile-on{background:#eef1fb;color:#12163a}.fm-tile-on h3{color:#12163a}.fm-tile-on .fm-tile-big{color:rgba(18,22,58,.08)}
 .fm-big-num{font:800 64px/.85 'Barlow Condensed','Barlow',sans-serif}
@@ -9553,6 +9553,8 @@ const GLOBAL_CSS = `
 /* ===== Horní menu: sekce + podstránky ===== */
 .fm-secnav{background:#0d1228;border-bottom:1px solid var(--line)}
 .fm-sec{display:flex;flex:none;align-items:center;gap:.45rem;padding:.7rem .95rem .6rem;font:600 16px/1 'Barlow Condensed','Barlow',sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#98a0c3;border-bottom:3px solid transparent;transition:color .15s,background-color .15s}
+/* texty v obsahu a oknech se radši zalomí, než aby končily třemi tečkami */
+.fm-root :is(main,[role=dialog],.fm-dock) .truncate:not(.fm-kit-name *,.fm-hud-scroll *,select){white-space:normal;overflow-wrap:break-word}
 @media (max-width:639px){
 .fm-sec{position:relative;flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:5px;padding:9px 0 6px;font-size:12px;letter-spacing:0}
 .fm-sec>svg{width:19px;height:19px}
@@ -9624,7 +9626,7 @@ const GLOBAL_CSS = `
 .fm-btn-primary:hover:not(:disabled)::after,.fm-go:hover:not(:disabled)::after{transform:translateX(420%) skewX(-18deg);transition:transform .55s ease-out}
 .fm-go:hover:not(:disabled) svg{transform:translateX(5px)}
 .fm-tile:hover{transform:translateY(-3px);border-color:rgba(var(--acc-rgb),.7)}
-.fm-tile:hover .fm-tile-big{transform:translate(-10px,-8px);color:rgba(255,255,255,.14)}
+.fm-tile:hover .fm-tile-big{transform:translate(-6px,-3px);color:rgba(255,255,255,.14)}
 .fm-pick:hover:not(:disabled){transform:translateY(-2px)}
 }
 @keyframes fmRise{from{opacity:0;transform:translateY(10px)}}
@@ -10154,7 +10156,7 @@ function RetrainBox({ game, act, p, youth, onMore }) {
           <div className="h-1.5 overflow-hidden  bg-white/10" role="progressbar" aria-label="Průběh k další úrovni" aria-valuenow={rtPct(k)} aria-valuemin={0} aria-valuemax={100}><div className="h-full  bg-violet-400" style={{ width: `${rtPct(k)}%` }} /></div>
           <div className="text-[11px] text-slate-500">{rtWeeksLabel(p.rt.wk || 0)} tréninku, {p.rt.min || 0} min na nové pozici v zápasech</div>
         </>
-      ) : <p className="text-[11px] text-slate-500">{p.pos === 'BR' ? 'Brankáři se na jiné pozice nepřeučují.' : 'Vyber pozici na mapě nebo v seznamu. Učení běží v týdenním tréninku, minuty na nové pozici v zápasech ho zrychlí.'}</p>}
+      ) : <p className="text-[11px] text-slate-500">{p.pos === 'BR' ? 'Brankáři se na jiné pozice nepřeučují.' : 'Učí se v týdenním tréninku, minuty na nové pozici to zrychlí.'}</p>}
     </div>
   );
 }
@@ -11055,7 +11057,7 @@ function InboxPanel({ game, onRead, onOffer, limit = 8 }) {
   const squad = game.players[game.clubId];
   return (
     <div>
-      <div className="fm-scroll mb-3 flex gap-1 overflow-x-auto">
+      <div className="mb-3 flex flex-wrap gap-1">
         {filters.map((f) => (
           <button key={f.value} type="button" onClick={() => setFilter(f.value)} className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold ${filter === f.value ? 'bg-slate-200 text-slate-900' : 'bg-slate-800/70 text-slate-300 hover:bg-slate-700'}`}>{f.label}</button>
         ))}
@@ -11405,19 +11407,19 @@ function LeagueMiniCard({ game, table, setTab, className }) {
     <DashCard className={className} title="Ligová tabulka" icon={Trophy} right={<span className="flex min-w-0 items-center gap-3"><span className="hidden truncate text-xs text-slate-400 xl:inline">{L.full}</span><button type="button" onClick={() => setTab('liga')} className={linkCls}>Celá tabulka</button></span>}>
       <div ref={ref} className="min-h-0 flex-1 overflow-hidden">
         <table className="w-full text-sm tabular-nums">
-          <thead><tr className="border-b border-white/10 text-xs text-slate-500"><th className={`${th} w-8 text-left`}>#</th><th className={`${th} text-left`}>Klub</th><th className={`${th} w-8 text-right`}>Z</th><th className={`${th} hidden w-8 text-right sm:table-cell`}>V</th><th className={`${th} hidden w-8 text-right sm:table-cell`}>R</th><th className={`${th} hidden w-8 text-right sm:table-cell`}>P</th><th className={`${th} w-16 text-right`}>Skóre</th><th className={`${th} w-10 text-right`}>B</th><th className={`${th} w-24 pl-3 text-right`}>Forma</th></tr></thead>
+          <thead><tr className="border-b border-white/10 text-xs text-slate-500"><th className={`${th} w-8 text-left`}>#</th><th className={`${th} text-left`}>Klub</th><th className={`${th} w-8 text-right`}>Z</th><th className={`${th} hidden w-8 text-right sm:table-cell`}>V</th><th className={`${th} hidden w-8 text-right sm:table-cell`}>R</th><th className={`${th} hidden w-8 text-right sm:table-cell`}>P</th><th className={`${th} hidden w-16 text-right sm:table-cell`}>Skóre</th><th className={`${th} w-10 text-right`}>B</th><th className={`${th} w-24 pl-3 text-right`}>Forma</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const c = CLUB_BY_ID[r.id]; const me = r.id === game.clubId;
               return (
                 <tr key={r.id} className={me ? 'fm-acc-soft' : 'border-b border-white/5'} style={me ? { boxShadow: 'inset 3px 0 0 var(--acc)' } : undefined}>
                   <td className="py-1 pl-1.5 text-xs text-slate-400">{r.pos}</td>
-                  <td className="max-w-0 py-1"><div className="flex items-center gap-2"><ClubBadge club={c} size={20} /><span className={`truncate ${me ? 'font-bold text-white' : 'text-slate-200'}`}>{c.name}</span></div></td>
+                  <td className="max-w-0 py-1"><div className="flex items-center gap-2"><ClubBadge club={c} size={20} /><span className={`truncate ${me ? 'font-bold text-white' : 'text-slate-200'}`}>{c.nick || c.name}</span></div></td>
                   <td className="py-1 text-right text-slate-400">{r.p}</td>
                   <td className="hidden py-1 text-right text-slate-400 sm:table-cell">{r.w}</td>
                   <td className="hidden py-1 text-right text-slate-400 sm:table-cell">{r.d}</td>
                   <td className="hidden py-1 text-right text-slate-400 sm:table-cell">{r.l}</td>
-                  <td className="whitespace-nowrap py-1 text-right text-slate-300">{r.gf}:{r.ga}</td>
+                  <td className="hidden whitespace-nowrap py-1 text-right text-slate-300 sm:table-cell">{r.gf}:{r.ga}</td>
                   <td className="fm-display py-1 text-right text-base font-bold text-white">{r.pts}</td>
                   <td className="py-1 pl-3"><div className="flex justify-end"><FormDots form={r.form} /></div></td>
                 </tr>
@@ -12125,8 +12127,9 @@ function InboxScreen({ game, onLoanOffer, onLoanOutOffer, onRead, onOffer, onNeg
   return (
     <div className="grid grid-cols-1 gap-3 lg:h-full lg:grid-cols-12 lg:grid-rows-1">
       <section className={`${cardCls} flex min-h-0 min-w-0 flex-col p-3 lg:col-span-5 xl:col-span-4`}>
-        <div className="fm-scroll mb-2 flex gap-1 overflow-x-auto pb-1">
-          {INBOX_FILTERS.map((f) => <button key={f.value} type="button" onClick={() => setFilter(f.value)} className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold ${filter === f.value ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{f.label}{f.value === 'akce' && pending > 0 ? ` (${pending})` : ''}</button>)}
+        <div className="mb-2 flex flex-wrap gap-1 pb-1">
+          {INBOX_FILTERS.slice(0, 2).map((f) => <button key={f.value} type="button" onClick={() => setFilter(f.value)} className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold ${filter === f.value ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{f.label}{f.value === 'akce' && pending > 0 ? ` (${pending})` : ''}</button>)}
+          <select aria-label="Druh zpráv" value={INBOX_FILTERS.slice(2).some((f) => f.value === filter) ? filter : ''} onChange={(e) => setFilter(e.target.value || 'vse')} className="min-w-[8rem] flex-1 px-2 py-1 text-sm"><option value="">Všechny druhy</option>{INBOX_FILTERS.slice(2).map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}</select>
         </div>
         <div className="fm-scroll min-h-0 flex-1 overflow-y-auto pr-1" style={{ minHeight: 200 }}>
           {!list.length && <p className="py-8 text-center text-sm text-slate-500">Žádné zprávy v této kategorii.</p>}
@@ -12541,9 +12544,10 @@ function FormationEditor({ game, act, locked, selSlot, onSlotClick, byId, size, 
     const i = selSlot;
     act((g) => { moveSlot(g, i, p.x, p.y); });
   };
+  const kitK = size ? clamp(size.height / 430, 0.7, 1) : typeof window !== 'undefined' && window.innerWidth < 640 ? 0.88 : 1; // na nízkém okně menší dresy, ať se vejde celé hřiště
   const ZL = ['brankář', 'obrana', 'DZ', 'střed', 'OZ', 'útok'];
   return (
-    <div ref={ref} onPointerMove={move} onPointerUp={up} onClick={bgClick} role="presentation" className={`fm-pitch-ui relative shrink-0 touch-none select-none overflow-hidden ${size ? '' : 'aspect-[68/112] w-full max-w-lg sm:aspect-[68/92]'}`} style={size ? { width: size.width, height: size.height } : undefined}>
+    <div ref={ref} onPointerMove={move} onPointerUp={up} onClick={bgClick} role="presentation" className={`fm-pitch-ui relative shrink-0 select-none overflow-hidden ${size ? '' : 'aspect-[68/112] w-full max-w-lg sm:aspect-[68/92]'}`} style={size ? { width: size.width, height: size.height } : undefined}>
       <div className="pointer-events-none absolute inset-3 rounded-sm border-2 border-white/20" />
       <div className="pointer-events-none absolute left-3 right-3 top-1/2 border-t-2 border-white/20" />
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/20" />
@@ -12579,8 +12583,8 @@ function FormationEditor({ game, act, locked, selSlot, onSlotClick, byId, size, 
             onKeyDown={(e) => { if (e.key === 'Enter') onSlotClick(i); }}
             data-slot={i}
             aria-label={player ? `${ROLE_LABEL[role]}: ${player.name}` : `Prázdná pozice ${ROLE_LABEL[role]}`}
-            className={`absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center ${locked ? '' : i === 0 ? 'cursor-pointer' : 'cursor-grab'} ${active ? 'z-20 scale-110 cursor-grabbing' : selSlot === i ? 'z-10 scale-110' : ''}`}
-            style={{ left: `${pos.x}%`, top: `${pos.y}%`, width: 74, transition: active ? 'none' : 'left 120ms, top 120ms' }}
+            className={`absolute flex flex-col items-center ${locked ? '' : i === 0 ? 'cursor-pointer' : 'touch-none cursor-grab'} ${active ? 'z-20 cursor-grabbing' : selSlot === i ? 'z-10' : ''}`}
+            style={{ left: `${pos.x}%`, top: `${pos.y}%`, width: 74, transform: `translate(-50%,-50%) scale(${kitK * (active || selSlot === i ? 1.1 : 1)})`, transition: active ? 'none' : 'left 120ms, top 120ms' }}
           >
             <span className={`mb-0.5 rounded px-1 text-xs font-bold leading-4 ${kl ? 'text-slate-950' : 'bg-slate-950/80 text-emerald-200'}`} style={kl ? { background: kl.c } : undefined} title={player ? `${PK_LABEL[key]} – ${player.name}: ${kn >= 99.5 ? 'přirozená pozice' : `${kl.label.toLowerCase()} znalost (${Math.round(kn)} %)`}` : PK_LABEL[key]}>{key}</span>
             {player ? (
@@ -12848,7 +12852,7 @@ function SquadTactics({ game, act, locked, notify, view = 'tactics' }) {
                     <td className={`${tdCls} fm-display text-right text-lg font-bold tabular-nums ${ovrTone(p.ovr)}`}>{p.ovr}</td>
                     <td className={`${tdCls} whitespace-nowrap text-right text-xs tabular-nums text-fuchsia-300`}>{(() => { const [lo, hi] = paEstimate(p); return lo === hi ? lo : `${lo}–${hi}`; })()}</td>
                     <td className={tdCls}><FitnessCell value={p.fitness} /><SharpTag v={p.sh} /></td>
-                    <td className={`${tdCls} text-xs font-semibold ${mi.cls}`} title={moodReasons(game, p).map((r) => `${r.v > 0 ? '+' : r.v < 0 ? '−' : '·'} ${r.t}`).join('\n') || 'Bez zvláštních důvodů'}><span className="flex items-center gap-1.5">{mi.label} <span className="tabular-nums text-slate-500">{p.morale}</span></span><span className="mt-1 block h-1 w-14 overflow-hidden  bg-white/10"><span className="block h-full " style={{ width: `${p.morale}%`, background: p.morale >= 70 ? '#22c55e' : p.morale >= 50 ? '#f59e0b' : '#ef4444' }} /></span></td>
+                    <td className={`${tdCls} text-xs font-semibold ${mi.cls}`} title={moodReasons(game, p).map((r) => `${r.v > 0 ? '+' : r.v < 0 ? '−' : ''} ${r.t}`).join('\n') || 'Bez zvláštních důvodů'}><span className="flex items-center gap-1.5">{mi.label} <span className="tabular-nums text-slate-500">{p.morale}</span></span><span className="mt-1 block h-1 w-14 overflow-hidden  bg-white/10"><span className="block h-full " style={{ width: `${p.morale}%`, background: p.morale >= 70 ? '#22c55e' : p.morale >= 50 ? '#f59e0b' : '#ef4444' }} /></span></td>
                     <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{fmtMoney(p.wage)}</td>
                     <td className={tdCls}>
                       {si >= 0 ? <span className="whitespace-nowrap rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-xs font-bold text-emerald-300">Základ, {slots[si].pos}</span> : onBench ? <span className="whitespace-nowrap rounded-md bg-sky-500/15 px-1.5 py-0.5 text-xs font-bold text-sky-300">Lavička</span> : <span className="whitespace-nowrap text-xs text-slate-500">Mimo nominaci</span>}
@@ -12984,22 +12988,23 @@ function PlayerInfoPanel({ game, p, cmp, slotKey: sk, onProfile }) {
         </dl>
         <div className="mx-auto mt-2 h-44 w-52"><AttrRadar a={a} /></div>
       </div>
-      <div className="border-t border-white/10 p-3"><button type="button" onClick={() => onProfile(p.id)} className={`${btnGhost} w-full`}><Info className="h-4 w-4" />Celý profil hráče</button></div>
+      {onProfile && <div className="border-t border-white/10 p-3"><button type="button" onClick={() => onProfile(p.id)} className={`${btnGhost} w-full`}><Info className="h-4 w-4" />Celý profil hráče</button></div>}
     </section>
   );
 }
-function BenchCard({ p, club, onBench, selected, locked, dragging, onDown, onClick, onToggleBench }) {
+function BenchCard({ p, club, onBench, selected, locked, dragging, onDown, onClick, onToggleBench, extra }) {
   const avail = isAvailable(p); const f = Math.round(p.fitness);
   return (
     <div role="button" tabIndex={0} data-player={p.id} onPointerDown={onDown} onClick={onClick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }} aria-pressed={selected} aria-label={`${p.name}, ${POS_LABEL[p.pos]}, CA ${p.ovr}`}
       className={`fm-bcard ${selected ? 'fm-bcard-on' : ''} ${dragging ? 'opacity-40' : ''} ${avail ? '' : 'opacity-60'} ${locked ? '' : 'cursor-grab'}`}>
       <div className="flex items-start justify-between gap-1">
-        <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: p.morale >= 55 ? '#34d399' : p.morale >= 35 ? '#fbbf24' : '#f43f5e' }} /><span className="text-xs font-bold text-sky-300">{natKey(p)}</span>{p.injury > 0 && <HeartPulse className="h-3.5 w-3.5 text-rose-400" />}{p.suspended > 0 && <Ban className="h-3.5 w-3.5 text-amber-400" />}</span>
+        <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: p.morale >= 55 ? '#34d399' : p.morale >= 35 ? '#fbbf24' : '#f43f5e' }} /><span className="bg-sky-400/20 px-1.5 text-sm font-bold leading-5 text-sky-200">{natKey(p)}</span>{p.injury > 0 && <HeartPulse className="h-3.5 w-3.5 text-rose-400" />}{p.suspended > 0 && <Ban className="h-3.5 w-3.5 text-amber-400" />}</span>
         <span data-handle className="fm-display text-2xl font-bold leading-none text-white">{p.ovr}</span>
       </div>
       <div className="mt-1 flex items-end gap-2"><PlayerAvatar p={p} club={club} size={40} /><span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{surname(p.name)}</span></div>
       <span className="mt-1.5 block h-1 bg-white/10"><i className="block h-full" style={{ width: `${clamp(f, 0, 100)}%`, background: fitHex(f) }} /></span>
-      <button type="button" disabled={locked || (!onBench && !avail)} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onToggleBench(); }} className="fm-bcard-x" title={onBench ? 'Stáhnout z lavičky' : 'Posadit na lavičku'} aria-label={onBench ? `Stáhnout ${p.name} z lavičky` : `Posadit ${p.name} na lavičku`}>{onBench ? <UserMinus className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}</button>
+      {extra}
+      {onToggleBench && <button type="button" disabled={locked || (!onBench && !avail)} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onToggleBench(); }} className="fm-bcard-x" title={onBench ? 'Stáhnout z lavičky' : 'Posadit na lavičku'} aria-label={onBench ? `Stáhnout ${p.name} z lavičky` : `Posadit ${p.name} na lavičku`}>{onBench ? <UserMinus className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}</button>}
     </div>
   );
 }
@@ -13199,7 +13204,7 @@ function TacticsScreen({ game, act, locked, notify }) {
   const restOrd = game.restOrder || [];
   const ordIx = (id) => { const i = restOrd.indexOf(id); return i < 0 ? 1e6 : i; };
   const rest = squad.filter((p) => !game.lineup.includes(p.id) && !game.bench.includes(p.id)).sort((a, b) => (ordIx(a.id) - ordIx(b.id)) || (isAvailable(b) - isAvailable(a)) || POS_ORDER[a.pos] - POS_ORDER[b.pos] || b.ovr - a.ovr);
-  const size = box && box.lg && box.h > 160 && box.w > 120 ? { width: Math.floor(Math.min(box.w, box.h * 0.9)), height: Math.floor(Math.min(box.h, box.w / 0.45)) } : null;
+  const size = box && box.lg && box.h > 160 && box.w > 120 ? { width: Math.floor(Math.min(box.w, box.h * 1.15)), height: Math.floor(Math.min(box.h, box.w / 0.45)) } : null;
   const slotBase = (i) => { const s = slots[i]; return i === 0 ? 'BR' : roleBase(s.role || roleOf(s.x, s.y), s.y); };
 
   const place = (slotIdx, pid) => {
@@ -13349,8 +13354,8 @@ function TacticsScreen({ game, act, locked, notify }) {
           </div>
         ) : (
           <div className="fm-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:flex-row lg:overflow-hidden" data-lineup-layout>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div ref={pitchRef} className="flex flex-1 items-start justify-center sm:min-h-[540px]">
+        <div className="fm-scroll flex min-h-0 min-w-0 flex-1 flex-col lg:overflow-y-auto lg:overflow-x-hidden">
+        <div ref={pitchRef} className="flex flex-1 items-start justify-center lg:min-h-[300px]">
           <FormationEditor game={game} act={act} locked={locked} selSlot={selSlot} onSlotClick={(i) => { if (game.lineup[i]) setFocusId(game.lineup[i]); onSlotClick(i); }} byId={byId} size={size} dropSlot={drag && drag.over && drag.over.slot !== undefined ? drag.over.slot : null} />
         </div>
         <div className="mt-2 shrink-0 space-y-1.5">
@@ -13648,25 +13653,9 @@ function facrStatsOf(name, clubId) {
 }
 
 /* Karta hráče ve stylu kariéry: pětiúhelník schopností a barevné pruhy podle síly hráče */
-const RADAR_AX = [['Rychlost', (a) => a.pac], ['Zakončení', (a) => a.fin], ['Přihrávky', (a) => a.pas], ['Fyzička', (a) => (a.str + a.sta) / 2], ['Technika', (a) => (a.dri + a.fir) / 2]];
 function AttrMini({ v, ovr }) {
   const c = v >= ovr + 6 ? '#34d399' : v >= ovr - 6 ? '#fbbf24' : '#f43f5e';
   return <span aria-hidden="true" className="mt-0.5 block h-1 bg-white/10"><i className="block h-full" style={{ width: `${clamp(v, 2, 100)}%`, background: c }} /></span>;
-}
-function PlayerRadar({ a, p }) {
-  const R = 52; const cx = 80; const cy = 68;
-  const pt = (i, r) => { const ang = -Math.PI / 2 + (i * 2 * Math.PI) / 5; return [cx + Math.cos(ang) * r, cy + Math.sin(ang) * r]; };
-  const vals = RADAR_AX.map(([, f]) => clamp(f(a) || 0, 0, 100));
-  const poly = (r) => RADAR_AX.map((_, i) => pt(i, typeof r === 'function' ? r(i) : r).join(',')).join(' ');
-  const bars = RADAR_AX.map(([l], i) => [l, Math.round(vals[i] / 2)]);
-  return (
-    <div className="fm-card-hero flex flex-wrap items-center gap-4 p-3">
-      <div className="relative text-center"><div className="text-xs font-semibold uppercase tracking-wider text-white/70">CA</div><div className="fm-big-num text-white">{p.ovr}</div><div className="mt-1 text-xs font-semibold uppercase tracking-wider text-white/70">{POS_LABEL[p.pos]}</div></div>
-      <dl className="relative grid min-w-[140px] flex-1 gap-1">
-        {bars.map(([l, v]) => <div key={l} className="grid grid-cols-[1fr_28px_70px] items-center gap-2 text-sm"><dt className="text-slate-200">{l}</dt><dd className="fm-display text-right text-lg font-bold">{v}</dd><span className="h-1.5 bg-white/10"><i className="block h-full" style={{ width: `${clamp(v * 2, 2, 100)}%`, background: v * 2 >= p.ovr + 6 ? '#34d399' : v * 2 >= p.ovr - 6 ? '#fbbf24' : '#f43f5e' }} /></span></div>)}
-      </dl>
-    </div>
-  );
 }
 function PlayerModal({ player, clubName, onClose, actions, game, act }) {
   const loc = findUserPlayer(game, player.id);
@@ -13726,7 +13715,7 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
 
   return (
     <div className="fixed inset-0 z-[60] flex cursor-default items-center justify-center bg-black/70 p-2 text-left text-sm font-normal normal-case tracking-normal text-slate-200 backdrop-blur-md" role="dialog" aria-modal="true" aria-label={`Profil hráče ${p.name}`} onClick={(e) => e.stopPropagation()} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="flex h-[84vh] w-[94vw] max-w-5xl flex-col overflow-hidden rounded-xl border border-white/10 shadow-2xl" style={{ background: 'var(--surf)' }}>
+      <div className="flex h-[92vh] w-[94vw] max-w-5xl flex-col overflow-hidden rounded-xl border border-white/10 shadow-2xl" style={{ background: 'var(--surf)' }}>
         <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
           {club && <ClubBadge club={club} size="sm" />}
           <div className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-200">{where}</div>
@@ -13735,9 +13724,9 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
         </header>
         <div ref={bodyRef} className="fm-scroll min-h-0 flex-1 overflow-y-auto p-3 lg:overflow-hidden">
           <div className="grid grid-cols-1 gap-3 lg:h-full lg:grid-cols-12">
-            <section className={`fm-scroll flex min-h-0 flex-col ${colGap} lg:col-span-3 lg:overflow-y-auto`}>
-              {cmp ? (
-                <div className={`${panel} flex items-center gap-2.5`}>
+            <section className={`fm-scroll contents min-h-0 flex-col ${colGap} lg:col-span-3 lg:flex lg:overflow-y-auto`}>
+              {cmp || !(bodyBox && bodyBox.lg) ? (
+                <div className={`${panel} order-first flex items-center gap-2.5 lg:order-none`}>
                   <div className="shrink-0"><PlayerAvatar p={p} club={club} size={56} /></div>
                   <div className="min-w-0 flex-1">
                     <h2 className="fm-display text-lg font-bold leading-tight text-white">{p.name}</h2>
@@ -13770,7 +13759,7 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
                 <div>
                   <div className="flex items-center justify-between text-xs"><span className="text-slate-400">Morálka</span><span className={`flex items-center gap-1 font-bold ${mi.cls}`}><MoraleIcon v={p.morale ?? 60} />{mi.label} <span className="tabular-nums text-slate-400">{p.morale ?? 60}</span></span></div>
                   <div className="mt-1 h-1.5 overflow-hidden  bg-white/10"><div className="h-full " style={{ width: `${p.morale ?? 60}%`, background: (p.morale ?? 60) >= 70 ? '#22c55e' : (p.morale ?? 60) >= 50 ? '#f59e0b' : '#ef4444' }} /></div>
-                  {!youth && game && (() => { const rs = moodReasons(game, p); return rs.length ? <ul className="mt-1.5 space-y-0.5 text-[11px]" data-mood="">{rs.slice(0, 4).map((r) => <li key={r.t} className={r.v > 0 ? 'text-emerald-300' : r.v < 0 ? 'text-rose-300' : 'text-slate-400'}>{r.v > 0 ? '+' : r.v < 0 ? '−' : '·'} {r.t}</li>)}</ul> : null; })()}
+                  {!youth && game && (() => { const rs = moodReasons(game, p); return rs.length ? <ul className="mt-1.5 space-y-0.5 text-[11px]" data-mood="">{rs.slice(0, 4).map((r) => <li key={r.t} className={r.v > 0 ? 'text-emerald-300' : r.v < 0 ? 'text-rose-300' : 'text-slate-400'}>{r.v > 0 ? '+' : r.v < 0 ? '−' : ''} {r.t}</li>)}</ul> : null; })()}
                 </div>
                 {!youth && p.sh !== undefined && <div className="flex items-center justify-between text-xs"><span className="text-slate-400">Zápasová kondice</span><b className="tabular-nums text-slate-100">{Math.round(p.sh)} %</b></div>}
                 {p.injury > 0 && <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-300"><HeartPulse className="h-3.5 w-3.5" />Zraněn {typeof injLabel === 'function' ? injLabel(p) : ''}</div>}
@@ -13782,8 +13771,31 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
               </div>
             </section>
 
-            <section className="flex min-h-0 flex-col gap-3 lg:col-span-6">
-              <PlayerRadar a={a} p={p} />
+            <section className="fm-scroll order-first flex min-h-0 flex-col gap-3 lg:order-none lg:col-span-6 lg:overflow-y-auto">
+              <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className={`${panel} flex flex-col`}>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Pozice</h3>
+                    <span className="text-[11px] text-slate-500" title="Všestrannost – jak dobře hráč zvládá cizí pozice a jak rychle se je učí (0–50)">Všestrannost <b className="tabular-nums text-slate-200">{attr50(vsOf(p))}</b></span>
+                  </div>
+                  <PosKnowMap p={p} target={own && p.rt ? p.rt.to : null} onPick={own && p.pos !== 'BR' ? (k) => setRtDlg(k) : null} height={cmp ? 168 : 200} />
+                  <p className="mt-1 text-[11px] text-slate-400">Přirozená: <b className="text-slate-200">{PK_LABEL[natKey(p)]}</b>, {p.ft === 'L' ? 'levák' : p.ft === 'O' ? 'obounohý' : 'pravák'}</p>
+                  {own ? <div className="mt-1.5"><RetrainBox game={game} act={act} p={p} youth={youth} onMore={p.pos !== 'BR' ? () => setRtDlg(p.rt ? p.rt.to : '') : null} /></div> : <PosLegend className="mt-1.5" />}
+                </div>
+                <div className={`${panel} flex min-h-0 flex-col`}>
+                  <h3 className={h3}>Profil schopností</h3>
+                  <div className="h-48 min-h-0 flex-1 lg:h-auto"><AttrRadar a={a} /></div>
+                  {(() => {
+                    const sorted = ATTR_KEYS.map((k) => [k, attr50(a[k])]).sort((x, y) => y[1] - x[1]);
+                    return (
+                      <div className="mt-1 space-y-1 text-xs">
+                        <div className="flex flex-wrap items-center gap-1"><span className="mr-0.5 font-semibold text-emerald-300">Silné:</span>{sorted.slice(0, 3).map(([k, v]) => <span key={k} className="rounded bg-emerald-500/10 px-1 text-emerald-200">{ATTR_LABEL[k]} {v}</span>)}</div>
+                        <div className="flex flex-wrap items-center gap-1"><span className="mr-0.5 font-semibold text-rose-300">Slabé:</span>{sorted.slice(-2).reverse().map(([k, v]) => <span key={k} className="rounded bg-rose-500/10 px-1 text-rose-200">{ATTR_LABEL[k]} {v}</span>)}</div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
               <div className={panel}>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Atributy</h3>
@@ -13808,30 +13820,6 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
                       </table>
                     </div>
                   ))}
-                </div>
-              </div>
-              <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className={`${panel} flex min-h-0 flex-col`}>
-                  <h3 className={h3}>Profil schopností</h3>
-                  <div className="h-48 min-h-0 flex-1 lg:h-auto"><AttrRadar a={a} /></div>
-                  {(() => {
-                    const sorted = ATTR_KEYS.map((k) => [k, attr50(a[k])]).sort((x, y) => y[1] - x[1]);
-                    return (
-                      <div className="mt-1 space-y-1 text-xs">
-                        <div className="flex flex-wrap items-center gap-1"><span className="mr-0.5 font-semibold text-emerald-300">Silné:</span>{sorted.slice(0, 3).map(([k, v]) => <span key={k} className="rounded bg-emerald-500/10 px-1 text-emerald-200">{ATTR_LABEL[k]} {v}</span>)}</div>
-                        <div className="flex flex-wrap items-center gap-1"><span className="mr-0.5 font-semibold text-rose-300">Slabé:</span>{sorted.slice(-2).reverse().map(([k, v]) => <span key={k} className="rounded bg-rose-500/10 px-1 text-rose-200">{ATTR_LABEL[k]} {v}</span>)}</div>
-                      </div>
-                    );
-                  })()}
-                </div>
-                <div className={`${panel} fm-scroll flex min-h-0 flex-col overflow-y-auto`}>
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Pozice</h3>
-                    <span className="text-[11px] text-slate-500" title="Všestrannost – jak dobře hráč zvládá cizí pozice a jak rychle se je učí (0–50)">Všestrannost <b className="tabular-nums text-slate-200">{attr50(vsOf(p))}</b></span>
-                  </div>
-                  <PosKnowMap p={p} target={own && p.rt ? p.rt.to : null} onPick={own && p.pos !== 'BR' ? (k) => setRtDlg(k) : null} height={cmp ? 128 : 150} />
-                  <p className="mt-1 text-[11px] text-slate-400">Přirozená: <b className="text-slate-200">{PK_LABEL[natKey(p)]}</b>, {p.ft === 'L' ? 'levák' : p.ft === 'O' ? 'obounohý' : 'pravák'}{own && p.pos !== 'BR' ? ', klikni na pozici pro přeučení' : ''}</p>
-                  {own ? <div className="mt-1.5"><RetrainBox game={game} act={act} p={p} youth={youth} onMore={p.pos !== 'BR' ? () => setRtDlg(p.rt ? p.rt.to : '') : null} /></div> : <PosLegend className="mt-1.5" />}
                 </div>
               </div>
             </section>
@@ -13879,7 +13867,7 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
               {own && (
                 <div className={`${panel} ${cmp ? 'space-y-1.5' : 'space-y-2'}`}>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Akce</h3>
-                  <div className="grid grid-cols-4 gap-1" role="group" aria-label="Přeřadit hráče">
+                  <div className="grid grid-cols-2 gap-1" role="group" aria-label="Přeřadit hráče">
                     {QUICK.map(([k, l]) => {
                       const why = quickWhy(k); const here = loc.where === k;
                       return <button key={k} type="button" disabled={!!why} aria-pressed={here} title={why || `Přeřadit do: ${l}`} aria-label={`Přeřadit do: ${l}`} onClick={() => run((g) => movePlayerTo(g, p.id, k))} className={`truncate rounded-md px-1 py-1 text-xs font-bold transition-colors disabled:cursor-not-allowed ${here ? 'fm-acc-bg' : why ? 'bg-white/5 text-slate-500' : 'bg-sky-500/15 text-sky-100 ring-1 ring-sky-500/30 hover:bg-sky-500/25'}`}>{l}</button>;
@@ -14037,7 +14025,7 @@ function TrainWeekPlan({ game, act }) {
           const match = !!(ev && ev.date === iso);
           const eve = !!(ev && ev.date && daysBetween(iso, ev.date) === 1);
           return (
-            <button key={i} type="button" onClick={() => act((g) => setTrainDay(g, i, (v + 1) % 3))} aria-label={`${TRAIN_DAYS_FULL[i]}: ${label(v)}${match ? ', zápas' : ''}`} title={match ? 'V tento den hrajeme zápas, trénink odpadá.' : 'Klikni: volno → trénink → dvoufázový trénink'} className={`flex flex-col items-center rounded-lg border px-1 py-1.5 text-center transition-colors ${match ? 'border-amber-400/40 bg-amber-500/10' : v ? 'fm-acc-soft border-white/25' : 'border-white/10 bg-black/20 hover:bg-white/5'}`}>
+            <button key={i} type="button" onClick={() => act((g) => setTrainDay(g, i, (v + 1) % 3))} aria-label={`${TRAIN_DAYS_FULL[i]}: ${label(v)}${match ? ', zápas' : ''}`} title={match ? 'V tento den hrajeme zápas, trénink odpadá.' : 'Klikni: volno → trénink → dvoufázový trénink'} className={`flex min-w-0 flex-col items-center rounded-lg border px-0 py-1.5 text-center transition-colors ${match ? 'border-amber-400/40 bg-amber-500/10' : v ? 'fm-acc-soft border-white/25' : 'border-white/10 bg-black/20 hover:bg-white/5'}`}>
               <span className={`text-xs font-bold ${iso === game.date ? 'text-white underline' : 'text-slate-400'}`}>{TRAIN_DAYS[i]}</span>
               <span className={`mt-0.5 text-sm font-bold ${match ? 'text-amber-200' : v === 2 ? 'text-rose-200' : v ? 'text-white' : 'text-slate-500'}`}>{match ? 'Zápas' : label(v)}</span>
               {!match && eve && v > 0 && <span className="mt-0.5 text-[11px] leading-none text-amber-300">před zápasem</span>}
@@ -15321,7 +15309,7 @@ function PlayerEditForm({ game, act, notify, p, loc }) {
           <Swatches label="Pleť" colors={AV_SKIN_ALL} value={L.skin} onPick={(c) => setLook('skin', c)} size={20} />
           <span className={`${edLbl} mt-2`}>Účes</span>
           <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Účes">
-            {AV_STYLES.map(([k, lab]) => <button key={k} type="button" role="radio" aria-checked={L.style === k} onClick={() => setLook('style', k)} className={`truncate rounded-md px-1.5 py-1 text-xs font-semibold ${L.style === k ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{lab}</button>)}
+            {AV_STYLES.map(([k, lab]) => <button key={k} type="button" role="radio" aria-checked={L.style === k} onClick={() => setLook('style', k)} className={`rounded-md px-0.5 py-1 text-xs font-semibold ${L.style === k ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{lab}</button>)}
           </div>
           <span className={`${edLbl} mt-2`}>Barva vlasů</span>
           <Swatches label="Vlasy" colors={AV_HAIR_ALL} value={L.hair} onPick={(c) => setLook('hair', c)} size={20} />
@@ -15582,22 +15570,6 @@ function draw2D(ctx, canvas, st, now, m) {
     ctx.fillStyle = '#86efac'; ctx.textAlign = 'right'; ctx.fillText(`${m.minute}′`, F_X + 198, F_Y + 23.5);
     ctx.restore();
   }
-  if (st.overlay && now < st.overlay.until) {
-    const left = st.overlay.until - now;
-    ctx.globalAlpha = clamp(left / 300, 0, 1);
-    const os = Math.min(ui, 1.6);
-    ctx.save();
-    ctx.translate(CV_W / 2, CV_H / 2); ctx.scale(os, os); ctx.translate(-CV_W / 2, -CV_H / 2);
-    ctx.fillStyle = 'rgba(2,6,23,0.72)';
-    ctx.fillRect(CV_W / 2 - 300, CV_H / 2 - 62, 600, 124);
-    ctx.fillStyle = st.overlay.tone; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = 'bold 54px "Barlow Condensed", ui-sans-serif, system-ui, sans-serif';
-    ctx.fillText(st.overlay.text, CV_W / 2, CV_H / 2 - 16);
-    ctx.fillStyle = '#e2e8f0'; ctx.font = '600 20px ui-sans-serif, system-ui, sans-serif';
-    ctx.fillText(st.overlay.sub || '', CV_W / 2, CV_H / 2 + 32);
-    ctx.restore();
-    ctx.globalAlpha = 1;
-  }
 }
 
 // stav simulace (metry) → tvar, který kreslí draw2D (souřadnice 0–100, časy v ms)
@@ -15608,32 +15580,34 @@ function simTo2D(S, kits) {
   return {
     players, kits, noHud: true,
     ball: { x: B.x / 1.05 + 50, y: B.z / 0.68 + 50, z: B.y, owner: B.owner },
-    cards: (S.cards || []).map(ms), overlay: ms(S.overlay), netShake: ms(S.netShake),
+    cards: (S.cards || []).map(ms), netShake: ms(S.netShake),
   };
 }
 
-function MatchPitch2D({ match, running, speed, vmode, onPhaseDone, onAsk, onHud, frozen, slow }) {
+function MatchPitch2D({ match, running, speed, vmode, onPhaseDone, onAsk, onHud, onAnn, frozen, slow }) {
   const canvasRef = useRef(null);
   const matchRef = useRef(match);
   const ctlRef = useRef(null);
   matchRef.current = match;
   if (!ctlRef.current) ctlRef.current = {};
-  Object.assign(ctlRef.current, { running, speed, vmode, done: onPhaseDone, onAsk, onHud, frozen, slow });
+  Object.assign(ctlRef.current, { running, speed, vmode, done: onPhaseDone, onAsk, onHud, onAnn, frozen, slow });
   useEffect(() => {
     const sim = createPitchSim(match);
     const kits = kitColors(match.homeId, match.awayId);
     const ctx = canvasRef.current.getContext('2d');
-    let raf; let last = null; let lastM = null;
+    let raf; let last = null; let lastM = null; let lastOv = null;
     const loop = (rnow) => {
       const dt = last == null ? 0 : Math.min(0.1, (rnow - last) / 1000); last = rnow;
       const m = matchRef.current;
       if (m !== lastM) { sim.sync(m); lastM = m; }
       sim.step(dt, ctlRef.current);
       draw2D(ctx, canvasRef.current, simTo2D(sim.state, kits), sim.state.t * 1000, m);
+      const S = sim.state; const o = S.overlay && S.t < S.overlay.until ? S.overlay : null;
+      if (o !== lastOv) { lastOv = o; if (ctlRef.current.onAnn) ctlRef.current.onAnn(o); }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); if (ctlRef.current.onAnn) ctlRef.current.onAnn(null); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [match.homeId, match.awayId, match.fixtureId]);
   return (
@@ -15689,6 +15663,16 @@ const HUD_CSS = `
 .fm-glass{background:rgba(7,11,22,.66);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 8px 28px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1)}
 @keyframes fmCapIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .fm-cap{animation:fmCapIn .35s ease-out}
+@keyframes fmAnnIn{from{opacity:0;clip-path:polygon(0 0,0 0,0 100%,0 100%)}}
+.fm-ann{display:flex;align-items:stretch;max-width:100%;background:rgba(13,18,40,.94);color:#fff;--cut:14px;clip-path:polygon(var(--cut) 0,100% 0,calc(100% - var(--cut)) 100%,0 100%);animation:fmAnnIn .28s cubic-bezier(.2,.8,.2,1)}
+.fm-ann-slab{display:flex;align-items:center;justify-content:center;padding:0 22px 0 24px;clip-path:polygon(0 0,100% 0,calc(100% - var(--cut)) 100%,0 100%)}
+.fm-ann-body{display:flex;min-width:0;flex-direction:column;justify-content:center;padding:8px 18px 9px 10px}
+.fm-ann-body b{font:italic 800 30px/1 'Barlow Condensed','Barlow',sans-serif;letter-spacing:.01em}
+.fm-ann-body span{margin-top:3px;font-size:14px;font-weight:600;line-height:1.2;color:#cbd5e1}
+.fm-ann-score{display:flex;align-items:center;white-space:nowrap;background:#fff;color:#0d1228;padding:0 28px 0 24px;font:800 34px/1 'Barlow Condensed','Barlow',sans-serif;clip-path:polygon(var(--cut) 0,100% 0,100% 100%,0 100%)}
+.fm-ann-goal{--cut:22px}.fm-ann-goal .fm-ann-slab{padding:14px 34px 14px 32px}.fm-ann-goal .fm-ann-body b{font-size:60px;line-height:.9}.fm-ann-goal .fm-ann-body span{font-size:17px;color:#fff}.fm-ann-goal .fm-ann-score{padding:0 40px 0 34px;font-size:56px}
+@media (max-width:639px){.fm-ann-slab{padding:0 18px 0 20px}.fm-ann-goal .fm-ann-slab{padding:10px 24px 10px 20px}.fm-ann-goal .fm-ann-body{padding:8px 8px 9px 2px}.fm-ann-goal .fm-ann-body b{font-size:38px}.fm-ann-goal .fm-ann-body span{font-size:14px}.fm-ann-goal .fm-ann-score{padding:0 26px 0 24px;font-size:36px}}
+@media (prefers-reduced-motion:reduce){.fm-ann,.fm-cap{animation:none}}
 .fm-hud-scroll{scrollbar-width:none}.fm-hud-scroll::-webkit-scrollbar{display:none}
 `;
 
@@ -15772,6 +15756,25 @@ function StatsWidget({ match, open, setOpen }) {
   );
 }
 
+const ANN_ICON = [[/FAUL/, AlertTriangle], [/PENALTA|KOP/, Target], [/ROH|OFSAJD/, Flag], [/STŘÍDÁNÍ/, Repeat], [/ZRANĚNÍ/, HeartPulse], [/PROTIÚTOK/, FastForward], [/ZISK/, Activity]];
+// oznámení přes hřiště: gól v barvách klubu se skóre, ostatní události menší páska
+function MatchBanner({ ann, match }) {
+  if (!ann) return null;
+  const T = ann.team ? match.teams[ann.team] : null; const club = T && CLUB_BY_ID[T.clubId];
+  const [, who, score] = /^(?:(.*), )?(\d+:\d+)$/.exec(ann.sub || '') || [null, ann.sub, null];
+  const slab = ann.goal && club ? kitColors(match.homeId, match.awayId)[ann.team][0] : ann.tone || '#e2e8f0';
+  const Icon = (ANN_ICON.find(([re]) => re.test(ann.text)) || [null, Timer])[1];
+  return (
+    <div className="absolute inset-x-2 top-[22%] z-10 flex justify-center sm:top-[21%]">
+      <div key={`${ann.text}${ann.until}`} className={`fm-ann ${ann.goal ? 'fm-ann-goal' : ''}`} role="status" data-ann={ann.text}>
+        <span className="fm-ann-slab" style={{ background: slab, color: lumOf(slab) > 150 ? '#0f172a' : '#f8fafc' }}>{club && ann.goal ? <ClubBadge club={club} size={52} /> : <Icon className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />}</span>
+        <span className="fm-ann-body"><b>{ann.text}</b>{(who || (ann.goal && T)) && <span>{who || T.nick}</span>}</span>
+        {score ? <span className="fm-ann-score">{score.replace(':', '–')}</span> : club ? <span className="flex items-center pr-5"><ClubBadge club={club} size={30} /></span> : null}
+      </div>
+    </div>
+  );
+}
+
 function TvCaption({ cap }) {
   if (!cap) return null;
   const st = EVENT_STYLE[cap.kind] || EVENT_STYLE.play;
@@ -15779,10 +15782,12 @@ function TvCaption({ cap }) {
   const goal = cap.kind === 'goal';
   return (
     <div className="flex justify-center px-2">
-      <div key={cap.id} className={`fm-cap fm-glass pointer-events-auto flex max-w-2xl items-start gap-2 rounded-lg px-3 py-1.5 text-xs sm:text-sm ${goal ? 'ring-1 ring-emerald-400/60' : ''}`} role="status" aria-live="polite">
-        <span className="fm-display shrink-0 font-bold tabular-nums text-emerald-300">{evClock(cap)}</span>
-        {st.card ? <span className={`mt-0.5 inline-block h-3.5 w-2.5 shrink-0 rounded-sm ${st.card}`} /> : Icon ? <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${st.cls}`} /> : null}
-        <span className={`line-clamp-2 ${goal ? 'font-bold text-white' : 'text-slate-100'}`}>{cap.text}</span>
+      <div key={cap.id} className="fm-cap pointer-events-auto flex max-w-2xl items-stretch text-sm" role="status" aria-live="polite">
+        <span className="fm-acc-bg fm-display flex shrink-0 items-center px-2.5 text-base font-bold tabular-nums">{evClock(cap)}</span>
+        <span className="flex items-center gap-2 bg-[#0d1228]/90 px-3 py-1.5">
+          {st.card ? <span className={`inline-block h-4 w-3 shrink-0 ${st.card}`} /> : Icon ? <Icon className={`h-4 w-4 shrink-0 ${st.cls}`} /> : null}
+          <span className={goal ? 'font-bold text-white' : 'text-slate-100'}>{cap.text}</span>
+        </span>
       </div>
     </div>
   );
@@ -15802,7 +15807,6 @@ const mentalityLabel = (s) => (MENTALITY.find((x) => x.id === s) || MENTALITY[1]
 const TEMPO_OPTS = [{ id: 'slow', label: 'Pomalé', tempo: 30 }, { id: 'norm', label: 'Normální', tempo: 50 }, { id: 'fast', label: 'Rychlé', tempo: 75 }];
 const PRESS_OPTS = [{ id: 'low', label: 'Nízko', press: 25, line: 35 }, { id: 'mid', label: 'Středně', press: 50, line: 50 }, { id: 'high', label: 'Vysoko', press: 80, line: 68 }];
 const nearestOpt = (opts, key, v) => opts.reduce((b, o) => (Math.abs(o[key] - v) < Math.abs(b[key] - v) ? o : b));
-const TIRED_AT = 65;
 function suitOf(pos, slot) {
   const f = posFactor(pos, slot);
   if (f >= 1) return { f, pct: 100, label: 'Přirozená pozice', short: 'Přirozená', c: '#22c55e' };
@@ -15877,6 +15881,7 @@ function freeSlotsOf(d) {
 
 const TAC_CSS = `
 .fm-tpitch{aspect-ratio:68/92;width:100%;max-width:520px}
+@media (max-width:639px){.fm-tpitch{aspect-ratio:68/112;--tk:.88}}
 @media (min-width:1024px){.fm-tpitch{max-width:none}}
 @keyframes fmTacIn{from{opacity:0}to{opacity:1}}
 .fm-tac-in{animation:fmTacIn .18s ease-out}
@@ -15893,21 +15898,9 @@ function ShirtIcon({ kit, num, size = 30 }) {
   );
 }
 
-function ShirtRing({ fit, kit, num }) {
-  const v = clamp(fit, 0, 100);
-  return (
-    <span className="relative grid h-[48px] w-[48px] place-items-center rounded-full bg-slate-950/70">
-      <svg width="48" height="48" viewBox="0 0 48 48" className="absolute inset-0" aria-hidden="true">
-        <circle cx="24" cy="24" r="21" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="3.2" />
-        <circle cx="24" cy="24" r="21" fill="none" stroke={fitHex(v)} strokeWidth="3.2" strokeLinecap="round" pathLength="100" strokeDasharray={`${v} 100`} transform="rotate(-90 24 24)" />
-      </svg>
-      <ShirtIcon kit={kit} num={num} size={32} />
-    </span>
-  );
-}
-
 function PitchToken({ e, kit, isIn, selected, target, dragging, onDown, onClick }) {
   const suit = suitFor(e);
+  const eff = Math.round(effRating(e, e.slot)); const dl = eff - e.ovr;
   const r = ratingOf(e);
   const fit = Math.round(e.fitness);
   return (
@@ -15921,21 +15914,23 @@ function PitchToken({ e, kit, isIn, selected, target, dragging, onDown, onClick 
       aria-label={`${e.name}, ${ROLE_LABEL[e.role] || e.slot}, kondice ${fit} %, hodnocení ${r.toFixed(1)}, ${suit.label}`}
       aria-pressed={selected}
       className={`absolute flex w-[74px] -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none select-none flex-col items-center outline-none transition-[left,top] duration-300 focus-visible:z-20 ${selected ? 'z-20' : 'z-[1]'} ${dragging ? 'opacity-35' : ''}`}
-      style={{ left: `${e.sx}%`, top: `${e.sy}%` }}
+      style={{ left: `${e.sx}%`, top: `${e.sy}%`, scale: 'var(--tk, 1)' }}
     >
-      <span className={`relative rounded-full transition-shadow ${selected ? 'shadow-[0_0_0_3px_#fff,0_0_18px_rgba(255,255,255,.55)]' : target ? 'shadow-[0_0_0_3px_#34d399,0_0_16px_rgba(52,211,153,.6)]' : 'shadow-lg'}`}>
-        <ShirtRing fit={e.fitness} kit={kit} num={e.num || '–'} />
-        <span className={`absolute -right-[18px] -top-0.5 rounded px-1 text-[11px] font-bold leading-4 tabular-nums shadow ${ratingTone(r)}`}>{r.toFixed(1)}</span>
-        {e.yellow > 0 && <span className="absolute -left-1 top-0 h-3.5 w-2.5 rounded-[2px] bg-yellow-400 shadow ring-1 ring-black/40" title="Žlutá karta" />}
-        {e.injured && <HeartPulse className="absolute -left-2 bottom-0 h-4 w-4 rounded-full bg-slate-950 p-0.5 text-rose-400" />}
-        {isIn && <span className="absolute -bottom-0.5 -right-1.5 grid h-4 w-4 place-items-center rounded-full bg-emerald-500 text-slate-950 shadow" title="Naplánovaný příchod"><ArrowUp className="h-3 w-3" /></span>}
+      <span className="mb-0.5 flex items-center gap-1">
+        <span className="px-1 text-xs font-bold leading-4 text-slate-950" style={{ background: suit.c }} title={suit.label}>{suit.key || e.role || e.slot}</span>
+        <span className={`px-1 text-xs font-bold leading-4 tabular-nums ${ratingTone(r)}`} title="Hodnocení v zápase">{r.toFixed(1)}</span>
       </span>
-      <span className="mt-0.5 w-full overflow-hidden rounded-md bg-slate-950/85 px-1 pb-0.5 pt-0.5 text-center shadow" style={{ boxShadow: `inset 0 -2px 0 ${suit.c}` }}>
-        <span className="block truncate text-[11px] font-bold leading-tight text-white">{surname(e.name)}</span>
-        <span className="flex items-center justify-center gap-1 text-[10px] font-bold leading-tight">
-          <span style={{ color: suit.c }} title={suit.label}>{suit.key || e.role || e.slot}</span>
-          <span className="tabular-nums" style={{ color: fitHex(e.fitness) }}>{fit}%</span>
-        </span>
+      <span className={`fm-kit-wrap relative ${selected || target ? 'fm-kit-sel' : ''}`}>
+        <KitMark club={{ color: kit[0], color2: kit[1] }} />
+        <span className="fm-kit-ovr">{eff}</span>
+        {dl !== 0 && <span className={`fm-kit-dl ${dl > 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{dl > 0 ? '+' : '−'}{Math.abs(dl)}</span>}
+        {e.yellow > 0 && <span className="absolute left-0 top-0 h-3.5 w-2.5 bg-yellow-400 ring-1 ring-black/40" title="Žlutá karta" />}
+        {e.injured && <HeartPulse className="absolute -left-1 bottom-0 h-4 w-4 bg-slate-950 p-0.5 text-rose-400" />}
+        {isIn && <span className="absolute -left-1 bottom-0 grid h-4 w-4 place-items-center bg-emerald-500 text-slate-950" title="Naplánovaný příchod"><ArrowUp className="h-3 w-3" /></span>}
+      </span>
+      <span className={`fm-kit-name ${selected ? 'fm-kit-name-on' : ''}`}>
+        <span className="block truncate">{surname(e.name)}</span>
+        <span className="flex items-center gap-1 text-[11px]"><span className="h-[3px] flex-1 bg-white/15"><i className="block h-full" style={{ width: `${clamp(fit, 0, 100)}%`, background: fitHex(fit) }} /></span><span className="tabular-nums" style={selected ? undefined : { color: fitHex(fit) }}>{fit} %</span></span>
       </span>
     </div>
   );
@@ -15944,14 +15939,14 @@ function PitchToken({ e, kit, isIn, selected, target, dragging, onDown, onClick 
 function TacticalPitch({ d, kitOf, sel, over, dragKey, isIn, freeSlots, onDown, onClick, size }) {
   const gx = over && over.startsWith('grass:') ? grassSlot(over) : null;
   return (
-    <div className="fm-pitch fm-tpitch relative shrink-0 select-none overflow-hidden rounded-xl shadow-inner ring-1 ring-emerald-950" style={size || undefined} onClick={(ev) => { if (!sel || !sel.startsWith('pitch:') || (ev.target.closest && ev.target.closest('[data-drop]'))) return; const k = grassKeyAt(ev.target, ev.clientX, ev.clientY); if (k) onClick(k); }}>
+    <div className="fm-pitch-ui fm-tpitch relative shrink-0 select-none overflow-hidden" style={size ? { ...size, '--tk': clamp(size.height / 490, 0.68, 1) } : undefined} onClick={(ev) => { if (!sel || !sel.startsWith('pitch:') || (ev.target.closest && ev.target.closest('[data-drop]'))) return; const k = grassKeyAt(ev.target, ev.clientX, ev.clientY); if (k) onClick(k); }}>
       {gx && <div className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2  border-2 border-dashed border-emerald-300 bg-emerald-400/20 px-2 py-3 text-[11px] font-bold text-emerald-100" style={{ left: `${gx.x}%`, top: `${gx.y}%` }}>{ROLE_LABEL[gx.role] || gx.role}</div>}
       <div className="pointer-events-none absolute inset-3 rounded-sm border-2 border-white/25" />
       <div className="pointer-events-none absolute left-3 right-3 top-1/2 border-t-2 border-white/25" />
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-[18%] w-[26%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/25" />
       <div className="pointer-events-none absolute left-1/2 top-3 h-[13%] w-1/2 -translate-x-1/2 border-2 border-t-0 border-white/25" />
       <div className="pointer-events-none absolute bottom-3 left-1/2 h-[13%] w-1/2 -translate-x-1/2 border-2 border-b-0 border-white/25" />
-      <div className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded bg-black/25 px-2 text-[10px] font-bold uppercase tracking-widest text-white/55">▲ Směr útoku</div>
+      <div className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 px-2 text-xs font-semibold uppercase tracking-wide text-white/30">▲ Směr útoku</div>
       {freeSlots.map((s, i) => (
         <div key={`f${i}`} data-drop={`slot:${i}`} className={`absolute grid h-12 w-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-dashed text-[11px] font-bold ${over === `slot:${i}` ? 'border-emerald-300 bg-emerald-400/25 text-white' : 'border-white/50 bg-black/20 text-white/70'}`} style={{ left: `${s.x}%`, top: `${s.y}%` }} title={`Volná pozice: ${ROLE_LABEL[s.role] || s.role}`}>{s.role}</div>
       ))}
@@ -15991,6 +15986,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
   const [d, setD] = useState(() => makeDraft(U));
   const [sel, setSel] = useState(preset ? `pitch:${preset}` : null);
   const [rtDlg, setRtDlg] = useState(null);
+  const [focus, setFocus] = useState(preset || null); const [hover, setHover] = useState(null);
   const [drag, setDrag] = useState(null);
   const [msg, setMsg] = useState(null);
   const justDragged = useRef(false);
@@ -16012,7 +16008,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const pitchSize = box && box.lg && box.h > 200 ? { width: Math.floor(Math.min(box.w, (box.h * 68) / 92)), height: Math.floor(Math.min(box.h, (box.w * 92) / 68)) } : null;
+  const pitchSize = box && box.lg && box.h > 200 ? { width: Math.floor(Math.min(box.w, box.h * 1.15)), height: Math.floor(Math.min(box.h, (box.w * 92) / 68)) } : null;
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -16046,7 +16042,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
     setD(r.d);
     if (O && I) {
       const s = suitFor(I, O);
-      say(`Naplánované střídání – přichází ${surname(I.name)}, odchází ${surname(O.name)} (${ROLE_LABEL[O.role] || O.slot}: ${s.label.toLowerCase()}, ${s.pct} %).`, s.f >= 0.85 ? 'ok' : 'warn');
+      say(`Naplánované střídání – přichází ${surname(I.name)}, odchází ${surname(O.name)} (${ROLE_LABEL[O.role] || O.slot}: ${s.short.toLowerCase()}, ${s.pct} %).`, s.f >= 0.85 ? 'ok' : 'warn');
     }
   };
   const perform = (a, b) => {
@@ -16069,7 +16065,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
       if (g2.role === 'BR') return;
       setD(draftMove(d, ia, g2));
       const s2 = suitFor(P, { slot: g2.pos, role: g2.role, sy: g2.y });
-      say(`${surname(P.name)} se posouvá: ${(ROLE_LABEL[g2.role] || g2.role).toLowerCase()} (${s2.label.toLowerCase()}, ${s2.pct} %).`, s2.f >= 0.85 ? 'ok' : 'warn');
+      say(`${surname(P.name)} se posouvá: ${(ROLE_LABEL[g2.role] || g2.role).toLowerCase()} (${s2.short.toLowerCase()}, ${s2.pct} %).`, s2.f >= 0.85 ? 'ok' : 'warn');
       return;
     }
     if (ka === 'bench' && kb === 'slot') say('Náhradník musí vystřídat konkrétního hráče – přetáhni ho přímo na hráče na hřišti.');
@@ -16077,6 +16073,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
   const clickKey = (k) => {
     if (justDragged.current) return;
     const p = find(k);
+    if (p) setFocus(p.id);
     if (p && p.sentOff) { say(`${surname(p.name)} byl vyloučen a do hry už zasáhnout nemůže.`); return; }
     if (!sel) { setSel(k); return; }
     if (sel === k) { setSel(null); return; }
@@ -16173,33 +16170,11 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
 
   const formations = [...PRESET_KEYS, ...(FORMATIONS['vlastní'] ? ['vlastní'] : [])];
   if (!formations.includes(d.formation)) formations.push(d.formation);
-  const COLS = 'grid grid-cols-[30px_minmax(0,1fr)_36px_50px_38px_30px_16px] items-center gap-x-1.5 sm:grid-cols-[34px_minmax(0,1fr)_42px_112px_44px_38px_18px] sm:gap-x-2';
-  const onRows = [...d.onPitch].sort((a, b) => (a.sentOff - b.sentOff) || (b.sy - a.sy) || (a.sx - b.sx));
   const benchRows = [...d.bench].sort((a, b) => (benchOrder[a.id] ?? 99) - (benchOrder[b.id] ?? 99));
-  const head = (title, right) => (
-    <div className={`${COLS} sticky top-0 z-[2] border-b border-white/10 bg-slate-900/95 px-1.5 pb-1.5 pt-2 text-[10px] font-bold uppercase tracking-wide text-slate-400 backdrop-blur`}>
-      <span className="col-span-2 normal-case tracking-normal"><span className="text-sm font-bold text-white">{title}</span>{right}</span>
-      <span className="text-center">Poz.</span>
-      <span className="text-right sm:text-left">Kondice</span>
-      <span className="text-center">Hodn.</span>
-      <span className="text-center" title="Góly / asistence">G/A</span>
-      <span />
-    </div>
-  );
-  const fitCell = (e) => {
-    const f = Math.round(e.fitness);
-    return (
-      <span className="flex items-center gap-1.5">
-        <span className="hidden h-1.5 flex-1 overflow-hidden  bg-white/10 sm:block"><span className="block h-full " style={{ width: `${clamp(f, 0, 100)}%`, background: fitHex(f) }} /></span>
-        <span className="w-full text-right text-xs font-bold tabular-nums sm:w-9" style={{ color: fitHex(f) }}>{f} %</span>
-      </span>
-    );
-  };
-  const warnCell = (e) => (Math.round(e.fitness) < TIRED_AT && !e.sentOff
-    ? <span title="Únava pod 65 % – zvýšené riziko svalového zranění" aria-label="Zvýšené riziko svalového zranění" className={Math.round(e.fitness) < 55 ? 'text-rose-400' : 'text-amber-400'}><AlertTriangle className="h-4 w-4" /></span>
-    : <span />);
-  const rowCls = (k, e) => `${COLS} cursor-pointer select-none rounded-lg px-1.5 py-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sky-400 ${sel === k ? 'bg-sky-500/20 ring-1 ring-sky-400' : drag && drag.over === k ? 'bg-emerald-500/15 ring-1 ring-emerald-400' : 'hover:bg-white/[0.06]'} ${drag && drag.k === k ? 'opacity-40' : ''} ${e.sentOff ? 'cursor-not-allowed opacity-45' : ''}`;
-  const keyAct = (k) => (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); clickKey(k); } };
+  const anyP = (id) => id && (d.onPitch.find((e) => e.id === id) || d.bench.find((e) => e.id === id));
+  const focusP = anyP(focus) || d.onPitch.find((e) => !e.sentOff && e.slot !== 'BR') || null;
+  const cmpP = focusP && hover !== focusP.id ? anyP(hover) : null;
+  const onSel = selP && sel.startsWith('pitch:') && !selP.sentOff ? selP : null;
 
   return (
     <div className="fm-tac-in fixed inset-0 z-[70] flex flex-col bg-slate-950/45 text-slate-100 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Taktika a střídání">
@@ -16211,7 +16186,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
             <h2 className="fm-display text-lg font-bold leading-tight text-white sm:text-xl">Taktika a střídání</h2>
             <div className="flex items-center gap-1.5 text-xs text-slate-300">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-              {halftime ? 'Poločasová přestávka' : 'Zápas pozastaven'}, <b className="text-white">{H.short} {match.score.home}:{match.score.away} {A.short}</b>, {halftime ? 'poločas' : clockOf(match)}
+              <span>{halftime ? 'Poločasová přestávka' : 'Zápas pozastaven'}, <b className="text-white">{H.short} {match.score.home}:{match.score.away} {A.short}</b>, {halftime ? 'poločas' : clockOf(match)}</span>
             </div>
             <div className="text-xs text-slate-300" data-read title="Podle toho, co máš právě nastavené v tomhle okně. Čím líp soupeř naši hru zná, tím méně šancí nám dovolí.">Soupeř tuhle hru zná <b className={ri.cls}>{ri.label}</b></div>
           </div>
@@ -16249,7 +16224,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
       </div>
 
       <div ref={scrollRef} className="fm-scroll min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
-        <div className="mx-auto grid max-w-[1560px] gap-3 p-2.5 sm:p-4 lg:h-full lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
+        <div className="mx-auto grid max-w-[1560px] gap-3 p-2.5 sm:p-4 lg:h-full lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_350px_360px]">
           <section className="flex min-h-0 flex-col rounded-2xl bg-slate-900/80 p-2.5 ring-1 ring-white/10 sm:p-3">
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <label htmlFor="fm-tac-form" className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Rozestavení</label>
@@ -16265,57 +16240,19 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
             </div>
           </section>
 
-          <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-slate-900/80 ring-1 ring-white/10">
-            <div className="fm-scroll min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 sm:px-2.5" data-drop-zone="table">
-              {head(`Lavička náhradníků (${benchRows.length})`, <span className="ml-2 text-[11px] font-normal text-slate-400">{left > 0 ? `zbývá ${left} ${plural(left, 'střídání', 'střídání', 'střídání')}` : 'už nelze střídat'}</span>)}
-              <div className="space-y-0.5 py-1">
-                {!benchRows.length && <p className="px-2 py-3 text-xs text-slate-500">Na lavičce už nikdo není.</p>}
+          <section className="fm-scroll min-h-0 bg-slate-900/80 p-2.5 ring-1 ring-white/10 lg:overflow-y-auto" data-drop-zone="table">
+              <div className="mb-1.5 flex items-baseline justify-between"><h3 className="fm-display text-lg font-bold text-white">Náhradníci</h3><span className="text-xs text-slate-400">{left > 0 ? `zbývá ${left} ${plural(left, 'střídání', 'střídání', 'střídání')}` : 'už nelze střídat'}</span></div>
+              <div className={`grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 ${left <= 0 ? 'opacity-60' : ''}`} onMouseLeave={() => setHover(null)}>
+                {!benchRows.length && <p className="col-span-full py-3 text-xs text-slate-500">Na lavičce už nikdo není.</p>}
                 {benchRows.map((e) => {
-                  const k = `bench:${e.id}`;
+                  const k = `bench:${e.id}`; const su = onSel ? suitFor(e, onSel) : null;
+                  const also = PK_KEYS.filter((x) => x !== natKey(e) && knowOf(e, x) >= 60);
                   return (
-                    <div key={e.id} data-drop={k} role="button" tabIndex={0} aria-pressed={sel === k} onPointerDown={(ev) => startDrag(ev, k)} onClick={() => clickKey(k)} onKeyDown={keyAct(k)} className={`${rowCls(k, e)} ${left <= 0 ? 'opacity-60' : ''}`}>
-                      <span data-handle className="flex cursor-grab touch-none items-center justify-center" title="Přetáhni na hráče na hřišti"><GripVertical className="-ml-1 h-4 w-4 text-slate-500" /><ShirtIcon kit={benchKit(e)} num={e.num || '–'} size={22} /></span>
-                      <span className="min-w-0">
-                        <span className="block truncate font-semibold text-slate-100">{e.name}</span>
-                        {selP && sel.startsWith('pitch:') && !selP.sentOff
-                          ? (() => { const su = suitFor(e, selP); return <span className="block truncate text-[11px] font-semibold" style={{ color: su.c }}>za {surname(selP.name)}: {su.short} {su.pct} %</span>; })()
-                          : <span className="block truncate text-[11px] text-slate-400">CA {e.ovr}, {e.age} let</span>}
-                      </span>
-                      <span className={`justify-self-center rounded border px-1 text-[11px] font-bold ${POS_STYLE[e.pos]}`}>{e.pos}</span>
-                      {fitCell(e)}
-                      <span className="text-center text-xs text-slate-500">–</span>
-                      <span className="text-center text-xs text-slate-500">–</span>
-                      {warnCell(e)}
-                    </div>
-                  );
-                })}
-              </div>
-              {head(`Hráči na hřišti (${d.onPitch.filter((e) => !e.sentOff).length})`)}
-              <div className="space-y-0.5 py-1">
-                {onRows.map((e) => {
-                  const k = `pitch:${e.id}`;
-                  const suit = suitFor(e);
-                  const r = ratingOf(e);
-                  const sub = d.subs.find((s) => s.in === e.id);
-                  const O = sub ? d.outs.find((x) => x.id === sub.out) : null;
-                  return (
-                    <div key={e.id} data-drop={e.sentOff ? undefined : k} role="button" tabIndex={e.sentOff ? -1 : 0} aria-pressed={sel === k} onPointerDown={(ev) => startDrag(ev, k)} onClick={() => clickKey(k)} onKeyDown={keyAct(k)} className={rowCls(k, e)}>
-                      <span className="grid place-items-center"><ShirtIcon kit={kitOf(e)} num={e.num || '–'} size={28} /></span>
-                      <span className="min-w-0">
-                        <span className="flex items-center gap-1">
-                          <span className="truncate font-semibold text-white">{e.name}</span>
-                          {sub && <span className="flex shrink-0 items-center rounded bg-emerald-500/20 px-1 text-[10px] font-bold text-emerald-300" title={O ? `Naplánovaný příchod – odchází ${O.name}` : 'Naplánovaný příchod'}><ArrowUp className="h-3 w-3" />{O ? surname(O.name) : ''}</span>}
-                          {e.yellow > 0 && !e.sentOff && <span className="h-3.5 w-2.5 shrink-0 rounded-[2px] bg-yellow-400" title="Žlutá karta" />}
-                          {e.sentOff && <span className="h-3.5 w-2.5 shrink-0 rounded-[2px] bg-rose-500" title="Vyloučen" />}
-                          {e.injured && <HeartPulse className="h-3.5 w-3.5 shrink-0 text-rose-400" />}
-                        </span>
-                        <span className="block truncate text-[11px] font-semibold" style={{ color: e.sentOff ? '#94a3b8' : suit.c }}>{e.sentOff ? 'Vyloučen' : `${ROLE_LABEL[e.role] || e.slot}, ${suit.short} ${suit.pct} %`}</span>
-                      </span>
-                      <span className={`justify-self-center rounded border px-1 text-[11px] font-bold ${POS_STYLE[e.pos]}`}>{e.pos}</span>
-                      {fitCell(e)}
-                      <span className="justify-self-center"><span className={`rounded px-1 text-[11px] font-bold tabular-nums ${ratingTone(r)}`}>{r.toFixed(1)}</span></span>
-                      <span className="text-center text-xs tabular-nums text-slate-300">{e.goals || e.assists ? `${e.goals}/${e.assists}` : '–'}</span>
-                      {warnCell(e)}
+                    <div key={e.id} data-drop={k} className={drag && drag.over === k ? 'ring-2 ring-sky-400' : ''} onMouseEnter={() => setHover(e.id)}>
+                      <BenchCard p={{ injury: 0, suspended: 0, ...e }} club={CLUB_BY_ID[U.clubId]} selected={sel === k} dragging={drag && drag.k === k && drag.moved} onDown={(ev) => startDrag(ev, k)} onClick={() => clickKey(k)}
+                        extra={su
+                          ? <span className="mt-1.5 flex justify-between gap-1 text-xs font-bold" style={{ color: su.c }}><span>{su.key}: {su.short.toLowerCase()}</span><span className="tabular-nums">{Math.round(effRating(e, onSel.slot, su.key))}</span></span>
+                          : <span className="mt-1.5 block text-xs text-slate-400">{also.length ? `Umí i ${also.join(', ')}` : PK_LABEL[natKey(e)]}</span>} />
                     </div>
                   );
                 })}
@@ -16337,9 +16274,9 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
                   {U.out.length > 0 && <div className="px-1 py-1 text-xs text-slate-500">Už vystřídáni: {U.out.map((e) => surname(e.name)).join(', ')}</div>}
                 </div>
               )}
-            </div>
-            <div className="hidden shrink-0 border-t border-white/10 bg-slate-950/40 px-3 py-2.5 lg:block xl:hidden"><QuickTactics d={d} setD={setD} /></div>
           </section>
+
+          {game && <div className="hidden min-h-0 xl:block"><PlayerInfoPanel game={game} p={focusP} cmp={cmpP} slotKey={focusP && focusP.role ? posKeyAt(focusP.role, focusP.sy) : null} /></div>}
 
           <section className="rounded-2xl bg-slate-900/80 p-3 ring-1 ring-white/10 lg:hidden">
             <div className="mb-2 text-sm font-bold text-white">Rychlé pokyny</div>
@@ -16349,7 +16286,7 @@ function TacticalOverlay({ match, preset, onCancel, onConfirm, game, act }) {
       </div>
 
       <footer className="flex shrink-0 flex-wrap items-end gap-3 border-t border-white/10 bg-slate-950/85 px-3 py-2.5 sm:px-5">
-        <div className="hidden min-w-0 flex-1 xl:block"><QuickTactics d={d} setD={setD} /></div>
+        <div className="hidden min-w-0 flex-1 lg:block"><QuickTactics d={d} setD={setD} /></div>
         <div className="flex w-full gap-2 lg:ml-auto lg:w-auto">
           <button type="button" onClick={onCancel} className="flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-white/5 px-3 py-3 text-sm font-bold text-slate-100 transition-colors hover:bg-white/10 sm:px-4 lg:flex-none"><Undo2 className="hidden h-4 w-4 sm:block" />Zrušit změny</button>
           <button type="button" onClick={confirm} className="flex flex-[2.2] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-500 px-3 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/25 transition-colors hover:bg-emerald-400 sm:px-5 sm:text-base lg:flex-none"><Play className="hidden h-4 w-4 sm:block" />Potvrdit změny a pokračovat</button>
@@ -16701,6 +16638,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
   const [showAll, setShowAll] = useState(true);
   const [note3d, setNote3d] = useState(null);
   const [hud, setHud] = useState(null);
+  const [ann, setAnn] = useState(null); // oznámení přes hřiště (gól, faul…)
   const [statsOpen, setStatsOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 900);
   const [ctrlOpen, setCtrlOpen] = useState(false);
   const [drawer, setDrawer] = useState(null);
@@ -16863,13 +16801,14 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
         <div className="absolute inset-0">
           {use3d ? (
             <Pitch3DBoundary onError={fail3d}>
-              <MatchPitch3DBeta match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} onAsk={askReady} cam={view} onError={fail3d} onHud={setHud} frozen={frozen} slow={slowCtl} deps={{ CLUB_BY_ID, crestImage, kitColors, date: game && game.date, ground: groundOf(game, match), tier: match.neutral || match.euro ? 1 : ((LEAGUE_BY_ID[((game && game.clubs && game.clubs[match.homeId]) || {}).lg] || {}).tier || 1) }} />
+              <MatchPitch3DBeta match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} onAsk={askReady} cam={view} onError={fail3d} onHud={setHud} onAnn={setAnn} frozen={frozen} slow={slowCtl} deps={{ CLUB_BY_ID, crestImage, kitColors, date: game && game.date, ground: groundOf(game, match), tier: match.neutral || match.euro ? 1 : ((LEAGUE_BY_ID[((game && game.clubs && game.clubs[match.homeId]) || {}).lg] || {}).tier || 1) }} />
             </Pitch3DBoundary>
           ) : (
-            <MatchPitch2D match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} onAsk={askReady} onHud={setHud} frozen={frozen} slow={slowCtl} />
+            <MatchPitch2D match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} onAsk={askReady} onHud={setHud} onAnn={setAnn} frozen={frozen} slow={slowCtl} />
           )}
         </div>
         <div className="pointer-events-none absolute inset-0">
+          <MatchBanner ann={ann} match={match} />
           {/* horní TV lišta + statistiky */}
           <div className="absolute left-2 top-2 flex max-w-[calc(100%-1rem)] flex-col items-start gap-2 sm:left-3 sm:top-3">
             <TvScoreBar match={match} shown={shown} settled={settled} />
@@ -16977,7 +16916,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
                 {[...players].sort((a, b) => (a.sentOff - b.sentOff) || ((b.sy ?? 0) - (a.sy ?? 0)) || ((a.sx ?? 0) - (b.sx ?? 0))).map((e) => {
                   const r = ratingOf(e);
                   return (
-                    <button key={e.id} type="button" role="listitem" disabled={finished} onClick={() => openDrawer(e.sentOff ? null : e.id)} title={`${e.name}, kondice ${Math.round(e.fitness)} %, hodnocení ${r.toFixed(1)}`} className={`flex min-w-[60px] max-w-[96px] flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 transition-colors hover:bg-white/10 ${e.sentOff ? 'opacity-40' : ''}`}>
+                    <button key={e.id} type="button" role="listitem" disabled={finished} onClick={() => openDrawer(e.sentOff ? null : e.id)} title={`${e.name}, kondice ${Math.round(e.fitness)} %, hodnocení ${r.toFixed(1)}`} className={`flex min-w-[76px] max-w-[96px] flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 transition-colors hover:bg-white/10 ${e.sentOff ? 'opacity-40' : ''}`}>
                       <div className="relative">
                         <FitRing fit={e.fitness} num={e.num || '–'} bg={userKit(e)} />
                         {e.yellow > 0 && !e.sentOff && <span className="absolute -right-0.5 top-0 h-2.5 w-2 rounded-[2px] bg-yellow-400 ring-1 ring-slate-950" />}
@@ -16990,13 +16929,13 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
                   );
                 })}
               </div>
-              <div className="fm-glass pointer-events-auto flex shrink-0 flex-row items-stretch gap-1 rounded-xl p-1 xl:w-[236px] xl:flex-col">
-                <button type="button" disabled={finished} onClick={() => openDrawer()} className="fm-acc-bg flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold disabled:opacity-50 sm:text-sm xl:flex-none"><SlidersHorizontal className="h-4 w-4" />Taktika a střídání</button>
-                <div className="flex flex-[1.6] gap-1 xl:flex-none">
+              <div className="fm-glass pointer-events-auto flex shrink-0 flex-col items-stretch gap-1 rounded-xl p-1 md:flex-row xl:flex-col">
+                <button type="button" disabled={finished} onClick={() => openDrawer()} className="fm-acc-bg flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-bold disabled:opacity-50 xl:flex-none"><SlidersHorizontal className="h-4 w-4" />Taktika a střídání</button>
+                <div className="flex gap-1">
                   {Object.entries(SHOUTS).map(([k, S]) => {
                     const Icon = SHOUT_ICONS[k]; const on = myShout && myShout.k === k;
                     return (
-                      <button key={k} type="button" disabled={!live || !!myShout} onClick={() => shout(k)} title={`${S.label}: ${S.desc}`} className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1 text-[10px] font-bold leading-tight transition-colors disabled:cursor-not-allowed sm:text-[11px] ${on ? 'bg-amber-400 text-slate-950' : 'bg-white/5 text-slate-100 hover:bg-white/10 disabled:opacity-45'}`}>
+                      <button key={k} type="button" disabled={!live || !!myShout} onClick={() => shout(k)} title={`${S.label}: ${S.desc}`} className={`flex flex-auto flex-col items-center gap-0.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-bold leading-tight transition-colors disabled:cursor-not-allowed ${on ? 'bg-amber-400 text-slate-950' : 'bg-white/5 text-slate-100 hover:bg-white/10 disabled:opacity-45'}`}>
                         <Icon className="h-3.5 w-3.5" />{S.label}{on && <span className="tabular-nums">{myShout.until - tk}′</span>}
                       </button>
                     );

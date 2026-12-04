@@ -14,11 +14,10 @@ import { createAudioDirector } from './audioDirector.js';
 const CAM_MODES = new Set(['tv', 'close', 'tactical', 'goal']);
 
 
-export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone, onAsk, cam, onError, onHud, frozen, slow, deps }) {
+export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone, onAsk, cam, onError, onHud, onAnn, frozen, slow, deps }) {
   const mountRef = useRef(null);
   const labelRef = useRef(null);
   const cardRef = useRef(null);
-  const overlayRef = useRef(null);
   const replayRef = useRef(null);
   const audioRef = useRef(null);
   const [muted, setMuted] = useState(() => !soundPref.get());
@@ -36,7 +35,7 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
   matchRef.current = match;
   // stejný objekt ctl pro celou dobu (simulace si do něj smí zapsat např. speed při autozpomalení)
   if (!ctlRef.current) ctlRef.current = {};
-  Object.assign(ctlRef.current, { running, speed, vmode, done: onPhaseDone, onAsk, onHud, frozen, slow });
+  Object.assign(ctlRef.current, { running, speed, vmode, done: onPhaseDone, onAsk, onHud, onAnn, frozen, slow });
   camRef.current = cam;
   errRef.current = onError;
 
@@ -123,14 +122,9 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
             const pos = a ? view.project(a.x, a.y + 0.55, a.z, W, H) : null;
             if (pos) { ce.style.display = 'block'; ce.style.background = c.color || '#facc15'; ce.style.transform = `translate(${Math.round(pos.left)}px, ${Math.round(pos.top)}px) translate(-50%, -100%) rotate(8deg)`; } else ce.style.display = 'none';
           }
-          // velký nápis (GÓL, PENALTA…)
-          const ov = overlayRef.current;
+          // oznámení (GÓL, FAUL, PENALTA…) kreslí jsx v panelech přes hřiště
           const o = S.overlay && S.t < S.overlay.until ? S.overlay : null;
-          if (ov && o !== lastOv) {
-            lastOv = o;
-            ov.style.display = o ? 'flex' : 'none';
-            if (o) { ov.firstChild.textContent = o.text; ov.firstChild.style.color = o.tone || '#fff'; ov.lastChild.textContent = o.sub || ''; }
-          }
+          if (o !== lastOv) { lastOv = o; if (ctl.onAnn) ctl.onAnn(o); }
         } catch (e) { fail(e); return; }
         raf = requestAnimationFrame(loop);
       };
@@ -138,6 +132,7 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
     } catch (e) { fail(e); }
     return () => {
       stopped = true; cancelAnimationFrame(raf);
+      if (ctlRef.current.onAnn) ctlRef.current.onAnn(null);
       if (ro) ro.disconnect();
       if (cleanupAudio) cleanupAudio();
       if (view) { try { view.dispose(); } catch (e) { /* nic */ } }
@@ -153,10 +148,6 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
       <div className="pointer-events-none absolute inset-0">
         <div ref={labelRef} className="absolute left-0 top-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-bold text-white" style={{ display: 'none', background: 'rgba(9,13,24,0.85)' }} />
         <div ref={cardRef} className="absolute left-0 top-0 h-5 w-3.5 rounded-sm shadow-lg ring-1 ring-black/30" style={{ display: 'none' }} />
-        <div ref={overlayRef} className="absolute inset-x-0 top-[16%] flex-col items-center" style={{ display: 'none' }}>
-          <div className="text-4xl font-bold sm:text-6xl" />
-          <div className="mt-1 text-sm font-semibold text-slate-200 sm:text-lg" />
-        </div>
       </div>
       <button type="button" onClick={toggleSound} aria-pressed={!muted} aria-label={muted ? 'Zapnout zvuk stadionu' : 'Ztlumit zvuk stadionu'} title={muted ? 'Zapnout zvuk' : 'Ztlumit zvuk'}
         className="absolute left-3 top-[7.5rem] flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/70 text-slate-100 ring-1 ring-white/10 backdrop-blur transition-colors hover:bg-slate-900">

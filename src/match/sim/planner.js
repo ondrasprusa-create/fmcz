@@ -158,11 +158,11 @@ function buildPlan(W, m, evts, vmode) {
   } else {
     if (counter) {
       if (ps !== S) { beats.push({ k: 'win', side: S, deep: true }); ps = S; }
-      beats.push({ k: 'overlay', text: 'PROTIÚTOK!', sub: nick(S), tone: '#38bdf8', dur: 1.2, wait: 0 });
+      beats.push({ k: 'overlay', text: 'PROTIÚTOK!', sub: nick(S), team: S, tone: '#38bdf8', dur: 1.2, wait: 0 });
     } else if (press) {
       if (ps === S) { beats.push({ k: 'win', side: os }); }
       beats.push({ k: 'win', side: S, by: inS(press.p) ? press.p : null, mode: 'tackle' });
-      beats.push({ k: 'overlay', text: 'ZISK MÍČE!', sub: nick(S), tone: '#e879f9', dur: 1.2, wait: 0 });
+      beats.push({ k: 'overlay', text: 'ZISK MÍČE!', sub: nick(S), team: S, tone: '#e879f9', dur: 1.2, wait: 0 });
       ps = S;
     } else if (ps !== S) { beats.push({ k: 'win', side: S }); ps = S; }
     // náběhy do zón
@@ -206,14 +206,14 @@ function buildPlan(W, m, evts, vmode) {
   }
   // --- 4) doplňky ---
   evts.filter((e) => e.kind === 'injury').forEach((e) => beats.push(cap({ k: 'down', id: e.p, dur: 2.2, wait: 1.3, slow: true }, e)));
-  evts.filter((e) => e.kind === 'sub').forEach((e) => beats.push(cap({ k: 'overlay', text: 'STŘÍDÁNÍ', sub: (e.text || '').replace(/^Střídání \([^)]*\): /, ''), tone: '#38bdf8', dur: 1.8, wait: 1.0 }, e)));
+  evts.filter((e) => e.kind === 'sub').forEach((e) => beats.push(cap({ k: 'overlay', text: 'STŘÍDÁNÍ', sub: (e.text || '').replace(/^Střídání \([^)]*\): /, ''), team: e.side, tone: '#38bdf8', dur: 1.8, wait: 1.0 }, e)));
   if (wEnd && m.minute >= 45) beats.push(cap({ k: 'halfend', text: m.minute >= 90 ? 'KONEC ZÁPASU' : 'POLOČAS', sub: `${m.score.home}:${m.score.away}`, final: m.minute >= 90 }, wEnd));
   return finish();
 
   function finish() {
     if (spE && !res) {
       evts.filter((e) => e.kind === 'injury').forEach((e) => beats.push(cap({ k: 'down', id: e.p, dur: 2.2, wait: 1.3, slow: true }, e)));
-      evts.filter((e) => e.kind === 'sub').forEach((e) => beats.push(cap({ k: 'overlay', text: 'STŘÍDÁNÍ', sub: (e.text || '').replace(/^Střídání \([^)]*\): /, ''), tone: '#38bdf8', dur: 1.8, wait: 1.0 }, e)));
+      evts.filter((e) => e.kind === 'sub').forEach((e) => beats.push(cap({ k: 'overlay', text: 'STŘÍDÁNÍ', sub: (e.text || '').replace(/^Střídání \([^)]*\): /, ''), team: e.side, tone: '#38bdf8', dur: 1.8, wait: 1.0 }, e)));
       if (wEnd && m.minute >= 45) beats.push(cap({ k: 'halfend', text: m.minute >= 90 ? 'KONEC ZÁPASU' : 'POLOČAS', sub: `${m.score.home}:${m.score.away}`, final: m.minute >= 90 }, wEnd));
     }
     beats._used = capUsed;
@@ -241,7 +241,7 @@ function leadBeats(W, beats, kind, S, lead, capE) {
     beats.push({ k: 'pass', side: S, to: 'auto', style: 'auto', fwd: 1, hold: 0.4 });
     beats.push({ k: 'carry', id: 'owner', side: S, to: { u: HL - 12, l: z * 22 }, dur: 3, urg: 0.8, slow: true });
     beats.push({ k: 'deflect', side: S, slow: true });
-    beats.push({ k: 'overlay', text: 'ROH', sub: W.m.teams[S].nick, tone: '#fbbf24', dur: 1.4, wait: 0.5, slow: true });
+    beats.push({ k: 'overlay', text: 'ROH', sub: W.m.teams[S].nick, team: S, tone: '#fbbf24', dur: 1.4, wait: 0.5, slow: true });
     return;
   }
   const on = ok(lead.on, S) ? lead.on : (nearestOf(W, S, toW(S, HL - 20, z * 8), (a) => a.slot !== 'BR') || { P: {} }).P.id;
@@ -251,7 +251,7 @@ function leadBeats(W, beats, kind, S, lead, capE) {
   const f = { k: 'foul', by, on, side: S, pen, danger: !pen, slow: true, big: true };
   if (capE) f.cap = capE;
   beats.push(f);
-  beats.push({ k: 'overlay', text: pen ? 'PENALTA!' : 'PŘÍMÝ KOP', sub: W.m.teams[S].nick, tone: '#fbbf24', dur: 1.8, wait: 0.9, slow: true });
+  beats.push({ k: 'overlay', text: pen ? 'PENALTA!' : 'PŘÍMÝ KOP', sub: W.m.teams[S].nick, team: S, tone: '#fbbf24', dur: 1.8, wait: 0.9, slow: true });
 }
 const spRestart = (kind, side, x) => ({ type: kind === 'pen' ? 'penalty' : kind === 'fk' ? 'free' : 'corner', at: 'sp', side, ...x });
 /* Hra čeká na trenéra: přehraje faul nebo roh, zavolá onAsk a hráči se zatím staví. */
@@ -498,7 +498,7 @@ const BEATS = {
   runs: { update(W, b) { W.runs = { ...b.runs }; return true; } },
   wait: { update(W, b) { return W.S.t - b._t0 >= (b.dur || 0) && (!b.untilOut || W.bi.out || W.S.t - b._t0 > 4); } },
   overlay: {
-    start(W, b) { W.S.overlay = { text: b.text, sub: b.sub, tone: b.tone, until: W.S.t + (b.dur || 1.5) }; },
+    start(W, b) { W.S.overlay = { text: b.text, sub: b.sub, team: b.team, tone: b.tone, until: W.S.t + (b.dur || 1.5) }; },
     update(W, b) { return W.S.t - b._t0 >= (b.wait ?? 0); },
   },
   card: {
@@ -513,7 +513,7 @@ const BEATS = {
   down: {
     start(W, b) {
       const a = W.A[b.id];
-      W.S.overlay = { text: 'ZRANĚNÍ', sub: a ? a.P.name : '', tone: '#f87171', until: W.S.t + 1.6 };
+      W.S.overlay = { text: 'ZRANĚNÍ', sub: a ? a.P.name : '', team: a && a.side, tone: '#f87171', until: W.S.t + 1.6 };
       if (a && W.S.ball.owner !== b.id) a.down = W.S.t + b.dur;
     },
     update(W, b) { return W.S.t - b._t0 >= (b.wait ?? 1.2); },
@@ -820,7 +820,7 @@ const BEATS = {
   whistleOff: {
     start(W, b) {
       const S = W.S; const a = W.A[b.p];
-      S.overlay = { text: 'OFSAJD', sub: a ? a.P.name : '', tone: '#facc15', until: S.t + 1.6 };
+      S.overlay = { text: 'OFSAJD', sub: a ? a.P.name : '', team: a && a.side, tone: '#facc15', until: S.t + 1.6 };
       const sp = W.offSpot || (a ? { x: a.P.x, z: a.P.z } : { x: 0, z: 0 });
       W.next = { type: 'free', side: other(b.side), x: sp.x, z: sp.z };
       W.log({ e: 'offside', p: b.p, side: b.side });
@@ -947,7 +947,7 @@ const BEATS = {
         o.down = S.t + 2.6; f.down = S.t + 0.8;
         o.P.action = { type: 'fall', t0: S.t, dur: 2.6, dir: o.P.heading, foot: null, side: null, high: false };
         S.focus = { id: o.P.id, side: o.side, until: S.t + 2.2 };
-        if (!b.pen && !b.danger) S.overlay = { text: 'FAUL', sub: `${f.P.name} na hráče ${o.P.name}`, tone: '#fbbf24', until: S.t + 1.5 };
+        if (!b.pen && !b.danger) S.overlay = { text: 'FAUL', sub: `${f.P.name} na hráče ${o.P.name}`, team: f.side, tone: '#fbbf24', until: S.t + 1.5 };
         B.owner = null; bi.held = null; B.vx = o.P.vx * 0.4; B.vz = o.P.vz * 0.4; bi.noCollect = true; bi.target = null;
         W.poss = b.side;
         b.whistle = S.t;
@@ -1025,7 +1025,7 @@ const BEATS = {
       const S = W.S; const a = W.A[b.id];
       S.shown = { ...S.pending };
       S.celeb = { side: b.side, id: b.id, until: S.t + b.dur };
-      S.overlay = { text: b.text, sub: b.sub, tone: b.tone, until: S.t + b.dur };
+      S.overlay = { text: b.text, sub: b.sub, team: b.side, goal: true, tone: b.tone, until: S.t + b.dur };
       S.netShake = { side: b.side === 'home' ? 1 : 0, until: S.t + 1.1 };
       if (a) S.focus = { id: b.id, side: b.side, until: S.t + b.dur, celeb: true };
       W.next = { type: 'kickoff', side: other(b.side) };

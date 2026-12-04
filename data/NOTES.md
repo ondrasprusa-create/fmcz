@@ -505,3 +505,10 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - **Účinek:** ve `stepMinute` snižuje naše šance nejvíc o `READ_MAX` 13 %, nečekaná hra je zvedne o `READ_SHOCK` 6 %. Platí jen proti hráči, zápasy AI–AI se nemění.
 - **V zápase:** `coachReact` ve 25., 46., 60. a 75. minutě doplní znalost a jednou nasadí protitah (`counterTac`, vidět i na hřišti). Na skóre, oslabení a přesilovku reagují všechny AI týmy (útok s dalším útočníkem, vabank, zatažení).
 - **Měření (8000 zápasů, 1. liga):** dřív 1,47 bodu na zápas, teď 1,36 při pořád stejné hře, 1,43 proti soupeři, který nás nezná, 1,48 proti němu se změnou pokynů po přestávce. 8. liga 1,71 → 1,62 / 1,66 / 1,71. Góly AI–AI beze změny. Samotné posuvníky soupeře mají účinek jen kolem 0,1 gólu, proto je potřeba `READ_MAX`. Hlídá `tests/coach.mjs`.
+
+## Oznámení, přetékání a střídání
+- **Oznámení v zápase:** simulace dává `S.overlay` (`text`, `sub`, `team`, `goal`), 3D i 2D hřiště ho jen předá přes `onAnn` a kreslí ho `MatchBanner` v jsx. Texty neměň, podle nich píská `audioDirector.js`.
+- **Přetékání:** `.truncate` se v obsahu, oknech a spodní liště zalamuje (pravidlo v CSS u `.fm-root`). Výjimky: jmenovky dresů a pás hráčů v přenosu.
+- **Sestava:** hřiště se vejde na výšku okna, dresy se zmenší (`kitK`). `touch-none` mají jen dresy, aby šlo na mobilu scrollovat.
+- **Profil hráče:** mapa pozic je první v prostředním sloupci (na mobilu hned pod jménem).
+- **Střídání v zápase** (`TacticalOverlay`): stejné dresy, karty `BenchCard` a `PlayerInfoPanel` jako v Sestavě. Karta náhradníka ukazuje přesnou pozici, další pozice se znalostí od 60 % a po výběru hráče na hřišti znalost a sílu na jeho místě.

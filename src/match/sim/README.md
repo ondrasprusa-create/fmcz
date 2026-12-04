@@ -58,7 +58,7 @@ setpiece               null | { type: kickoff|goalkick|throw|corner|free|penalty
 focus                  null | { id, side, until, celeb? }   – koho má kamera sledovat
 celeb                  null | { side, id, until }
 cards                  [{ id, color, until }]
-overlay                null | { text, sub, tone, until }    – „GÓÓÓL!“, „PENALTA!“, „OFSAJD“, „POLOČAS“…
+overlay                null | { text, sub, team, goal, tone, until } – „GÓÓÓL!“, „PENALTA!“, „OFSAJD“, „POLOČAS“…
 caption                null | { id, text, kind, side, minute, extra } – text události až ve chvíli, kdy ji přenos ukazuje
 shown / pending        skóre na tabuli (mění se až při oslavě gólu) / skóre po této minutě
 netShake               null | { side: 1 (branka na +x) | 0 (na −x), until }
