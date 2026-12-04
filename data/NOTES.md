@@ -530,3 +530,10 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Ostatní kluby dopočítá `clubStadium(id, tier)`: zahraniční podle rozpočtu (√rozpočet v mil. × 800) nebo síly, české podle soutěže. K tomu malý rozptyl podle klubu. Tvar se vybere podle velikosti stadionu.
 - Vlastní stadion: `g.stad.seats` je přesný počet míst a `lv.stands` je stupeň podle kapacity (aspoň takový, jaký chce soutěž). Rozšíření tribun násobí místa poměrem stupňů. Starší uložené hry dostanou skutečnou kapacitu přes `ensureStadSeats`, pokud hráč tribuny výrazně nerozšířil.
 - 3D: `formStands(cap, form)` ve `venue.js` dopočítá řady a tribuny z kapacity (asi 2 místa na metr řady, nad 26 řad dvě patra). U tvaru T kreslí `stadium.js` atletickou dráhu. Náhled: `?venue=1&stands=7&cap=15123&form=T&view=roh`.
+
+## Kolo 46: Liberec B a obrázek z odkazu
+- **Liberec B (`cze-043`):** data z FAČR měla správné hráče, ale špatný věk a pozice. 11 z nich navíc byli hráči A-týmu, takže byli ve hře dvakrát. Soupiska je teď podle Livesportu 2026/27: 24 hráčů bez A-týmu, přibyli Matěj Dvořák, Samuel Zelenka a Filip Kavan.
+- V rozehrané hře klub jednou přestaví `ensureRosterFix` (seznam `ROSTER_FIX`). Vlastní tým nebo naše béčko jen dostane opravený věk a pozice.
+- Skutečná jména nových hráčů jsou jen v osobním balíčku: `data/pack/ProPostupDatabaze.json` (není v gitu).
+- Ostatní béčka mohou mít podobnou chybu (věk a pozice z importu). Kontrola: porovnat REAL_SQUADS se soupiskou na Livesportu.
+- **Fotka hráče z odkazu:** `imageUrlToPhoto` opraví odkazy z Google obrázků a Wikimedie, ověří, že se obrázek načte, a když web dovolí, uloží ho do hry jako 150×150 px. Jinak uloží adresu a obrázek se načítá bez referreru. U špatného odkazu hra poradí, jak zkopírovat adresu obrázku.

@@ -2473,6 +2473,27 @@ function ensureAddedPlayers(g) {
     g.players[club].push(p);
   });
 }
+/* Opravené soupisky (věk, pozice, hráči A-týmu navíc): v rozehrané hře se klub jednou přestaví z nových dat.
+   Vlastní tým (nebo naše béčko) se nepřestavuje, jen se opraví věk a pozice. */
+const ROSTER_FIX = ['cze-043'];
+function ensureRosterFix(g) {
+  g.rfix = g.rfix || {};
+  ROSTER_FIX.forEach((club) => {
+    if (g.rfix[club] || !g.players[club]) return;
+    g.rfix[club] = 1;
+    const fresh = realSquad(club, (g.clubs[club] && g.clubs[club].str) || 40, new Set());
+    const now = new Set(g.players[club].map((p) => p.fn || p.name));
+    if (fresh.every((p) => now.has(p.fn || p.name))) return; // už podle nových dat (nová kariéra)
+    if (club === g.clubId || club === g.reserveId) {
+      const by = Object.fromEntries(fresh.map((p) => [p.name, p]));
+      g.players[club].forEach((p) => { const f = by[p.name]; if (f) { p.age = f.age; p.pos = f.pos; } });
+      return;
+    }
+    const gone = new Set(g.players[club].map((p) => p.id));
+    g.players[club] = fresh;
+    if (g.shortlist) g.shortlist = g.shortlist.filter((x) => !gone.has(x.pid));
+  });
+}
 function ensureV8(g) {
   if (!g.training) g.training = { focus: 'taktika', int: 'mid', week: null };
   if (!g.academy) initAcademy(g); else { ensureU21(g); ensureYouthV2(g); }
@@ -2480,6 +2501,7 @@ function ensureV8(g) {
   ensureV10(g);
   ensureV11(g);
   ensureAddedPlayers(g);
+  ensureRosterFix(g);
   ensureSocial(g);
   stadOf(g);
   if (!g.askV2) { g.askV2 = true; if (g.setp) g.setp = { ...g.setp, penAsk: true, askCorner: true, askFk: true, spAsk: 'all' }; } // výběr standardek je nově zapnutý vždy
@@ -10163,7 +10185,7 @@ function PlayerAvatar({ p, club, size = 40, gk, look }) {
   const url3 = key3 && portraitReady(key3);
   if (url3) return <img src={url3} alt={`Portrét hráče ${p.name}`} width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size, background: `radial-gradient(circle at 50% 35%, ${mixHex(bg, '#ffffff', 0.18)}, ${bg})`, boxShadow: '0 0 0 1.5px rgba(255,255,255,.14)' }} />;
   if (photo && bad !== photo) {
-    return <img src={photo} alt={`Fotka hráče ${p.name}`} width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size, background: bg, boxShadow: '0 0 0 1.5px rgba(255,255,255,.14)' }} onError={() => setBad(photo)} />;
+    return <img src={photo} referrerPolicy="no-referrer" alt={`Fotka hráče ${p.name}`} width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size, background: bg, boxShadow: '0 0 0 1.5px rgba(255,255,255,.14)' }} onError={() => setBad(photo)} />;
   }
   const L = look ? { ...avatarLook(p), ...look } : avatarLook(p);
   const skin = L.skin;
@@ -15013,6 +15035,42 @@ function imageFileToDataUrl(file, { w, h, fit, type, quality, bg }) {
   });
 }
 
+/* obrázek z odkazu: opraví časté odkazy (Google obrázky, Wikimedia), ověří, že jde o obrázek,
+   a když to web dovolí, uloží ho rovnou do hry (data URL), jinak uloží adresu */
+function normalizeImageUrl(u) {
+  let v = String(u || '').trim();
+  try {
+    const x = new URL(v);
+    if (/google\./.test(x.hostname) && x.searchParams.get('imgurl')) v = x.searchParams.get('imgurl');
+    else if (/wiki(m|p)edia\.org$/.test(x.hostname) && /\/wiki\/(File|Soubor):/i.test(x.pathname)) v = `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(decodeURIComponent(x.pathname.split(':').slice(1).join(':')))}?width=300`;
+    else if (/wiki(m|p)edia\.org$/.test(x.hostname) && x.hash.startsWith('#/media/')) v = `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(decodeURIComponent(x.hash.split(':').slice(1).join(':')))}?width=300`;
+  } catch (e) { /* neplatná adresa ohlásí volající */ }
+  return v;
+}
+function imageUrlToPhoto(u, { w = 150, h = 150, bg = '#1e293b' } = {}) {
+  const src = normalizeImageUrl(u);
+  const load = (cors) => new Promise((res, rej) => {
+    const img = new Image();
+    if (cors) img.crossOrigin = 'anonymous';
+    img.referrerPolicy = 'no-referrer';
+    const t = setTimeout(() => rej(new Error('timeout')), 12000);
+    img.onload = () => { clearTimeout(t); res(img); };
+    img.onerror = () => { clearTimeout(t); rej(new Error('load')); };
+    img.src = src;
+  });
+  const toData = (img) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d'); ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    const iw = img.naturalWidth || img.width; const ih = img.naturalHeight || img.height;
+    const sc = Math.max(w / iw, h / ih);
+    ctx.drawImage(img, (w - iw * sc) / 2, (h - ih * sc) / 2, iw * sc, ih * sc);
+    return c.toDataURL('image/jpeg', 0.86);
+  };
+  return load(true).then((img) => { try { return toData(img); } catch (e) { return src; } })
+    .catch(() => load(false).then(() => src))
+    .catch(() => { throw new Error('Z tohoto odkazu se obrázek nenačetl. Musí vést přímo na obrázek: na obrázek klikni pravým tlačítkem a vyber „Kopírovat adresu obrázku“ (ne adresu stránky). Nebo obrázek ulož do počítače a nahraj ho jako soubor.'); });
+}
+
 const edInp = 'w-full min-w-0 rounded-md border border-white/15 bg-slate-950 px-2 py-[3px] text-sm text-white focus:border-sky-400 focus:outline-none';
 const edLbl = 'mb-0.5 block truncate text-[11px] font-semibold text-slate-400';
 const edH = 'mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400';
@@ -15419,7 +15477,10 @@ function PlayerEditForm({ game, act, notify, p, loc }) {
   const applyUrl = () => {
     const u = url.trim();
     if (!/^https?:\/\/\S+$/i.test(u)) { notify('Zadej celou adresu obrázku začínající http:// nebo https://.', 'error'); return; }
-    act((g) => { const r = editorPlayer(g, p.id, { photo: u }); return r.error ? r : { ok: 'Fotka z adresy nastavena.' }; });
+    notify('Načítám obrázek z odkazu…');
+    imageUrlToPhoto(u)
+      .then((src) => act((g) => { const r = editorPlayer(g, p.id, { photo: src }); return r.error ? r : { ok: src.startsWith('data:') ? `Fotka hráče ${p.name} uložena z odkazu (150×150 px).` : 'Fotka z odkazu nastavena.' }; }))
+      .catch((e) => notify(e.message, 'error'));
   };
   const natOpts = MGR_NATS.some(([c]) => c === p.nat) ? MGR_NATS : [[p.nat, NAT_NAME[p.nat] || countryName(p.nat)], ...MGR_NATS];
   const panel = 'rounded-xl border border-white/10 bg-black/25 p-2.5';
@@ -19726,7 +19787,7 @@ export default function FotbalovyManazer() {
 
   useEffect(() => {
     if (!toast) return undefined;
-    const t = setTimeout(() => setToast(null), 2800);
+    const t = setTimeout(() => setToast(null), Math.max(2800, String(toast.text || '').length * 45)); // dlouhá rada vydrží déle
     return () => clearTimeout(t);
   }, [toast]);
 
