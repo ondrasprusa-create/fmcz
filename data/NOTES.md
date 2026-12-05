@@ -545,3 +545,8 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - **Opce u nás:** dá se uplatnit kdykoli v Trh → Přestupy (sekce Hráči u nás na hostování), jde to i při zavřeném okně. Na konci sezóny přijde zpráva s tlačítky (`loanBuyReminders`, `respondLoanBuy`). Bez uplatnění se hráč vrátí. Povinný přestup proběhne v `returnLoans` přes `exerciseLoanBuy(g, pid, true)`.
 - **Naši hráči jinde:** při povinném přestupu nebo opci je klub koupí (opci uplatní, když hráč hrál aspoň 8 zápasů se známkou ≥ 6,7, jinak jen výjimečně). Peníze přijdou v `returnLoansOut`.
 - Test: `tests/loanbuy.mjs`. Testy `loans` a `negotiation` občas náhodně selžou i bez těchto změn.
+
+## Kolo 48: Vypínač zvuků a hra o volný míč po střele
+- **Zvuky:** v Nastavení je volba Zapnuté/Vypnuté (`soundPref` z `src/match/audio.js`, klíč `fm-match-sound`). Změna pošle událost `fm-sound` a 3D přenos ji převezme i během zápasu.
+- **Volný míč po střele** (tyč, vyražení, dorážka): `looseBall` v `src/match/sim/shape.js`. Platí 8 s po střele (`W.shotT` z `releaseShot`), dokud míč nikdo nemá. Míč dobíhají dva nejbližší z každého týmu. Útočící tým se jen dotáhne na 1,9 m, protože o míči dál rozhoduje plánovač (beat `collect`). Útočníci a záložníci u vápna dotahují na dorážku, bránící tým se stahuje mezi míč a branku a ostatní běží aspoň v klusu.
+- `tools/sim_check.mjs` nově měří volný míč: u míče je teď v průměru 7 hráčů místo 5. Nesoulad držení, ofsajd a daleká střela, které hlásí kontrola na 24 zápasech, jsou stejné i bez této změny.

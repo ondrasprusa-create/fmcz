@@ -41,7 +41,7 @@ const { createPitchSim } = await import(pathToFileURL(path.join(ROOT, 'src/match
 const M = {
   speeds: [], maxSpeed: 0, kicks: {}, spreadIn: [], spreadOut: [], widthIn: [], teleports: [], offsideBad: [], offsidePlanMiss: [],
   minuteBad: [], phaseLong: [], doneBad: [], stalls: 0, mismatch: 0, fallback: 0, exceptions: [], headDist: [], saveReach: [], phaseDur: [],
-  shotDist: [], hdrDist: [], defNear: [], alone: 0, recover: 0, missed: 0, repick: 0, matches: 0, minutes: 0, goals: 0, shots: 0, simTime: 0,
+  looseSpeed: [], looseNear: [], shotDist: [], hdrDist: [], defNear: [], alone: 0, recover: 0, missed: 0, repick: 0, matches: 0, minutes: 0, goals: 0, shots: 0, simTime: 0,
 };
 const push = (k, v) => { (M.kicks[k] = M.kicks[k] || []).push(v); };
 const pct = (a, p) => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]; };
@@ -66,13 +66,16 @@ for (let mi = 0; mi < fixtures.length; mi++) {
   try { sim = createPitchSim(m, { seed: SEED * 1000 + mi, trace: true }); } catch (e) { M.exceptions.push(`create: ${e.stack}`); continue; }
   const W = sim._world;
   // měření v každém vnitřním kroku
+  let looseUntil = 0;
   let ti = 0; const prev = {}; let prevB = null; let cut = sim.state.cut; let sampleT = 0;
   const WATCH = DUMP_M !== null && +DUMP_M === mi && arg('watch', null) ? arg('watch').split(',').map(Number) : null; let wnx = 0;
   W.onTick = (W2, h) => {
     const S = W2.S;
     // obrana při střelách nohou ze hry: nejbližší obránce a jestli stojí někdo mezi střelcem a brankou
     for (; ti < sim.trace.length; ti++) {
-      const x = sim.trace[ti]; const sh = x.e === 'shot' && !x.pen && !x.fk && !x.header && S.players[x.by];
+      const x = sim.trace[ti];
+      if (x.e === 'post' || (x.e === 'save' && !x.grab)) looseUntil = S.t + 1.5; // volný míč po tyči / vyražení
+      const sh = x.e === 'shot' && !x.pen && !x.fk && !x.header && S.players[x.by];
       if (!sh) continue;
       const d = sh.side === 'home' ? 1 : -1; const u = sh.x * d;
       const opp = Object.values(S.players).filter((p) => p.side !== sh.side && p.slot !== 'BR');
@@ -102,6 +105,11 @@ for (let mi = 0; mi < fixtures.length; mi++) {
     if (S.t > sampleT) {
       sampleT = S.t + 0.25;
       Object.values(S.players).forEach((p) => M.speeds.push(p.speed));
+      if (S.t < looseUntil && !S.setpiece) {
+        const f = Object.values(S.players).filter((p) => p.slot !== 'BR' && !p.leaving);
+        M.looseSpeed.push(f.reduce((a, p) => a + p.speed, 0) / (f.length || 1));
+        M.looseNear.push(f.filter((p) => Math.hypot(p.x - S.ball.x, p.z - S.ball.z) < 10).length);
+      }
       if (!S.setpiece && !S.celeb && W2.poss) {
         for (const side of ['home', 'away']) {
           const d = side === 'home' ? 1 : -1;
@@ -238,6 +246,7 @@ L(`Délka týmu (u, bez brankáře): v držení medián ${f1(pct(M.spreadIn, 50)
 L(`Délka fáze (minuty): medián ${f1(pct(M.phaseDur, 50))} s, p95 ${f1(pct(M.phaseDur, 95))} s, max ${f1(pct(M.phaseDur, 100))} s`);
 L(`Vzdálenost střel od branky: medián ${f1(pct(M.shotDist, 50))} m, p95 ${f1(pct(M.shotDist, 95))}, max ${f1(pct(M.shotDist, 100))}; hlavičky medián ${f1(pct(M.hdrDist, 50))}, max ${f1(pct(M.hdrDist, 100))}`);
 L(`Hlavička: vzdálenost hlavy od míče p95 ${f1(pct(M.headDist, 95))} m; zákrok: dosah brankáře p95 ${f1(pct(M.saveReach, 95))} m`);
+L(`Volný míč po tyči / vyražení: průměrná rychlost hráčů v poli ${f1(pct(M.looseSpeed, 50))} m/s, hráčů do 10 m od míče ${f1(pct(M.looseNear, 50))} (${M.looseSpeed.length} vzorků)`);
 L(`Zaseknuté beaty: ${M.stalls}, nesoulad držení: ${M.mismatch}, náhradní střelec: ${M.fallback}, nepřevzaté přihrávky: ${M.missed}, dohráno po autu: ${M.recover}, změna adresáta kvůli ofsajdu: ${M.repick}`);
 const pass = [...(M.kicks.pass || []), ...(M.kicks.through || [])];
 check('bez výjimek', M.exceptions.length === 0, M.exceptions.slice(0, 3).join(' | '));

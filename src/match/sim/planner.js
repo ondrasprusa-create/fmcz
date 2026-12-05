@@ -1073,6 +1073,7 @@ function resolve(W, b, kind) {
 /** Výpočet střely podle výsledku z enginu. Volá se v okamžiku kontaktu s míčem. */
 function releaseShot(W, b, sh, header) {
   const S = W.S; const B = S.ball; const bi = W.bi; const R = W.rng;
+  W.shotT = S.t; // po střele se o volný míč bojuje (shape.js looseBall)
   const d = dirOf(b.side);
   const gx = d * HL;
   const def = other(b.side);

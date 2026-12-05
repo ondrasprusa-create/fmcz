@@ -134,6 +134,8 @@ export function computeTargets(W) {
       if (Math.abs(y.tx - x.tx) < 2.5 && Math.abs(dz) < 2.5) { const k = ((2.5 - Math.abs(dz)) / 2) * (Math.sign(dz) || 1); x.tz -= k; y.tz += k; }
     }));
   }
+  // volný míč (odraz od tyče, vyražená střela, dorážka): hra běží dál, nikdo nestojí
+  if (!sp && !B.owner && !W.poss && W.shotT != null && S.t - W.shotT < 8 && !W.bi.out && !W.bi.inNet && !(S.celeb && S.t < S.celeb.until)) looseBall(W);
   // pokyny plánovače mají přednost
   for (const id in W.ovr) {
     const a = W.A[id]; const o = W.ovr[id];
@@ -145,6 +147,50 @@ export function computeTargets(W) {
   for (const a of Object.values(W.A)) {
     if (a.leaving) { setTarget(a, a.P.x, Math.sign(a.P.z || -1) * (HW + 1.6), 0.45); }
     if (a.down && S.t < a.down) { setTarget(a, a.P.x, a.P.z, 0); }
+  }
+}
+
+/** Volný míč po střele: nejbližší z obou týmů ho dobíhají, útočníci dotahují na dorážku do vápna,
+    obránci se stahují mezi míč a branku a ostatní se zvednou z klusu. Kdo míč opravdu získá, určuje plánovač. */
+function looseBall(W) {
+  const S = W.S; const B = S.ball;
+  const sp = Math.min(hyp(B.vx, B.vz), 30);
+  const tl = clamp(sp / 12, 0.25, 0.8);
+  const pred = { x: clamp(B.x + B.vx * tl, -HL + 0.5, HL - 0.5), z: clamp(B.z + B.vz * tl, -HW + 0.5, HW - 0.5) };
+  const att = S.attack || W.bi.lastSide;
+  for (const side of ['home', 'away']) {
+    const d = dirOf(side);
+    const bu = pred.x * d; const bl = pred.z * d;
+    const free = agentsOf(W, side).filter((a) => a.slot !== 'BR' && !a.leaving && !(a.down && S.t < a.down));
+    const byDist = free.map((a) => ({ a, dd: hyp(a.P.x - pred.x, a.P.z - pred.z) })).sort((p, q) => p.dd - q.dd);
+    const chasers = byDist.slice(0, 2).filter((c, i) => c.dd < (i === 0 ? 30 : 16));
+    chasers.forEach((c, i) => {
+      // útočící tým se k míči jen dotáhne (o míči rozhoduje plánovač), bránící ho jde odkopnout nebo zpracovat;
+      // druhý dobíhající jde kousek vedle (dorážka / jištění)
+      let u = bu; let l = bl;
+      if (side === att) { const me = uL(c.a); const D = hyp(me.u - bu, me.l - bl) || 1; const k = Math.min(1.9, D) / D; u = bu + (me.u - bu) * k; l = bl + (me.l - bl) * k; }
+      if (i) { u -= side === att ? 2.2 : -2.2; l += Math.sign(c.a.P.z * d - bl || 1) * 1.5; }
+      setUL(c.a, clamp(u, -HL + 0.6, HL - 0.8), clamp(l, -HW + 0.8, HW - 0.8), i === 0 ? 1 : 0.9);
+    });
+    const busy = new Set(chasers.map((c) => c.a));
+    for (const a of free) {
+      if (busy.has(a)) continue;
+      const me = uL(a);
+      if (side === att) {
+        // útočníci a záložníci blízko vápna dotahují na dorážku
+        if (bu > HL - 34 && (a.slot === 'ÚTO' || (a.slot !== 'OBR' && me.u > HL - 40))) {
+          const u = Math.max(a.tx * d, HL - (a.slot === 'ÚTO' ? 9 : 17)); const l = lerp(a.tz * d, bl, 0.35);
+          setUL(a, clamp(u, -HL + 0.6, HL - 6), clamp(l, -HW + 0.8, HW - 0.8), 0.85);
+        } else a.urg = Math.max(a.urg, 0.6);
+      } else {
+        // bránící tým se vrací mezi míč a svou branku
+        const back = bu < -HL + 34;
+        if (back && a.slot !== 'ÚTO') {
+          const u = Math.min(a.tx * d, lerp(me.u, bu - 3, 0.5)); const l = lerp(a.tz * d, bl, 0.3);
+          setUL(a, clamp(u, -HL + 0.6, HL - 0.8), clamp(l, -HW + 0.8, HW - 0.8), 0.85);
+        } else a.urg = Math.max(a.urg, 0.6);
+      }
+    }
   }
 }
 
