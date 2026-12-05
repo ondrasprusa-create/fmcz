@@ -23,6 +23,11 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
   const [muted, setMuted] = useState(() => !soundPref.get());
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  // vypínač v Nastavení hry
+  useEffect(() => {
+    const on = (e) => { const m = !e.detail; setMuted(m); const au = audioRef.current; if (au) { au.setMuted(m); if (!m) au.ctx.resume().catch(() => {}); } };
+    window.addEventListener('fm-sound', on); return () => window.removeEventListener('fm-sound', on);
+  }, []);
   const toggleSound = () => {
     const m = !muted; setMuted(m); soundPref.set(!m);
     const au = audioRef.current; if (au) { au.setMuted(m); if (!m) au.ctx.resume().catch(() => {}); }

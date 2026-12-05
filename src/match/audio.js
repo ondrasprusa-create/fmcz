@@ -7,7 +7,10 @@
 const KEY = 'fm-match-sound';
 export const soundPref = {
   get() { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } },
-  set(on) { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* nic */ } },
+  set(on) {
+    try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* nic */ }
+    try { window.dispatchEvent(new CustomEvent('fm-sound', { detail: on })); } catch (e) { /* nic */ }
+  },
 };
 
 /** size = velikost publika 0–1 (vesnice ~0.12, velký stadion 1) */

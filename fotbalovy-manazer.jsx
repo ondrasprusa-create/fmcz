@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import MatchPitch3DBeta from './src/match/MatchPitch3D.jsx';
+import { soundPref } from './src/match/audio.js';
 import { createPitchSim } from './src/match/sim/sim.js';
 import { portraitLook, portraitReady, requestPortrait } from './src/match/render/portrait.js';
 import { cloudOn, signInGoogle, signOut, onUser, loadCloud, saveCloud, deleteCloud, loadNames, saveNames } from './src/cloud.js';
@@ -11207,6 +11208,8 @@ function CloudBox({ cloud }) {
 
 function SettingsModal({ game, currency, onCurrency, onExport, onImport, storageOk, cloud, onClose }) {
   const size = saveSizeOf();
+  const [sound, setSound] = useState(() => soundPref.get());
+  const pickSound = (v) => { const on = v === 'on'; setSound(on); soundPref.set(on); };
   return (
     <Modal title="Nastavení" onClose={onClose} wide>
       <div className="space-y-5">
@@ -11214,6 +11217,11 @@ function SettingsModal({ game, currency, onCurrency, onExport, onImport, storage
           <h4 className="mb-2 text-sm font-semibold text-white">Měna</h4>
           <Segmented options={Object.entries(CURRENCIES).map(([k, c]) => ({ value: k, label: `${c.label} (${c.sym})` }))} value={currency} onChange={onCurrency} />
           <InfoNote className="mt-2">1 € = {CURRENCIES.EUR.rate.toLocaleString('cs-CZ')} Kč, 1 $ = {CURRENCIES.USD.rate.toLocaleString('cs-CZ')} Kč. Zprávy, které už ve schránce jsou, zůstanou v měně, ve které přišly.</InfoNote>
+        </section>
+        <section className="border-t border-white/10 pt-4" data-sound>
+          <h4 className="mb-2 text-sm font-semibold text-white">Zvuky</h4>
+          <Segmented options={[{ value: 'on', label: 'Zapnuté' }, { value: 'off', label: 'Vypnuté' }]} value={sound ? 'on' : 'off'} onChange={pickSound} />
+          <InfoNote className="mt-2">Zvuk stadionu při zápase: fanoušci, píšťalka a kopy do míče. Během zápasu ho ztlumíš i tlačítkem s reproduktorem.</InfoNote>
         </section>
         <section className="border-t border-white/10 pt-4">
           <h4 className="mb-2 text-sm font-semibold text-white">Uložená hra</h4>
