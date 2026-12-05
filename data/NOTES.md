@@ -537,3 +537,11 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Skutečná jména nových hráčů jsou jen v osobním balíčku: `data/pack/ProPostupDatabaze.json` (není v gitu).
 - Ostatní béčka mohou mít podobnou chybu (věk a pozice z importu). Kontrola: porovnat REAL_SQUADS se soupiskou na Livesportu.
 - **Fotka hráče z odkazu:** `imageUrlToPhoto` opraví odkazy z Google obrázků a Wikimedie, ověří, že se obrázek načte, a když web dovolí, uloží ho do hry jako 150×150 px. Jinak uloží adresu a obrázek se načítá bez referreru. U špatného odkazu hra poradí, jak zkopírovat adresu obrázku.
+
+## Kolo 47: Hostování s klauzulí na přestup
+- `buy: { type: 'opt' | 'obl', price }` je u hostování v `p.loan.buy` (naši hráči jinde i v `g.loanOut[i].buy`). Opce znamená, že se kupující rozhodne. Povinný přestup proběhne sám po sezóně.
+- **Žádost o hostování** (`LoanDialog`): volba Bez klauzule, Opce nebo Povinný přestup a cena (30–250 % hodnoty). Ochotu klubu násobí `loanBuyK`: dobrá cena ji zvýší, povinný přestup ještě víc, nízká cena ji sníží.
+- **Nabídky:** kluby nabízejí svoje hráče s opcí asi ve 30 % a s povinným přestupem asi v 10 %. U našich hráčů je to asi 30 % a 12 %.
+- **Opce u nás:** dá se uplatnit kdykoli v Trh → Přestupy (sekce Hráči u nás na hostování), jde to i při zavřeném okně. Na konci sezóny přijde zpráva s tlačítky (`loanBuyReminders`, `respondLoanBuy`). Bez uplatnění se hráč vrátí. Povinný přestup proběhne v `returnLoans` přes `exerciseLoanBuy(g, pid, true)`.
+- **Naši hráči jinde:** při povinném přestupu nebo opci je klub koupí (opci uplatní, když hráč hrál aspoň 8 zápasů se známkou ≥ 6,7, jinak jen výjimečně). Peníze přijdou v `returnLoansOut`.
+- Test: `tests/loanbuy.mjs`. Testy `loans` a `negotiation` občas náhodně selžou i bez těchto změn.

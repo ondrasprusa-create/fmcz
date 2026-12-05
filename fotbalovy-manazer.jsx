@@ -7,7 +7,7 @@ import {
   Trophy, Users, Shirt, ArrowLeftRight, Calendar, LayoutDashboard, Play, Pause, FastForward,
   Inbox, Wallet, TrendingUp, TrendingDown, Shield, Swords, HeartPulse, Activity, RotateCcw, X, Check,
   CalendarDays, CalendarPlus, Hand, Plus, Eye, EyeOff, Maximize2, Minimize2, Handshake, Plane, Medal, Globe, Sun, Snowflake,
-  Home, FolderOpen, Building2, PiggyBank, MailOpen, ChevronsRight, Gauge, Goal, LineChart,
+  Home, FolderOpen, FileSignature, Building2, PiggyBank, MailOpen, ChevronsRight, Gauge, Goal, LineChart,
   Search, Mic, Flame, Sprout, Hourglass, Lock, UserRound, SlidersHorizontal,
   ChevronRight, ChevronLeft, Star, Flag, AlertTriangle, Repeat, UserPlus, UserMinus, Clock, Crown,
   Newspaper, Stethoscope, Landmark, Target, Ban, Coins, CircleDot, Info, Sparkles, Save, Mail, MonitorPlay, Pencil, Layers, ArrowUp, ArrowDown,
@@ -3487,7 +3487,7 @@ function addMsg(g, type, title, body, extra = {}) {
   g.inbox.unshift({ id: uid(), season: g.season, round: g.round, date: g.date || null, type, title, body, read: false, ...extra });
   if (g.inbox.length > 80) {
     // nejdřív mizí nejstarší vyřízené zprávy – čekající rozhodnutí (smlouvy, nabídky, tiskovky) zůstávají
-    const keep = (m) => (m.youthDec && m.youthDec.status === 'pending') || (m.job && m.job.status === 'pending') || (m.offer && m.offer.status === 'pending') || (m.press && m.press.status === 'pending') || (m.talk && m.talk.status === 'pending') || (m.loanOffer && m.loanOffer.status === 'pending') || (m.loanOutOffer && m.loanOutOffer.status === 'pending');
+    const keep = (m) => (m.youthDec && m.youthDec.status === 'pending') || (m.job && m.job.status === 'pending') || (m.offer && m.offer.status === 'pending') || (m.press && m.press.status === 'pending') || (m.talk && m.talk.status === 'pending') || (m.loanOffer && m.loanOffer.status === 'pending') || (m.loanOutOffer && m.loanOutOffer.status === 'pending') || (m.loanBuy && m.loanBuy.status === 'pending');
     for (let i = g.inbox.length - 1; i >= 0 && g.inbox.length > 80; i--) if (!keep(g.inbox[i])) g.inbox.splice(i, 1);
   }
 }
@@ -3592,7 +3592,7 @@ function buyPlayer(g, entryId, opts = {}) {
     const idx = src.findIndex((x) => x.id === e.player.id);
     if (idx < 0) { g.market = g.market.filter((x) => x.id !== entryId); return { error: 'Hráč mezitím změnil klub.' }; }
     p = src.splice(idx, 1)[0];
-    if (e.loan) p.loan = { from: e.clubId, season: g.season, w: p.wage };
+    if (e.loan) p.loan = { from: e.clubId, season: g.season, w: p.wage, ...(e.loan.buy ? { buy: { ...e.loan.buy } } : {}) };
     p.wage = e.player.wage;
     refillSquad(g, e.clubId);
   } else p = clone(e.player);
@@ -3609,7 +3609,7 @@ function buyPlayer(g, entryId, opts = {}) {
   g.market = g.market.filter((x) => x.id !== entryId);
   if (opts.years && p.ce) p.ce = seasonEndYear(g) + opts.years;
   socialTransfer(g, p, 'in', e.price, e.clubId && CLUB_BY_ID[e.clubId] ? CLUB_BY_ID[e.clubId].name : null);
-  addMsg(g, 'prestupy', `Nová posila: ${p.name}`, `${p.name} (${POS_LABEL[p.pos].toLowerCase()}, ${p.age} let, CA ${p.ovr}) podepsal smlouvu. ${e.loan ? `Přichází na hostování z klubu ${CLUB_BY_ID[e.clubId] ? CLUB_BY_ID[e.clubId].name : ''} do konce sezóny${e.price ? ` (poplatek ${fmtFull(e.price)})` : ''}.` : e.price ? `Přestupní částka: ${fmtFull(e.price)}.` : 'Přišel jako volný hráč bez odstupného.'} Týdenní plat: ${fmtFull(p.wage)}.\n\nZařaď ho do sestavy nebo na lavičku v záložce Kádr a taktika.`);
+  addMsg(g, 'prestupy', `Nová posila: ${p.name}`, `${p.name} (${POS_LABEL[p.pos].toLowerCase()}, ${p.age} let, CA ${p.ovr}) podepsal smlouvu. ${e.loan ? `Přichází na hostování z klubu ${CLUB_BY_ID[e.clubId] ? CLUB_BY_ID[e.clubId].name : ''} do konce sezóny${e.price ? ` (poplatek ${fmtFull(e.price)})` : ''}.${e.loan.buy ? ` Ve smlouvě je ${loanBuyText(e.loan.buy)}.` : ''}` : e.price ? `Přestupní částka: ${fmtFull(e.price)}.` : 'Přišel jako volný hráč bez odstupného.'} Týdenní plat: ${fmtFull(p.wage)}.\n\nZařaď ho do sestavy nebo na lavičku v záložce Kádr a taktika.`);
   return { ok: `${p.name} je novou posilou týmu!` };
 }
 
@@ -8651,6 +8651,7 @@ function advanceRound(g, m) {
 
 function endSeason(g) {
   aHelpReturn(g, g.date, true);
+  loanBuyReminders(g);
   finishCups(g);
   molSeasonEnd(g);
   finishWorldSeason(g);
@@ -8987,6 +8988,55 @@ function loanTerms(g, cid, p) {
   const fee = proClub(g, cid) && rank < 15 ? roundMoney(Math.max(0, p.value * 0.05)) : 0;
   return { k: clamp(k, 0.02, 0.95), share, fee, rank, why: rank < 11 ? 'hraje v základní sestavě' : rank < 15 ? 'je důležitý náhradník' : 'potřebuje herní praxi' };
 }
+/* Klauzule na přestup u hostování: opt = opce (kupující se rozhodne), obl = povinný přestup po sezóně */
+const LOAN_BUY_TYPES = { opt: 'opce na přestup', obl: 'povinný přestup' };
+const loanBuyText = (b) => (b ? `${LOAN_BUY_TYPES[b.type] || 'opce na přestup'} za ${fmtFull(b.price)}` : '');
+const loanBuyBase = (p) => roundMoney(Math.max(10000, p.value || 0));
+// jak klauzule změní ochotu klubu půjčit: rád prodá za dobrou cenu, za málo nechce
+function loanBuyK(p, buy) {
+  if (!buy) return 1;
+  const r = buy.price / loanBuyBase(p);
+  if (buy.type === 'obl') return r >= 0.9 ? 1.35 + Math.min(0.6, (r - 0.9) * 1.2) : Math.pow(r / 0.9, 3) * 1.1;
+  return r >= 1 ? 1.1 + Math.min(0.5, (r - 1) * 0.8) : Math.pow(r, 3);
+}
+function cleanLoanBuy(p, buy) {
+  if (!buy || !LOAN_BUY_TYPES[buy.type]) return null;
+  const price = roundMoney(clamp(+buy.price || 0, Math.round(loanBuyBase(p) * 0.3), loanBuyBase(p) * 5));
+  return { type: buy.type, price };
+}
+/* uplatnění opce (nebo povinný přestup): hráč u nás zůstane natrvalo */
+function exerciseLoanBuy(g, pid, forced = false) {
+  const p = [g.clubId, g.reserveId].filter((id) => id && g.players[id]).flatMap((id) => g.players[id]).find((x) => x.id === pid);
+  if (!p || !p.loan || !p.loan.buy) return { error: 'Hráč u nás není na hostování s klauzulí na přestup.' };
+  const B = p.loan.buy; const from = p.loan.from;
+  if (!forced && g.balance < B.price) return { error: `Na přestup chybí v pokladně ${fmtMoney(B.price - g.balance)}.` };
+  g.balance -= B.price;
+  if (g.budget) g.budget.transfer = Math.max(0, g.budget.transfer - B.price);
+  finAdd(g, 'tout', B.price);
+  if (p.loan.w) p.wage = p.loan.w;
+  delete p.loan;
+  Object.assign(p, { ce: proClub(g, g.clubId) ? seasonEndYear(g) + (p.age >= 32 ? 1 : p.age >= 29 ? 2 : 3) : 0, rc: 0, pre: null, cneg: null });
+  p.morale = Math.max(p.morale || 60, 74);
+  g.inbox.forEach((m) => { if (m.loanBuy && m.loanBuy.pid === pid && m.loanBuy.status === 'pending') m.loanBuy.status = 'accepted'; });
+  const club = CLUB_BY_ID[from] ? CLUB_BY_ID[from].name : 'mateřský klub';
+  addMsg(g, 'prestupy', `${p.name} u nás zůstává natrvalo`, `${forced ? 'Podle smlouvy o hostování (povinný přestup)' : 'Uplatnili jsme opci'}: ${p.name} přestupuje z klubu ${club} za ${fmtFull(B.price)}. Týdenní plat ${fmtFull(p.wage)}${p.ce ? `, smlouva do léta ${p.ce}` : ''}.`);
+  return { ok: `${p.name} přestoupil natrvalo za ${fmtMoney(B.price)}.` };
+}
+function respondLoanBuy(g, msgId, yes) {
+  const m = g.inbox.find((x) => x.id === msgId);
+  if (!m || !m.loanBuy || m.loanBuy.status !== 'pending') return { error: 'Rozhodnutí už neplatí.' };
+  m.read = true;
+  if (!yes) { m.loanBuy.status = 'declined'; return { ok: 'Opci neuplatníme, hráč se po sezóně vrátí do svého klubu.' }; }
+  return exerciseLoanBuy(g, m.loanBuy.pid);
+}
+/* konec sezóny: připomenutí opcí u hráčů na hostování u nás */
+function loanBuyReminders(g) {
+  [g.clubId, g.reserveId].filter((id) => id && g.players[id]).flatMap((id) => g.players[id]).filter((p) => p.loan && p.loan.buy && !p.loan.out).forEach((p) => {
+    const B = p.loan.buy; const c = CLUB_BY_ID[p.loan.from];
+    if (B.type === 'obl') addMsg(g, 'prestupy', `Povinný přestup: ${p.name}`, `Hostování hráče ${p.name} končí. Podle smlouvy s klubem ${c ? c.name : ''} u nás před novou sezónou zůstane natrvalo za ${fmtFull(B.price)}.`);
+    else addMsg(g, 'prestupy', `Opce na přestup: ${p.name}`, `Hostování hráče ${p.name} (${p.age} let, CA ${p.ovr}, ${p.apps || 0} záp., ${p.goals || 0} g.) končí. Máme opci ho koupit od klubu ${c ? c.name : ''} za ${fmtFull(B.price)}. Když ji neuplatníš do začátku nové sezóny, vrátí se zpět.`, { loanBuy: { pid: p.id, price: B.price, status: 'pending' } });
+  });
+}
 function loanCheck(g) {
   const tw = transferWindow(g);
   if (!tw.open) return `Hostování lze domluvit jen v přestupním okně. ${tw.text}`;
@@ -8994,14 +9044,14 @@ function loanCheck(g) {
   if ((g.players[g.clubId] || []).length >= MAX_SQUAD) return `Kádr je plný (maximálně ${MAX_SQUAD} hráčů).`;
   return null;
 }
-function loanIn(g, cid, p, share, fee) {
-  const e = { id: uid(), player: { ...clone(p), wage: roundWage(Math.max(100, p.wage * share)) }, source: 'loan', clubId: cid, sourceName: CLUB_BY_ID[cid] ? CLUB_BY_ID[cid].name : '', price: fee || 0, loan: { share: Math.round(share * 100), fee: fee || 0 } };
+function loanIn(g, cid, p, share, fee, buy = null) {
+  const e = { id: uid(), player: { ...clone(p), wage: roundWage(Math.max(100, p.wage * share)) }, source: 'loan', clubId: cid, sourceName: CLUB_BY_ID[cid] ? CLUB_BY_ID[cid].name : '', price: fee || 0, loan: { share: Math.round(share * 100), fee: fee || 0, ...(buy ? { buy } : {}) } };
   g.market.push(e);
   const r = buyPlayer(g, e.id);
   if (r && r.error) g.market = g.market.filter((x) => x.id !== e.id);
   return r;
 }
-function requestLoan(g, pid, share) {
+function requestLoan(g, pid, share, buyIn = null) {
   const why = loanCheck(g); if (why) return { error: why };
   const cid = loanClubOf(g, pid);
   if (!cid) return { error: 'Hráč nenalezen.' };
@@ -9016,11 +9066,12 @@ function requestLoan(g, pid, share) {
   if (it.lvl === 0) return { error: `${p.name} o hostování u nás nemá zájem.` };
   const T = loanTerms(g, cid, p);
   const sh = clamp(+share || T.share, 0.3, 1);
-  const k = T.k * (sh >= T.share ? 1 + (sh - T.share) * 0.8 : Math.pow(sh / T.share, 2));
-  if (rnd() >= k) return { error: `${club} hostování odmítl: ${p.name} ${T.why === 'potřebuje herní praxi' ? 'teď zůstane v kádru' : T.why}.` };
-  const r = loanIn(g, cid, p, sh, T.fee);
+  const buy = cleanLoanBuy(p, buyIn);
+  const k = Math.min(0.97, T.k * (sh >= T.share ? 1 + (sh - T.share) * 0.8 : Math.pow(sh / T.share, 2)) * loanBuyK(p, buy));
+  if (rnd() >= k) return { error: `${club} hostování odmítl: ${buy && loanBuyK(p, buy) < 1 ? `cena v klauzuli (${fmtMoney(buy.price)}) je pro ně moc nízká` : `${p.name} ${T.why === 'potřebuje herní praxi' ? 'teď zůstane v kádru' : T.why}`}.` };
+  const r = loanIn(g, cid, p, sh, T.fee, buy);
   if (r && r.error) return r;
-  return { ok: `${club} souhlasí: ${p.name} přichází na hostování do konce sezóny, platíme ${Math.round(sh * 100)} % jeho platu${T.fee ? `, poplatek ${fmtMoney(T.fee)}` : ''}.` };
+  return { ok: `${club} souhlasí: ${p.name} přichází na hostování do konce sezóny, platíme ${Math.round(sh * 100)} % jeho platu${T.fee ? `, poplatek ${fmtMoney(T.fee)}` : ''}${buy ? `, ${loanBuyText(buy)}` : ''}.` };
 }
 // nabídky hráčů na hostování od klubů (v přestupním okně)
 function loanOfferTick(g) {
@@ -9042,7 +9093,8 @@ function loanOfferTick(g) {
   const T = loanTerms(g, cid, p);
   const share = clamp(Math.round((T.share - 0.1) * 10) / 10, 0.3, 1);
   const c = CLUB_BY_ID[cid];
-  addMsg(g, 'nabidka', `Nabídka hostování: ${p.name}`, `${c.name} nabízí hráče ${p.name} (${POS_LABEL[p.pos].toLowerCase()}, ${p.age} let, CA ${p.ovr}) na hostování do konce sezóny. U nich se do sestavy nevejde a potřebuje hrát.\n\nPlatili bychom ${Math.round(share * 100)} % jeho platu, tedy ${fmtMoney(roundWage(Math.max(100, p.wage * share)))} týdně${T.fee ? `, poplatek ${fmtMoney(T.fee)}` : ', bez poplatku'}. Nabídka platí 5 dní.${(g.players[g.clubId] || []).length >= MAX_SQUAD ? `\n\nKádr je teď plný (${MAX_SQUAD} hráčů). Abys mohl nabídku přijmout, musíš nejdřív někoho uvolnit.` : ''}`, { loanOffer: { cid, pid: p.id, share, fee: T.fee, exp: addDays(g.date, 5), status: 'pending' } });
+  const rb = rnd(); const buy = rb < 0.3 ? { type: 'opt', price: roundMoney(loanBuyBase(p) * rand(0.9, 1.3)) } : rb < 0.4 ? { type: 'obl', price: roundMoney(loanBuyBase(p) * rand(0.8, 1.1)) } : null;
+  addMsg(g, 'nabidka', `Nabídka hostování: ${p.name}`, `${c.name} nabízí hráče ${p.name} (${POS_LABEL[p.pos].toLowerCase()}, ${p.age} let, CA ${p.ovr}) na hostování do konce sezóny. U nich se do sestavy nevejde a potřebuje hrát.\n\nPlatili bychom ${Math.round(share * 100)} % jeho platu, tedy ${fmtMoney(roundWage(Math.max(100, p.wage * share)))} týdně${T.fee ? `, poplatek ${fmtMoney(T.fee)}` : ', bez poplatku'}.${buy ? ` Ve smlouvě by byla ${loanBuyText(buy)}${buy.type === 'obl' ? ': po sezóně by u nás zůstal natrvalo' : ': po sezóně se můžeš rozhodnout, jestli ho koupíš'}.` : ''} Nabídka platí 5 dní.${(g.players[g.clubId] || []).length >= MAX_SQUAD ? `\n\nKádr je teď plný (${MAX_SQUAD} hráčů). Abys mohl nabídku přijmout, musíš nejdřív někoho uvolnit.` : ''}`, { loanOffer: { cid, pid: p.id, share, fee: T.fee, buy, exp: addDays(g.date, 5), status: 'pending' } });
   return g.inbox[0].id;
 }
 function respondLoanOffer(g, msgId, accept) {
@@ -9054,7 +9106,7 @@ function respondLoanOffer(g, msgId, accept) {
   const why = loanCheck(g); if (why) return { error: why };
   const p = g.players[O.cid] && g.players[O.cid].find((x) => x.id === O.pid);
   if (!p) { O.status = 'expired'; return { error: 'Hráč už v klubu není.' }; }
-  const r = loanIn(g, O.cid, p, O.share, O.fee);
+  const r = loanIn(g, O.cid, p, O.share, O.fee, O.buy || null);
   if (r && r.error) return r;
   O.status = 'accepted';
   return { ok: `${p.name} přichází na hostování.` };
@@ -9087,7 +9139,8 @@ function loanOutOfferTick(g, force = false) {
   const cid = pick(clubs); const c = CLUB_BY_ID[cid];
   const share = clamp(Math.round(rand(0.5, 1) * 10) / 10, 0.5, 1);
   const fee = proClub(g, g.clubId) && proClub(g, cid) && rnd() < 0.4 ? roundMoney(p.value * rand(0.02, 0.06)) : 0;
-  addMsg(g, 'nabidka', `Zájem o hostování: ${p.name}`, `${c.name} by si rád půjčil hráče ${p.name} (${POS_LABEL[p.pos].toLowerCase()}, ${p.age} let, CA ${p.ovr}) do konce sezóny. U nich by pravidelně hrál.\n\nZaplatí ${Math.round(share * 100)} % jeho platu${share < 1 ? `, zbytek (${fmtMoney(Math.round(p.wage * (1 - share)))} týdně) platíme dál my` : ''}${fee ? `, poplatek za hostování ${fmtMoney(fee)}` : ''}. Nabídka platí 5 dní.`, { loanOutOffer: { cid, pid: p.id, share, fee, exp: addDays(g.date, 5), status: 'pending' } });
+  const rb = rnd(); const buy = rb < 0.3 ? { type: 'opt', price: roundMoney(loanBuyBase(p) * rand(0.95, 1.4)) } : rb < 0.42 ? { type: 'obl', price: roundMoney(loanBuyBase(p) * rand(0.9, 1.2)) } : null;
+  addMsg(g, 'nabidka', `Zájem o hostování: ${p.name}`, `${c.name} by si rád půjčil hráče ${p.name} (${POS_LABEL[p.pos].toLowerCase()}, ${p.age} let, CA ${p.ovr}) do konce sezóny. U nich by pravidelně hrál.\n\nZaplatí ${Math.round(share * 100)} % jeho platu${share < 1 ? `, zbytek (${fmtMoney(Math.round(p.wage * (1 - share)))} týdně) platíme dál my` : ''}${fee ? `, poplatek za hostování ${fmtMoney(fee)}` : ''}.${buy ? ` Chtějí ${loanBuyText(buy)}${buy.type === 'obl' ? ': po sezóně u nich zůstane natrvalo a peníze dostaneme my' : ': po sezóně se rozhodnou, jestli ho koupí'}.` : ''} Nabídka platí 5 dní.`, { loanOutOffer: { cid, pid: p.id, share, fee, buy, exp: addDays(g.date, 5), status: 'pending' } });
   return g.inbox[0].id;
 }
 function respondLoanOutOffer(g, msgId, accept) {
@@ -9103,23 +9156,36 @@ function respondLoanOutOffer(g, msgId, accept) {
   if (!g.players[O.cid]) { O.status = 'expired'; return { error: 'Klub už o hráče nemá zájem.' }; }
   if (sq.length <= MIN_SQUAD) return { error: `Kádr by byl moc malý (nejméně ${MIN_SQUAD} hráčů).` };
   g.players[g.clubId] = sq.filter((x) => x.id !== p.id);
-  p.loan = { from: g.clubId, season: g.season, w: p.wage, out: true };
+  p.loan = { from: g.clubId, season: g.season, w: p.wage, out: true, ...(O.buy ? { buy: { ...O.buy } } : {}) };
   p.loanListed = false; p.listed = false; p.bench = 0;
   g.players[O.cid].push(p);
-  g.loanOut = [...(g.loanOut || []), { pid: p.id, cid: O.cid, share: O.share, w: p.wage, s: g.season }];
+  g.loanOut = [...(g.loanOut || []), { pid: p.id, cid: O.cid, share: O.share, w: p.wage, s: g.season, ...(O.buy ? { buy: { ...O.buy } } : {}) }];
   if (O.fee) { g.balance += O.fee; finAdd(g, 'tin', O.fee); }
   g.lineup = g.lineup.map((id) => (id === p.id ? null : id)); g.bench = g.bench.filter((id) => id !== p.id);
   repairLineup(g);
   g.inbox.forEach((x) => { if (x.loanOutOffer && x.loanOutOffer.status === 'pending' && x.loanOutOffer.pid === p.id && x !== m) x.loanOutOffer.status = 'expired'; });
   O.status = 'accepted';
-  return { ok: `${p.name} odchází na hostování do klubu ${CLUB_BY_ID[O.cid].name} do konce sezóny.` };
+  return { ok: `${p.name} odchází na hostování do klubu ${CLUB_BY_ID[O.cid].name} do konce sezóny${O.buy ? `, ${loanBuyText(O.buy)}` : ''}.` };
 }
 // naši hráči z hostování zpět (konec sezóny, změna klubu)
 function returnLoansOut(g, quiet = false) {
   const L = g.loanOut || [];
   if (!L.length) return;
-  const back = [];
+  const back = []; const sold = [];
   L.forEach((x) => {
+    // klauzule: povinný přestup, nebo opce, kterou klub uplatní, když u nich hráč hrál
+    const pl = g.players[x.cid] && g.players[x.cid].find((q) => q.id === x.pid);
+    if (pl && x.buy && !quiet) {
+      const avg = pl.rn ? pl.rs / pl.rn : 6.5;
+      const buys = x.buy.type === 'obl' || ((pl.apps || 0) >= 8 && avg >= 6.7 ? rnd() < 0.85 : rnd() < 0.3);
+      if (buys) {
+        delete pl.loan; pl.bench = 0;
+        Object.assign(pl, { ce: proClub(g, x.cid) ? seasonEndYear(g) + randInt(2, 4) : 0, rc: 0, pre: null, cneg: null, listed: false, loanListed: false });
+        g.balance += x.buy.price; finAdd(g, 'tin', x.buy.price);
+        sold.push(`${pl.name} → ${CLUB_BY_ID[x.cid] ? CLUB_BY_ID[x.cid].name : ''} za ${fmtFull(x.buy.price)}${x.buy.type === 'obl' ? ' (povinný přestup)' : ' (uplatnili opci)'}`);
+        return;
+      }
+    }
     let p = null;
     Object.keys(g.players).some((cid) => { const i = g.players[cid].findIndex((q) => q.id === x.pid); if (i >= 0) { p = g.players[cid].splice(i, 1)[0]; return true; } return false; });
     if (!p) return;
@@ -9129,10 +9195,13 @@ function returnLoansOut(g, quiet = false) {
     back.push(`${p.name} (${p.apps || 0} záp., ${p.goals || 0} g.) → zpět z klubu ${CLUB_BY_ID[x.cid] ? CLUB_BY_ID[x.cid].name : ''}`);
   });
   g.loanOut = [];
+  if (sold.length) addMsg(g, 'prestupy', 'Přestup po hostování', `Kluby si naše hráče z hostování nechaly natrvalo:\n${sold.join('\n')}`);
   if (back.length && !quiet) addMsg(g, 'prestupy', 'Návrat z hostování', `Naši hráči se vrátili z hostování:\n${back.join('\n')}`);
 }
 function returnLoans(g, quiet = false) {
   returnLoansOut(g, quiet);
+  if (!quiet) [g.clubId, g.reserveId].filter((id) => id && g.players[id]).flatMap((id) => g.players[id]).filter((p) => p.loan && p.loan.buy && p.loan.buy.type === 'obl' && !p.loan.out).forEach((p) => exerciseLoanBuy(g, p.id, true));
+  g.inbox.forEach((m) => { if (m.loanBuy && m.loanBuy.status === 'pending') m.loanBuy.status = 'expired'; });
   const back = [];
   [g.clubId, g.reserveId].filter((id) => id && g.players[id]).forEach((cid) => {
     const keep = [];
@@ -11963,7 +12032,7 @@ function Dashboard({ game, table, match, onPlay, onFixLineup, onNewSeason, onRea
 }
 
 const INBOX_FILTERS = [{ value: 'vse', label: 'Vše' }, { value: 'akce', label: 'Čeká na mě' }, { value: 'vedeni', label: 'Vedení' }, { value: 'kadr', label: 'Hráči a kabina' }, { value: 'prestupy', label: 'Přestupy' }, { value: 'skaut', label: 'Skauting' }, { value: 'liga', label: 'Soutěže' }, { value: 'media', label: 'Média' }, { value: 'zraneni', label: 'Zdravotní' }, { value: 'finance', label: 'Finance' }, { value: 'kariera', label: 'Kariéra' }];
-const needsAction = (m) => !!((m.loanOffer && m.loanOffer.status === 'pending') || (m.loanOutOffer && m.loanOutOffer.status === 'pending') || (m.talk && m.talk.status === 'pending') || (m.job && m.job.status === 'pending') || (m.offer && m.offer.status === 'pending') || (m.press && m.press.status === 'pending') || (m.youthDec && m.youthDec.status === 'pending'));
+const needsAction = (m) => !!((m.loanBuy && m.loanBuy.status === 'pending') || (m.loanOffer && m.loanOffer.status === 'pending') || (m.loanOutOffer && m.loanOutOffer.status === 'pending') || (m.talk && m.talk.status === 'pending') || (m.job && m.job.status === 'pending') || (m.offer && m.offer.status === 'pending') || (m.press && m.press.status === 'pending') || (m.youthDec && m.youthDec.status === 'pending'));
 const msgMatch = (m, f) => f === 'vse' || (f === 'akce' ? needsAction(m) : m.type === f || (f === 'prestupy' && m.type === 'nabidka'));
 
 function ScoutView({ game, s }) {
@@ -12203,12 +12272,37 @@ function LoanOutOfferView({ game, m, onLoanOutOffer, locked }) {
         </div>
         {p && <div className="text-right text-sm"><div className="text-xs text-slate-400">Oni platí</div><div className="fm-display text-xl font-bold text-emerald-300">{Math.round(O.share * 100)} % platu</div><div className="text-xs text-slate-400">{O.share < 1 ? `my dál ${fmtMoney(Math.round(p.wage * (1 - O.share)))} týdně` : 'celý plat'}{O.fee ? `, poplatek ${fmtMoney(O.fee)}` : ''}</div></div>}
       </div>
+      {O.buy && <div className="mt-3 flex items-center gap-2 rounded-lg bg-black/25 px-3 py-2 text-sm" data-loanbuy><FileSignature className="h-4 w-4 shrink-0 fm-acc" /><span className="text-slate-200">Klauzule: <b className="text-white">{loanBuyText(O.buy)}</b></span></div>}
       {O.status === 'pending' ? (
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" disabled={locked || !p} onClick={() => onLoanOutOffer(m.id, true)} className={btnPrimary}><Check className="h-4 w-4" />Pustit na hostování</button>
           <button type="button" onClick={() => onLoanOutOffer(m.id, false)} className={btnGhost}><X className="h-4 w-4" />Odmítnout</button>
         </div>
       ) : <div className="mt-3 text-sm text-slate-300">{st}</div>}
+    </div>
+  );
+}
+function LoanBuyView({ game, m, onLoanBuy, locked }) {
+  const O = m.loanBuy;
+  const p = [game.clubId, game.reserveId].filter((id) => id && game.players[id]).flatMap((id) => game.players[id]).find((x) => x.id === O.pid);
+  const st = { accepted: 'Opci jsi uplatnil, hráč u nás zůstává natrvalo.', declined: 'Opci neuplatníš, hráč se po sezóně vrátí.', expired: 'Hostování skončilo, hráč se vrátil do svého klubu.' }[O.status];
+  return (
+    <div className="fm-card mt-5 p-4" data-loanbuyview>
+      <div className="flex flex-wrap items-center gap-3">
+        <FileSignature className="h-6 w-6 shrink-0 fm-acc" />
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-bold uppercase tracking-wide text-slate-400">Opce na přestup</div>
+          <div className="fm-display text-xl font-bold text-white">{p ? p.name : 'Hráč'}</div>
+          {p && <div className="text-xs text-slate-400">{POS_LABEL[p.pos]}, {p.age} let, CA {p.ovr}, {p.apps || 0} záp., {p.goals || 0} g.</div>}
+        </div>
+        <div className="text-right"><div className="text-xs text-slate-400">Cena</div><div className="fm-display text-xl font-bold text-white">{fmtMoney(O.price)}</div><div className="text-xs text-slate-400">v pokladně {fmtMoney(game.balance)}</div></div>
+      </div>
+      {O.status === 'pending' && p ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" disabled={locked} onClick={() => onLoanBuy(m.id, true)} className={btnPrimary}><Check className="h-4 w-4" />Uplatnit opci</button>
+          <button type="button" onClick={() => onLoanBuy(m.id, false)} className={btnGhost}><X className="h-4 w-4" />Vrátit hráče</button>
+        </div>
+      ) : <div className="mt-3 text-sm text-slate-300">{st || 'Rozhodnutí už neplatí.'}</div>}
     </div>
   );
 }
@@ -12228,6 +12322,7 @@ function LoanOfferView({ game, m, onLoanOffer, locked }) {
         </div>
         {p && <div className="text-right text-sm"><div className="text-xs text-slate-400">Platíme týdně</div><div className="fm-display text-xl font-bold text-emerald-300">{fmtMoney(roundWage(Math.max(100, p.wage * O.share)))}</div><div className="text-xs text-slate-400">{Math.round(O.share * 100)} % platu{O.fee ? `, poplatek ${fmtMoney(O.fee)}` : ''}</div></div>}
       </div>
+      {O.buy && <div className="mt-3 flex items-center gap-2 rounded-lg bg-black/25 px-3 py-2 text-sm" data-loanbuy><FileSignature className="h-4 w-4 shrink-0 fm-acc" /><span className="text-slate-200">Klauzule: <b className="text-white">{loanBuyText(O.buy)}</b></span></div>}
       {O.status === 'pending' ? (
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" disabled={locked || !p} onClick={() => onLoanOffer(m.id, true)} className={btnPrimary}><Check className="h-4 w-4" />Přijmout hostování</button>
@@ -12354,7 +12449,7 @@ function ScoutReportView({ game, r, onBuy, onDismiss, locked }) {
   );
 }
 
-function InboxScreen({ game, onLoanOffer, onLoanOutOffer, onRead, onOffer, onNegotiate, onPress, onTalk, onYouthDec, onJob, onScout, onScoutDismiss, locked, sel, setSel }) {
+function InboxScreen({ game, onLoanOffer, onLoanOutOffer, onLoanBuy, onRead, onOffer, onNegotiate, onPress, onTalk, onYouthDec, onJob, onScout, onScoutDismiss, locked, sel, setSel }) {
   const [filter, setFilter] = useState('vse');
   const list = game.inbox.filter((m) => msgMatch(m, filter));
   const cur = game.inbox.find((m) => m.id === sel) || list[0] || null;
@@ -12400,6 +12495,7 @@ function InboxScreen({ game, onLoanOffer, onLoanOutOffer, onRead, onOffer, onNeg
             {cur.job && <JobOfferView game={game} m={cur} onJob={onJob} />}
             {cur.loanOffer && <LoanOfferView game={game} m={cur} onLoanOffer={onLoanOffer} locked={locked} />}
             {cur.loanOutOffer && <LoanOutOfferView game={game} m={cur} onLoanOutOffer={onLoanOutOffer} locked={locked} />}
+            {cur.loanBuy && <LoanBuyView game={game} m={cur} onLoanBuy={onLoanBuy} locked={locked} />}
             {cur.sreport && (() => { const r = game.scouting && game.scouting.reports.find((x) => x.id === cur.sreport); return r ? <ScoutReportView game={game} r={r} locked={locked} onBuy={onScout} onDismiss={onScoutDismiss} /> : <p className="mt-3 text-xs text-slate-500">Report už není k dispozici.</p>; })()}
           </>
         )}
@@ -19349,9 +19445,12 @@ function ShortlistPanel({ game, act, locked, onOffer, onProfile }) {
 function LoanDialog({ game, act, p, cid, onClose }) {
   const T = loanTerms(game, cid, p);
   const [share, setShare] = useState(T.share);
+  const [bt, setBt] = useState('none');
+  const [price, setPrice] = useState(loanBuyBase(p));
   useEscape(true, onClose);
   const block = loanCheck(game);
-  const k = T.k * (share >= T.share ? 1 + (share - T.share) * 0.8 : Math.pow(share / T.share, 2));
+  const buy = bt === 'none' ? null : cleanLoanBuy(p, { type: bt, price });
+  const k = Math.min(0.97, T.k * (share >= T.share ? 1 + (share - T.share) * 0.8 : Math.pow(share / T.share, 2)) * loanBuyK(p, buy));
   const [wl, wc] = k >= 0.6 ? ['Ochotně', 'text-emerald-300'] : k >= 0.3 ? ['Možná', 'text-amber-300'] : ['Nerad', 'text-rose-300'];
   const c = CLUB_BY_ID[cid];
   return (
@@ -19363,7 +19462,7 @@ function LoanDialog({ game, act, p, cid, onClose }) {
           <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Zavřít"><X className="h-5 w-5" /></button>
         </header>
         <div className="space-y-3 p-4">
-          <p className="text-slate-300">Hostování platí do konce sezóny, potom se hráč vrátí do svého klubu. Nejochotněji kluby půjčují mladé hráče a ty, kdo u nich nehrají.</p>
+          <p className="text-slate-300">Hostování platí do konce sezóny, potom se hráč vrátí do svého klubu, pokud nedomluvíte klauzuli na přestup. Nejochotněji kluby půjčují mladé hráče a ty, kdo u nich nehrají.</p>
           <div className="grid grid-cols-2 gap-2 text-center text-xs">
             <div className="rounded-lg bg-black/30 p-2"><div className="text-slate-500">V klubu</div><div className="font-bold text-white">{T.why}</div></div>
             <div className="rounded-lg bg-black/30 p-2"><div className="text-slate-500">Pustí ho?</div><div className={`font-bold ${wc}`}>{wl}</div></div>
@@ -19373,11 +19472,22 @@ function LoanDialog({ game, act, p, cid, onClose }) {
             <input type="range" min={30} max={100} step={10} value={Math.round(share * 100)} onChange={(e) => setShare(+e.target.value / 100)} className="mt-1 w-full" aria-label="Podíl platu" />
             <div className="text-xs text-slate-500">Klub by chtěl zhruba {Math.round(T.share * 100)} %. Víc peněz zvýší šanci, méně ji sníží.{T.fee ? ` Poplatek za hostování ${fmtMoney(T.fee)}.` : ''}</div>
           </div>
+          <div data-loanclause>
+            <div className="mb-1 text-xs font-semibold text-slate-300">Klauzule na přestup</div>
+            <Segmented options={[{ value: 'none', label: 'Bez klauzule' }, { value: 'opt', label: 'Opce' }, { value: 'obl', label: 'Povinný přestup' }]} value={bt} onChange={setBt} />
+            {bt !== 'none' && (
+              <div className="mt-2">
+                <div className="flex justify-between text-xs"><span className="text-slate-300">Cena přestupu</span><b className="tabular-nums text-white">{fmtMoney(buy.price)}</b></div>
+                <input type="range" min={30} max={250} step={5} value={Math.round((price / loanBuyBase(p)) * 100)} onChange={(e) => setPrice(roundMoney(loanBuyBase(p) * +e.target.value / 100))} className="mt-1 w-full" aria-label="Cena přestupu v klauzuli" />
+                <div className="text-xs text-slate-500">Hodnota hráče {fmtMoney(p.value)}. {bt === 'opt' ? 'Opce: po sezóně se rozhodneš, jestli ho koupíš. Klub ji přijme spíš za cenu aspoň jako hodnota hráče.' : 'Povinný přestup: po sezóně u nás zůstane natrvalo a zaplatíme. Klub na něj kývne raději, stačí i trochu nižší cena.'}</div>
+              </div>
+            )}
+          </div>
           {block && <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">{block}</div>}
         </div>
         <footer className="flex justify-end gap-2 border-t border-white/10 px-4 py-2.5">
           <button type="button" onClick={onClose} className={btnGhost}>Zrušit</button>
-          <button type="button" disabled={!!block} onClick={() => { if (act((g) => requestLoan(g, p.id, share))) onClose(); }} className={btnPrimary}><Handshake className="h-4 w-4" />Požádat o hostování</button>
+          <button type="button" disabled={!!block} onClick={() => { if (act((g) => requestLoan(g, p.id, share, buy))) onClose(); }} className={btnPrimary}><Handshake className="h-4 w-4" />Požádat o hostování</button>
         </footer>
       </div>
     </div>
@@ -19624,11 +19734,26 @@ function TransfersScreen({ game, act, locked, askConfirm }) {
           </CardTable>
         </div>
       </section>
+      {(() => { const lin = [game.clubId, game.reserveId].filter((id) => id && game.players[id]).flatMap((id) => game.players[id]).filter((x) => x.loan && !x.loan.out); return lin.length > 0 && (
+        <section className={`${cardCls} p-4`} data-loanin>
+          <SectionTitle icon={Handshake}>Hráči u nás na hostování</SectionTitle>
+          <ul className="divide-y divide-white/5 text-sm">
+            {lin.map((pl) => { const B = pl.loan.buy; return (
+              <li key={pl.id} className="flex flex-wrap items-center gap-2 py-2">
+                <PosBadge pos={pl.pos} /><b className="text-white">{pl.name}</b>
+                <span className="text-slate-400">z klubu {CLUB_BY_ID[pl.loan.from] ? CLUB_BY_ID[pl.loan.from].name : ''}, CA {pl.ovr}, {pl.apps || 0} záp., {pl.goals || 0} g.</span>
+                <span className="ml-auto text-xs text-slate-400">{B ? loanBuyText(B) : 'bez klauzule, po sezóně se vrátí'}</span>
+                {B && B.type === 'opt' && <button type="button" disabled={locked} onClick={() => askConfirm({ title: `Uplatnit opci: ${pl.name}?`, body: <p>{pl.name} u nás zůstane natrvalo. Zaplatíme {fmtFull(B.price)} klubu {CLUB_BY_ID[pl.loan.from] ? CLUB_BY_ID[pl.loan.from].name : ''} a dostane plnou smlouvu s platem {fmtMoney(pl.loan.w || pl.wage)} týdně.</p>, confirmLabel: 'Uplatnit opci', onConfirm: () => act((g) => exerciseLoanBuy(g, pl.id)) })} className={`${btnPrimary} py-1`}><FileSignature className="h-4 w-4" />Uplatnit opci</button>}
+              </li>
+            ); })}
+          </ul>
+        </section>
+      ); })()}
       {(game.loanOut || []).length > 0 && (
         <section className={`${cardCls} p-4`} data-loanout>
           <SectionTitle icon={Handshake}>Naši hráči na hostování</SectionTitle>
           <ul className="divide-y divide-white/5 text-sm">
-            {(game.loanOut || []).map((L) => { const pl = game.players[L.cid] && game.players[L.cid].find((x) => x.id === L.pid); if (!pl) return null; return <li key={L.pid} className="flex flex-wrap items-center gap-2 py-2"><PosBadge pos={pl.pos} /><b className="text-white">{pl.name}</b><span className="text-slate-400">v klubu {CLUB_BY_ID[L.cid] ? CLUB_BY_ID[L.cid].name : ''}, CA {pl.ovr}</span><span className="text-slate-400">{pl.apps || 0} záp., {pl.goals || 0} g.{pl.rn ? `, známka ${(pl.rs / pl.rn).toFixed(2).replace('.', ',')}` : ''}</span><span className="ml-auto text-xs text-slate-500">platí {Math.round(L.share * 100)} % platu, vrátí se po sezóně</span></li>; })}
+            {(game.loanOut || []).map((L) => { const pl = game.players[L.cid] && game.players[L.cid].find((x) => x.id === L.pid); if (!pl) return null; return <li key={L.pid} className="flex flex-wrap items-center gap-2 py-2"><PosBadge pos={pl.pos} /><b className="text-white">{pl.name}</b><span className="text-slate-400">v klubu {CLUB_BY_ID[L.cid] ? CLUB_BY_ID[L.cid].name : ''}, CA {pl.ovr}</span><span className="text-slate-400">{pl.apps || 0} záp., {pl.goals || 0} g.{pl.rn ? `, známka ${(pl.rs / pl.rn).toFixed(2).replace('.', ',')}` : ''}</span><span className="ml-auto text-xs text-slate-500">platí {Math.round(L.share * 100)} % platu, {L.buy ? loanBuyText(L.buy) : 'vrátí se po sezóně'}</span></li>; })}
           </ul>
         </section>
       )}
@@ -20020,7 +20145,7 @@ export default function FotbalovyManazer() {
           <SectionNav game={game} tab={tab} setTab={setTab} match={match} unread={unread} onRestart={restart} onSettings={() => setSettingsOpen(true)} storageOk={storageOk} />
           <main className={`fm-scroll min-h-0 flex-1 overflow-y-auto p-3 ${FILL_TABS.has(tab) ? 'lg:overflow-hidden' : ''}`}>
           <div key={currency} ref={pageRef} className={FILL_TABS.has(tab) ? 'lg:h-full' : 'mx-auto max-w-screen-2xl'}>
-            {tab === 'schranka' && <InboxScreen game={game} onLoanOutOffer={(id, ok) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondLoanOutOffer(g, id, ok)); }} onLoanOffer={(id, ok) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondLoanOffer(g, id, ok)); }} sel={inboxSel} setSel={setInboxSel} onTalk={(id, i) => act((g) => respondTalk(g, id, i))} onRead={(id) => act((g) => { const m = g.inbox.find((x) => x.id === id); if (m) m.read = true; })} onOffer={(id, accept) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondOffer(g, id, accept)); }} onNegotiate={(fn) => { if (locked) { notify('Během zápasu nelze vyjednávat.', 'error'); return; } act(fn); }} onPress={(id, idx) => act((g) => respondPress(g, id, idx))} onYouthDec={(mid, pid, a) => { if (locked) { notify('Během zápasu nelze měnit smlouvy.', 'error'); return; } act((g) => youthDecide(g, mid, pid, a)); }} onJob={(id, a) => { if (locked) { notify('Během zápasu nelze měnit angažmá.', 'error'); return; } act((g) => respondJob(g, id, a)); }} onScout={(rid, dest) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => buyScouted(g, rid, dest)); }} onScoutDismiss={(rid) => act((g) => dismissReport(g, rid))} locked={locked} />}
+            {tab === 'schranka' && <InboxScreen game={game} onLoanBuy={(id, yes) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondLoanBuy(g, id, yes)); }} onLoanOutOffer={(id, ok) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondLoanOutOffer(g, id, ok)); }} onLoanOffer={(id, ok) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondLoanOffer(g, id, ok)); }} sel={inboxSel} setSel={setInboxSel} onTalk={(id, i) => act((g) => respondTalk(g, id, i))} onRead={(id) => act((g) => { const m = g.inbox.find((x) => x.id === id); if (m) m.read = true; })} onOffer={(id, accept) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => respondOffer(g, id, accept)); }} onNegotiate={(fn) => { if (locked) { notify('Během zápasu nelze vyjednávat.', 'error'); return; } act(fn); }} onPress={(id, idx) => act((g) => respondPress(g, id, idx))} onYouthDec={(mid, pid, a) => { if (locked) { notify('Během zápasu nelze měnit smlouvy.', 'error'); return; } act((g) => youthDecide(g, mid, pid, a)); }} onJob={(id, a) => { if (locked) { notify('Během zápasu nelze měnit angažmá.', 'error'); return; } act((g) => respondJob(g, id, a)); }} onScout={(rid, dest) => { if (locked) { notify('Během zápasu nelze uzavírat přestupy.', 'error'); return; } act((g) => buyScouted(g, rid, dest)); }} onScoutDismiss={(rid) => act((g) => dismissReport(g, rid))} locked={locked} />}
             {tab === 'klub' && <ClubScreen game={game} setTab={setTab} act={act} onSettings={() => setSettingsOpen(true)} />}
             {tab === 'taktika' && <TacticsScreen game={game} act={act} locked={locked} notify={notify} />}
             {tab === 'prehled' && (
