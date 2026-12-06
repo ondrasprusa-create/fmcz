@@ -6,6 +6,7 @@ import { Volume2, VolumeX } from 'lucide-react';
 import { createMatchView } from './render/view.js';
 import { setClubDb } from './render/legacyScene.js';
 import { createPitchSim } from './sim/sim.js';
+import { runWhileHidden } from './sim/background.js';
 import { createReplay } from './render/replay.js';
 import { createMatchAudio, soundPref } from './audio.js';
 import { createAudioDirector } from './audioDirector.js';
@@ -45,7 +46,7 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
   errRef.current = onError;
 
   useEffect(() => {
-    let raf = 0; let view = null; let ro = null; let stopped = false; let cleanupAudio = null;
+    let raf = 0; let view = null; let ro = null; let stopped = false; let cleanupAudio = null; let bg = null;
     const fail = (e) => {
       if (stopped) return;
       stopped = true; cancelAnimationFrame(raf);
@@ -83,6 +84,7 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
       };
       const loop = (rnow) => {
         if (stopped) return;
+        if (bg) bg.frame();
         const dt = last == null ? 0 : Math.min(0.1, (rnow - last) / 1000); last = rnow;
         try {
           const m = matchRef.current; const ctl = ctlRef.current;
@@ -134,9 +136,26 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
         raf = requestAnimationFrame(loop);
       };
       raf = requestAnimationFrame(loop);
+      // skrytá nebo zakrytá karta: requestAnimationFrame stojí, zápas posouvá časovač bez kreslení
+      bg = runWhileHidden({
+        step: (dt) => {
+          if (stopped) return;
+          try {
+            const m = matchRef.current;
+            if (m !== lastM) { sim.sync(m); lastM = m; }
+            if (rp.active) rp.reset(); // záznam gólu na pozadí nemá smysl
+            sim.step(dt, ctlRef.current);
+            const S = sim.state; const o = S.overlay && S.t < S.overlay.until ? S.overlay : null;
+            if (o !== lastOv) { lastOv = o; if (ctlRef.current.onAnn) ctlRef.current.onAnn(o); }
+          } catch (e) { fail(e); }
+        },
+        waiting: () => !!sim.state.done,
+        version: () => matchRef.current,
+        active: () => { const c = ctlRef.current; const m = matchRef.current; return !stopped && !!c.running && !c.frozen && !!m && m.status === 'live'; },
+      });
     } catch (e) { fail(e); }
     return () => {
-      stopped = true; cancelAnimationFrame(raf);
+      stopped = true; cancelAnimationFrame(raf); if (bg) bg.stop();
       if (ctlRef.current.onAnn) ctlRef.current.onAnn(null);
       if (ro) ro.disconnect();
       if (cleanupAudio) cleanupAudio();

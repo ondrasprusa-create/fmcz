@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import MatchPitch3DBeta from './src/match/MatchPitch3D.jsx';
+import { runWhileHidden } from './src/match/sim/background.js';
 import { soundPref } from './src/match/audio.js';
 import { createPitchSim } from './src/match/sim/sim.js';
 import { portraitLook, portraitReady, requestPortrait } from './src/match/render/portrait.js';
@@ -1452,13 +1453,19 @@ function seasonGrowth(p) {
   const games = (p.apps || 0) + (p.bapps || 0);
   const play = games >= 20 ? 1.25 : games >= 10 ? 1 : games >= 4 ? 0.75 : 0.45;
   if (p.age <= 24 && gap > 0) {
-    const base = p.age <= 19 ? rand(2, 6) : p.age <= 21 ? rand(1.5, 5) : rand(0.5, 3);
-    return Math.max(0, Math.round(Math.min(gap, base * play * clamp(gap / 8, 0.4, 1.3))));
+    const base = p.age <= 19 ? rand(1.2, 4) : p.age <= 21 ? rand(0.8, 3.2) : rand(0.3, 2);
+    return Math.max(0, Math.round(Math.min(gap, base * play * clamp(gap / 8, 0.4, 1.1))));
   }
   if (p.age <= 28) return gap > 0 ? randInt(0, 1) : randInt(-1, 1);
   return p.age <= 31 ? randInt(-2, 0) : randInt(-4, -1);
 }
 
+// strop růstu během jedné sezóny (trénink + pokrok za zápasy, bez letního skoku): talent nevyskočí o +15 za rok
+const seasonGrowCap = (age) => (age <= 19 ? 6 : age <= 21 ? 5 : age <= 24 ? 3 : 1);
+function seasonRoom(g, p) {
+  if (!p.ss || p.ss.s !== g.season) p.ss = { s: g.season, o: p.ovr };
+  return seasonGrowCap(p.age) - (p.ovr - p.ss.o);
+}
 // amatéři trénují po práci: dospělý kádr se v nižších soutěžích zlepšuje pomaleji (akademie ne)
 const amateurGrowthK = (g) => { const t = yTier(g); return t >= 6 ? 0.5 : t >= 4 ? 0.75 : 1; };
 function developmentTick(g) {
@@ -1475,7 +1482,7 @@ function developmentTick(g) {
     const games = (p.apps || 0) + (p.bapps || 0);
     const recent = games - (p.tk || 0);
     p.tk = games;
-    if (p.age > 23 || (p.pa || p.ovr) - p.ovr < 2) return;
+    if (p.age > 23 || (p.pa || p.ovr) - p.ovr < 2 || seasonRoom(g, p) <= 0) return;
     if (rnd() < clamp((0.12 + recent * 0.05) * K * (isSpec(g, 'mladez') && p.age <= 21 ? 1.6 : 1), 0, 0.7)) {
       p.ovr += 1;
       p.value = calcValue(p.ovr, p.age);
@@ -1588,9 +1595,10 @@ function trainPlayer(g, p, opts = {}) {
   const gap = Math.max(0, (p.pa || p.ovr) - p.ovr);
   const injF = (p.injury > 0 ? 0.25 : 1) * (opts.youth ? 1 : amateurGrowthK(g));
   if (gap > 0) {
-    const pts = 0.045 * ageF * clamp(gap / 10, 0.15, 1.6) * I.growth * (F.growth || 1) * injF * (opts.load ?? 1) * (opts.youth ? 1.15 : 1) * (opts.mentor ? 1.15 : 1) * (isSpec(g, 'mladez') && p.age <= 21 ? 1.25 : 1) * rand(0.6, 1.4);
+    const pts = (opts.youth ? 0.045 : 0.032) * ageF * clamp(gap / 10, 0.15, opts.youth ? 1.6 : 1.2) * I.growth * (F.growth || 1) * injF * (opts.load ?? 1) * (opts.youth ? 1.15 : 1) * (opts.mentor ? 1.15 : 1) * (isSpec(g, 'mladez') && p.age <= 21 ? 1.25 : 1) * rand(0.6, 1.4);
     p.tp = Math.round(((p.tp || 0) + pts) * 1000) / 1000;
     if (p.tp >= 1 && (p.age <= 13 || (opts.youth && p.age <= 21)) && p.ovr >= youthCap(p)) p.tp = 1;
+    else if (p.tp >= 1 && !opts.youth && seasonRoom(g, p) <= 0) p.tp = 1;
     else if (p.tp >= 1) {
       p.tp -= 1;
       p.ovr = Math.min(p.pa || 99, p.ovr + 1);
@@ -5494,6 +5502,23 @@ function doSub(m, side, outId, inId) {
   return true;
 }
 
+// Zápas ve skryté kartě nebo okně: místo trenéra rozhodne asistent, aby zápas nestál.
+// Standardka se nechá na hráčích, zraněného nebo chybějícího brankáře vystřídá jako u soupeře.
+function hiddenAutoPilot(m) {
+  if (!m || m.status !== 'live' || !m.userSide) return m;
+  if (m.spAsk && m.spAsk.ready) return decideSetPiece(m, {});
+  if (m.paused && !m.freeze && m.alert && (m.alert.kind === 'injury' || m.alert.kind === 'red')) {
+    const U = m.teams[m.userSide];
+    const stuck = U.onPitch.some((e) => e.injured && !e.sentOff) || !U.onPitch.some((e) => !e.sentOff && e.slot === 'BR');
+    if (!stuck) return m;
+    const c = clone(m); c.instant = true; aiManage(c, c.userSide); c.instant = false;
+    if (c.teams[c.userSide].subs === U.subs) return m;
+    c.alert = null; c.paused = false;
+    return c;
+  }
+  return m;
+}
+
 function changeTactics(m, side, formation, style, tac = null, why = '') {
   const T = m.teams[side];
   if ((!formation || formation === T.formation) && (!style || style === T.style) && !tac) return;
@@ -7890,7 +7915,7 @@ function cohesionAfterMatch(g, m, side, gain) {
 }
 function youthGrowth(g, cid, p) {
   const dev = seasonGrowth(p);
-  if (dev > 0 && p.age <= 22 && (cid === g.clubId || cid === g.reserveId) && isSpec(g, 'mladez')) return Math.min(Math.max(0, (p.pa || p.ovr) - p.ovr), Math.round(dev * 1.4 + 0.4));
+  if (dev > 0 && p.age <= 22 && (cid === g.clubId || cid === g.reserveId) && isSpec(g, 'mladez')) return Math.min(Math.max(0, (p.pa || p.ovr) - p.ovr), Math.round(dev * 1.25 + 0.3));
   return dev;
 }
 const mgrMorale = (g, d) => (isSpec(g, 'motivator') ? (d > 0 ? Math.round(d * 1.3) : Math.round(d * 0.7)) : d);
@@ -15975,8 +16000,9 @@ function MatchPitch2D({ match, running, speed, vmode, onPhaseDone, onAsk, onHud,
     const sim = createPitchSim(match);
     const kits = kitColors(match.homeId, match.awayId);
     const ctx = canvasRef.current.getContext('2d');
-    let raf; let last = null; let lastM = null; let lastOv = null;
+    let raf; let last = null; let lastM = null; let lastOv = null; let bg = null;
     const loop = (rnow) => {
+      if (bg) bg.frame();
       const dt = last == null ? 0 : Math.min(0.1, (rnow - last) / 1000); last = rnow;
       const m = matchRef.current;
       if (m !== lastM) { sim.sync(m); lastM = m; }
@@ -15987,7 +16013,20 @@ function MatchPitch2D({ match, running, speed, vmode, onPhaseDone, onAsk, onHud,
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); if (ctlRef.current.onAnn) ctlRef.current.onAnn(null); };
+    // skrytá nebo zakrytá karta: zápas běží dál bez kreslení (src/match/sim/background.js)
+    bg = runWhileHidden({
+      step: (dt) => {
+        const m = matchRef.current;
+        if (m !== lastM) { sim.sync(m); lastM = m; }
+        sim.step(dt, ctlRef.current);
+        const S = sim.state; const o = S.overlay && S.t < S.overlay.until ? S.overlay : null;
+        if (o !== lastOv) { lastOv = o; if (ctlRef.current.onAnn) ctlRef.current.onAnn(o); }
+      },
+      waiting: () => !!sim.state.done,
+      version: () => matchRef.current,
+      active: () => { const c = ctlRef.current; const m = matchRef.current; return !!c.running && !c.frozen && !!m && m.status === 'live'; },
+    });
+    return () => { cancelAnimationFrame(raf); bg.stop(); if (ctlRef.current.onAnn) ctlRef.current.onAnn(null); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [match.homeId, match.awayId, match.fixtureId]);
   return (
@@ -17100,6 +17139,12 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
     const t = setTimeout(() => setMatch((m) => (m && m.spAsk && !m.spAsk.ready ? { ...m, spAsk: { ...m.spAsk, ready: true } } : m)), 45000);
     return () => clearTimeout(t);
   }, [spAsk]); // eslint-disable-line react-hooks/exhaustive-deps
+  // skrytá karta nebo okno: zápas nečeká na trenéra (hiddenAutoPilot)
+  useEffect(() => {
+    const go = () => { if (document.hidden) setMatch((m) => hiddenAutoPilot(m)); };
+    go(); document.addEventListener('visibilitychange', go);
+    return () => document.removeEventListener('visibilitychange', go);
+  }, [spAsk && spAsk.ready, match && match.paused, match && match.alert]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!match) {
     return (
       <section className={`${cardCls} p-10 text-center`}>

@@ -74,7 +74,7 @@ if (r.error) fail(r.error); else {
 }
 // růst mladých: v okrese poloviční proti 1. lize, soupeřům rostou mladí také během sezóny
 {
-  const grow = (tier) => { const c = JSON.parse(JSON.stringify(g)); c.clubs[cid].lg = E.LEAGUE_DEFS.find((l) => l.country === 'CZE' && l.tier === tier).id; c.training = { focus: 'taktika', int: 'mid', days: tier >= 6 ? [0, 1, 0, 1, 0, 0, 0] : [1, 1, 1, 1, 1, 0, 0] }; const sq = c.players[cid]; sq.forEach((x) => Object.assign(x, { age: 18, ovr: 30, pa: 60, injury: 0 })); for (let i = 0; i < 30; i++) E.trainingWeek(c); return sq.reduce((t, x) => t + x.ovr - 30, 0) / sq.length; };
+  const grow = (tier) => { const c = JSON.parse(JSON.stringify(g)); c.clubs[cid].lg = E.LEAGUE_DEFS.find((l) => l.country === 'CZE' && l.tier === tier).id; c.training = { focus: 'taktika', int: 'mid', days: tier >= 6 ? [0, 1, 0, 1, 0, 0, 0] : [1, 1, 1, 1, 1, 0, 0] }; const sq = c.players[cid]; sq.forEach((x) => Object.assign(x, { age: 18, ovr: 30, pa: 60, injury: 0 })); for (let i = 0; i < 30; i++) E.trainingWeek(c); return sq.reduce((t, x) => t + x.ovr - 30 + (x.tp || 0), 0) / sq.length; }; // i rozpracovaný bod tréninku (tp)
   const low = grow(9); const top = grow(1); console.log(`růst osmnáctiletých tréninkem za 30 týdnů: okres +${low.toFixed(2)}, 1. liga +${top.toFixed(2)}`);
   if (!(low > 0 && low < top * 0.65 && low > top * 0.35)) fail('růst v okrese není zhruba poloviční');
   const opp = g.leagues[E.userLeague(g)].clubs.find((c) => c !== cid && g.players[c]); g.players[opp].forEach((x) => { x.age = 18; x.pa = x.ovr + 20; x.apps = 10; x.tk = 0; }); const s0 = g.players[opp].reduce((t, x) => t + x.ovr, 0); E.developmentTick(g);

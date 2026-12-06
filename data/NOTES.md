@@ -550,3 +550,10 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - **Zvuky:** v Nastavení je volba Zapnuté/Vypnuté (`soundPref` z `src/match/audio.js`, klíč `fm-match-sound`). Změna pošle událost `fm-sound` a 3D přenos ji převezme i během zápasu.
 - **Volný míč po střele** (tyč, vyražení, dorážka): `looseBall` v `src/match/sim/shape.js`. Platí 8 s po střele (`W.shotT` z `releaseShot`), dokud míč nikdo nemá. Míč dobíhají dva nejbližší z každého týmu. Útočící tým se jen dotáhne na 1,9 m, protože o míči dál rozhoduje plánovač (beat `collect`). Útočníci a záložníci u vápna dotahují na dorážku, bránící tým se stahuje mezi míč a branku a ostatní běží aspoň v klusu.
 - `tools/sim_check.mjs` nově měří volný míč: u míče je teď v průměru 7 hráčů místo 5. Nesoulad držení, ofsajd a daleká střela, které hlásí kontrola na 24 zápasech, jsou stejné i bez této změny.
+
+## Kolo 49: Pomalejší růst hráčů
+- Hráč rostl ze tří zdrojů zároveň: týdenní trénink (`trainPlayer`), pokrok za zápasy (`developmentTick`) a letní skok (`seasonGrowth` / `youthGrowth`). U velkého talentu se to sčítalo: 18 let, 68, potenciál 92, Práce s mládeží a vysoká intenzita dávalo +22 za sezónu.
+- Trénink dospělého kádru má `0.032` místo `0.045` a strop zohlednění potenciálu 1,2 místo 1,6. Akademie se nemění.
+- Letní skok: základ do 19 let 1,2–4, do 21 let 0,8–3,2, do 24 let 0,3–2, strop zohlednění potenciálu 1,1. Bonus za Práci s mládeží je ×1,25 + 0,3 (dřív ×1,4 + 0,4).
+- Strop růstu během sezóny (bez letního skoku): `seasonGrowCap` do 19 let 6, do 21 let 5, do 24 let 3, starší 1. Hlídá ho `seasonRoom(g, p)`, start sezóny je v `p.ss`.
+- Výsledek: medián do 19 let +3 až +5 za sezónu, nejlepší talent +8 (dřív +22). Měří to `tests/growth.mjs`. `tests/climb.mjs` počítá i rozpracovaný bod tréninku (`tp`).
