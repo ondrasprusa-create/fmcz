@@ -49,3 +49,19 @@ export async function deleteCloud(user, slot = 1) {
   const { error } = await sb.storage.from(BUCKET).remove([pathOf(user, slot)]);
   if (error) throw error;
 }
+
+/* smaže všechny soubory uživatele (kariéry, jména) a pak celý účet */
+export async function deleteAccount(user) {
+  const { data, error } = await sb.storage.from(BUCKET).list(user.id);
+  if (error) throw error;
+  if (data.length) { const r = await sb.storage.from(BUCKET).remove(data.map((f) => `${user.id}/${f.name}`)); if (r.error) throw r.error; }
+  const { error: e2 } = await sb.rpc('delete_my_account');
+  if (e2) throw e2;
+  await sb.auth.signOut();
+}
+
+/* hlášení chyby do tabulky bug_reports; jde i bez přihlášení */
+export async function sendBug(text, info) {
+  const { error } = await sb.from('bug_reports').insert({ text, info });
+  if (error) throw error;
+}

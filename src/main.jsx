@@ -1,5 +1,16 @@
 import React, { Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
+// písma z vlastního serveru (ne Google Fonts – kvůli GDPR)
+import '@fontsource/barlow/400.css';
+import '@fontsource/barlow/500.css';
+import '@fontsource/barlow/600.css';
+import '@fontsource/barlow/700.css';
+import '@fontsource/barlow-condensed/500.css';
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/700.css';
+import '@fontsource/barlow-condensed/600-italic.css';
+import '@fontsource/barlow-condensed/700-italic.css';
+import '@fontsource/barlow-condensed/800-italic.css';
 import './index.css';
 import App from '../fotbalovy-manazer.jsx';
 

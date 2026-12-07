@@ -41,3 +41,31 @@ Každý hráč tak vidí jen svou vlastní kariéru.
 - Skutečná jména z osobního balíčku se po přihlášení uloží do `jmena.json` vedle kariéry (vidí je jen jejich majitel) a na zařízení bez balíčku se sama stáhnou. Loga a fotky se nepřenášejí.
 - „Začít novou kariéru“ smaže i kariéru na serveru.
 - Kód je v `src/cloud.js`.
+
+## 4. Hlášení chyb a smazání účtu
+V projektu `fotbalovy-manazer` už je nastavené (migrace `ucet_a_hlaseni_chyb`). U nového projektu spusť v **SQL Editor**:
+```sql
+create table public.bug_reports (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  user_id uuid default auth.uid() references auth.users(id) on delete set null,
+  text text not null check (char_length(text) between 3 and 4000),
+  info jsonb not null default '{}'::jsonb check (pg_column_size(info) < 4000)
+);
+alter table public.bug_reports enable row level security;
+create policy "hlaseni chyb - zapis" on public.bug_reports for insert to anon, authenticated
+  with check (user_id is null or user_id = auth.uid());
+grant insert on public.bug_reports to anon, authenticated;
+
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'nepřihlášen'; end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+revoke execute on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
+```
+- Hlášení chyb čteš v Supabase v **Table Editor → bug_reports**. Hráči je jen zapisují, číst je nemůžou.
+- Upozornění Supabase „Signed-In Users Can Execute SECURITY DEFINER Function“ u `delete_my_account` je v pořádku: funkce smaže jen účet toho, kdo ji volá.
+- Texty zásad a podmínek jsou ve hře v `LEGAL` (fotbalovy-manazer.jsx). Údaje v [hranatých závorkách] (provozovatel, e-mail podpory) je potřeba doplnit a texty před vydáním nechat zkontrolovat právníkem.

@@ -4,7 +4,7 @@ import { runWhileHidden } from './src/match/sim/background.js';
 import { soundPref } from './src/match/audio.js';
 import { createPitchSim } from './src/match/sim/sim.js';
 import { portraitLook, portraitReady, requestPortrait } from './src/match/render/portrait.js';
-import { cloudOn, signInGoogle, signOut, onUser, loadCloud, saveCloud, deleteCloud, loadNames, saveNames } from './src/cloud.js';
+import { cloudOn, signInGoogle, signOut, onUser, loadCloud, saveCloud, deleteCloud, loadNames, saveNames, deleteAccount, sendBug } from './src/cloud.js';
 import {
   Trophy, Users, Shirt, ArrowLeftRight, Calendar, LayoutDashboard, Play, Pause, FastForward,
   Inbox, Wallet, TrendingUp, TrendingDown, Shield, Swords, HeartPulse, Activity, RotateCcw, X, Check,
@@ -9613,7 +9613,6 @@ function ensureV11(g) {
    ========================================================================== */
 
 const GLOBAL_CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;1,600;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap');
 /* Libovolné hodnoty Tailwindu jako čisté CSS (funguje i bez Tailwind kompilátoru) */
 .-right-\\[18px\\]{right:-18px}
 .bg-white\\/\\[0\\.06\\]{background-color:rgba(255,255,255,0.06)}
@@ -10910,6 +10909,7 @@ function MainMenu({ view, setView, game, slot, cloud, onContinue, onLoad, onLoad
             {cloud && (u
               ? <div className="flex items-center gap-1.5 pt-1 text-xs text-slate-400"><Check className="h-3.5 w-3.5 fm-acc" />Přihlášen: <span className="truncate font-semibold text-slate-200">{(u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || u.email}</span><button type="button" onClick={cloud.signOut} className="ml-1 underline hover:text-white">Odhlásit</button></div>
               : <button type="button" onClick={cloud.signIn} className={`${btnGhost} w-full justify-center`}><UserRound className="h-4 w-4" />Přihlásit se přes Google (kariéry i na jiném zařízení)</button>)}
+            <div className="pt-2"><LegalLinks game={game} cloud={cloud} /></div>
           </section>
         ) : (
           <section className="fm-card-hero mt-6 space-y-3 p-5">
@@ -11231,6 +11231,108 @@ function CloudBox({ cloud }) {
   );
 }
 
+/* Zásady, podmínky, hlášení chyb a smazání účtu. Údaje v [hranatých závorkách] doplní provozovatel. */
+const SUPPORT_EMAIL = '[doplnit e-mail podpory]';
+const OPERATOR = '[doplnit: jméno nebo firma, IČO, adresa]';
+const LEGAL = {
+  privacy: { title: 'Zásady ochrany osobních údajů', updated: '7. 12. 2026', parts: [
+    ['Kdo údaje zpracovává', `Správcem je ${OPERATOR}. Kontakt: ${SUPPORT_EMAIL}.`],
+    ['Hra bez přihlášení', 'Kariéra se ukládá jen do tvého prohlížeče (localStorage) a do souborů, které si sám stáhneš. Na náš server nic neodchází.'],
+    ['Přihlášení přes Google', 'Když se přihlásíš, dostaneme od Googlu tvé jméno, e-mail a identifikátor účtu. Používáme je jen k přihlášení a k tomu, aby tvoje uložené hry patřily tobě. Na server ukládáme tvoje kariéry a jména z osobního balíčku, který sis do hry nahrál. Vidíš je jen ty.'],
+    ['Hlášení chyb', 'Když nahlásíš chybu, uložíme tvůj text a technické údaje: verzi hry, prohlížeč, velikost obrazovky, adresu stránky a klub a datum v kariéře. Pokud jsi přihlášený, i identifikátor účtu. Slouží jen k opravě chyb.'],
+    ['Kdo nám pomáhá', 'Supabase (přihlášení a úložiště, servery v EU – Irsko), Vercel (provoz webu) a Google (přihlášení). Písma i grafiku hra načítá z vlastního serveru. Nepoužíváme reklamy ani analytické a sledovací nástroje.'],
+    ['Právní základ a doba uložení', 'Údaje zpracováváme, protože jsou potřeba k poskytování hry (plnění smlouvy). Uchováváme je, dokud máš účet. Hlášení chyb nejdéle 2 roky.'],
+    ['Tvoje práva', `Můžeš požádat o přístup k údajům, jejich opravu, výmaz, omezení zpracování a přenos a můžeš vznést námitku. Účet se všemi uloženými hrami smažeš sám v Nastavení → Smazat účet. Ostatní žádosti posílej na ${SUPPORT_EMAIL}. Stížnost můžeš podat u Úřadu pro ochranu osobních údajů (uoou.gov.cz).`],
+  ] },
+  terms: { title: 'Podmínky použití', updated: '7. 12. 2026', parts: [
+    ['Provozovatel', `${OPERATOR}. Kontakt: ${SUPPORT_EMAIL}.`],
+    ['Hra je fikce', 'Kluby, soutěže a hráči ve hře jsou smyšlení. Shoda jmen se skutečnými osobami nebo kluby je náhodná. Hra nemá vazbu na žádný fotbalový svaz, soutěž ani klub.'],
+    ['Účet a uložené hry', 'Účet je osobní. Uložené hry zálohujeme na serveru, ale neručíme za jejich ztrátu. Důležité kariéry si ukládej i do souboru (Nastavení → Uložit do souboru).'],
+    ['Vlastní obsah', 'Za loga, fotky a jména, která si do hry nahraješ v Editoru, odpovídáš ty. Musíš k nim mít právo a nesmíš je dál šířit, pokud to vlastník nepovolil.'],
+    ['Co se nesmí', 'Hru nesmíš rozebírat a šířit dál, obcházet její ochranu ani zatěžovat nebo napadat server.'],
+    ['Změny a ukončení', 'Hru můžeme měnit a vylepšovat. O podstatné změně podmínek dáme vědět ve hře. Účet můžeš kdykoli smazat.'],
+    ['Odpovědnost a právo', 'Hra se poskytuje tak, jak je. Řídí se právem České republiky. Spotřebitel může spor řešit i mimosoudně u České obchodní inspekce (coi.cz).'],
+  ] },
+};
+
+function LegalModal({ which, onClose }) {
+  const d = LEGAL[which];
+  return (
+    <Modal title={d.title} onClose={onClose} wide actions={<button type="button" onClick={onClose} className={btnPrimary}>Zavřít</button>}>
+      <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
+        {d.parts.map(([h, t]) => <section key={h}><h4 className="font-semibold text-white">{h}</h4><p>{t}</p></section>)}
+        <p className="text-xs text-slate-500">Platné od {d.updated}.</p>
+      </div>
+    </Modal>
+  );
+}
+
+function BugModal({ game, onClose }) {
+  const [text, setText] = useState('');
+  const [st, setSt] = useState('');
+  const info = {
+    verze: typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev', adresa: window.location.href.split('?')[0], prohlizec: navigator.userAgent,
+    obrazovka: `${window.innerWidth}×${window.innerHeight} @${window.devicePixelRatio || 1}`,
+    ...(game ? { klub: game.clubId, datum: game.date, sezona: game.season } : {}),
+  };
+  const send = async () => {
+    setSt('sending');
+    try { await sendBug(text.trim(), info); setSt('ok'); }
+    catch (e) {
+      try { await navigator.clipboard.writeText(`${text.trim()}\n\n${JSON.stringify(info, null, 1)}`); setSt('copied'); } catch (e2) { setSt('error'); }
+    }
+  };
+  if (st === 'ok' || st === 'copied') return (
+    <Modal title="Nahlásit chybu" onClose={onClose} actions={<button type="button" onClick={onClose} className={btnPrimary}>Zavřít</button>}>
+      {st === 'ok' ? 'Díky, hlášení jsme dostali.' : `Hlášení se nepodařilo odeslat, tak jsme ho zkopírovali do schránky. Vlož ho prosím do e-mailu na ${SUPPORT_EMAIL}.`}
+    </Modal>
+  );
+  return (
+    <Modal title="Nahlásit chybu" onClose={onClose} wide actions={<>
+      <button type="button" onClick={onClose} className={btnGhost}>Zrušit</button>
+      <button type="button" onClick={send} disabled={text.trim().length < 3 || st === 'sending'} className={btnPrimary}>{st === 'sending' ? 'Odesílám…' : 'Odeslat'}</button>
+    </>}>
+      <label className="block">
+        <span className="mb-1 block text-slate-400">Co se stalo a co jsi zrovna dělal?</span>
+        <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 4000))} rows={6} className="w-full rounded-lg border border-white/10 bg-black/30 p-2 text-slate-100" autoFocus />
+      </label>
+      <p className="mt-2 text-xs text-slate-500">Přibalíme i verzi hry, prohlížeč, velikost obrazovky a klub a datum v kariéře, ať chybu najdeme rychleji.</p>
+      {st === 'error' && <p className="mt-2 text-amber-300">Odeslat ani zkopírovat se nepodařilo. Napiš nám prosím na {SUPPORT_EMAIL}.</p>}
+    </Modal>
+  );
+}
+
+function DeleteAccountModal({ cloud, onClose }) {
+  const [st, setSt] = useState('');
+  const run = () => { setSt('busy'); deleteAccount(cloud.user).then(() => setSt('done'), () => setSt('error')); };
+  return (
+    <Modal title="Smazat účet" onClose={st === 'busy' ? null : onClose} actions={st === 'done'
+      ? <button type="button" onClick={onClose} className={btnPrimary}>Zavřít</button>
+      : <><button type="button" onClick={onClose} disabled={st === 'busy'} className={btnGhost}>Zrušit</button><button type="button" onClick={run} disabled={st === 'busy'} className={`${btnGhost} border-rose-500/50 text-rose-200`}>{st === 'busy' ? 'Mažu…' : 'Smazat natrvalo'}</button></>}>
+      {st === 'done' ? 'Účet i kariéry na serveru jsou smazané a byl jsi odhlášen. Kariéry uložené v tomto prohlížeči zůstaly.'
+        : <>Smaže se tvůj účet a všechny kariéry a jména uložené na serveru. Vrátit to nejde. Kariéry v tomto prohlížeči a stažené soubory zůstanou.
+          {st === 'error' && <p className="mt-2 text-amber-300">Smazání se nepodařilo. Zkus to znovu, nebo napiš na {SUPPORT_EMAIL}.</p>}</>}
+    </Modal>
+  );
+}
+
+/* odkazy na zásady, podmínky, hlášení chyb (a smazání účtu v Nastavení) */
+function LegalLinks({ game, cloud, withDelete }) {
+  const [open, setOpen] = useState(null);
+  const link = 'underline decoration-white/20 underline-offset-2 hover:text-white';
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
+      <button type="button" className={link} onClick={() => setOpen('bug')}>Nahlásit chybu</button>
+      <button type="button" className={link} onClick={() => setOpen('privacy')}>Ochrana osobních údajů</button>
+      <button type="button" className={link} onClick={() => setOpen('terms')}>Podmínky použití</button>
+      {withDelete && cloud && cloud.user && <button type="button" className={`${link} text-rose-300`} onClick={() => setOpen('delete')}>Smazat účet</button>}
+      {open === 'bug' && <BugModal game={game} onClose={() => setOpen(null)} />}
+      {(open === 'privacy' || open === 'terms') && <LegalModal which={open} onClose={() => setOpen(null)} />}
+      {open === 'delete' && <DeleteAccountModal cloud={cloud} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
 function SettingsModal({ game, currency, onCurrency, onExport, onImport, storageOk, cloud, onClose }) {
   const size = saveSizeOf();
   const [sound, setSound] = useState(() => soundPref.get());
@@ -11259,6 +11361,10 @@ function SettingsModal({ game, currency, onCurrency, onExport, onImport, storage
             {game && <button type="button" onClick={onExport} className={btnGhost}><Download className="h-4 w-4" />Uložit do souboru</button>}
             <FileButton label="Načíst ze souboru" accept=".json,application/json" onFile={onImport} className={btnGhost} />
           </div>
+        </section>
+        <section className="border-t border-white/10 pt-4">
+          <h4 className="mb-2 text-sm font-semibold text-white">Podpora a soukromí</h4>
+          <LegalLinks game={game} cloud={cloud} withDelete />
         </section>
       </div>
     </Modal>
@@ -18578,7 +18684,7 @@ function EuroScreen({ game, act }) {
               <>
                 <div className="space-y-1.5 text-sm text-slate-300">
                   {(ACCESS[accessOf(userNation(game))] || []).map((s, i) => <div key={i} className="flex gap-2"><b className="w-16 shrink-0 text-white">{i + 1}. místo</b><span>{stepLabel(s)}</span></div>)}
-                  {!(ACCESS[accessOf(userNation(game))] || []).length && <div>Země nepatří do UEFA – kluby hrají jen domácí soutěže.</div>}
+                  {!(ACCESS[accessOf(userNation(game))] || []).length && <div>Země nehraje evropské poháry – kluby hrají jen domácí soutěže.</div>}
                 </div>
               </>
             ) : (<>
@@ -18630,7 +18736,7 @@ function EuroScreen({ game, act }) {
                 </section>
               )}
               <section className={`${cardCls} p-4`}>
-                <SectionTitle icon={Coins}>Odměny UEFA</SectionTitle>
+                <SectionTitle icon={Coins}>Odměny za evropské poháry</SectionTitle>
                 <div className="space-y-1 text-xs text-slate-300">
                   {[['Účast v ligové fázi', Cdef.part], ['Výhra / remíza', `${fmtMoney(Cdef.win)} / ${fmtMoney(Cdef.draw)}`], ['Bonus za umístění (1. místo)', Cdef.rank * 36], ['Play-off', Cdef.ko.po], ['Osmifinále', Cdef.ko.r16], ['Čtvrtfinále', Cdef.ko.qf], ['Semifinále', Cdef.ko.sf], ['Finále', Cdef.ko.f], ['Vítězství', Cdef.ko.champ]].map(([a, b]) => <div key={a} className="flex justify-between gap-2"><span className="text-slate-400">{a}</span><b className="tabular-nums">{typeof b === 'number' ? fmtMoney(b) : b}</b></div>)}
                 </div>

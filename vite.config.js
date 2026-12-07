@@ -13,6 +13,8 @@ const personalData = (command) => ({
 
 export default defineConfig(({ command }) => ({
   plugins: [personalData(command), react()],
+  // verze do hlášení chyb: commit z Vercelu, jinak datum sestavení
+  define: { __BUILD__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7) || new Date().toISOString().slice(0, 16)) },
   server: { port: 5173 },
   optimizeDeps: { include: ['three'] },
   build: { chunkSizeWarningLimit: 4000 },

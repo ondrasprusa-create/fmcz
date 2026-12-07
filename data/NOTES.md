@@ -557,3 +557,9 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Letní skok: základ do 19 let 1,2–4, do 21 let 0,8–3,2, do 24 let 0,3–2, strop zohlednění potenciálu 1,1. Bonus za Práci s mládeží je ×1,25 + 0,3 (dřív ×1,4 + 0,4).
 - Strop růstu během sezóny (bez letního skoku): `seasonGrowCap` do 19 let 6, do 21 let 5, do 24 let 3, starší 1. Hlídá ho `seasonRoom(g, p)`, start sezóny je v `p.ss`.
 - Výsledek: medián do 19 let +3 až +5 za sezónu, nejlepší talent +8 (dřív +22). Měří to `tests/growth.mjs`. `tests/climb.mjs` počítá i rozpracovaný bod tréninku (`tp`).
+
+## Před komerčním vydáním (prosinec 2026)
+- České amatérské kluby (3. liga a níž) mají vymyšlené názvy: zkratka (TJ/SK/FK…) a jen obec, bez značek jako Sokol, Slavoj či sponzorů. Pražské kluby bez čtvrti dostaly smyšlenou čtvrť. ID klubů zůstala, takže rozehrané kariéry fungují. Skutečné názvy jsou jen v osobním balíčku (`tools/names_pack.mjs`). Soutěže ČFL a MSFL jsou teď „3. liga – sk. A/B/C“. Generuje `tools/make_commercial.mjs`.
+- V textech hry už není „UEFA“ (evropské poháry).
+- Písma Barlow a Barlow Condensed jsou z npm `@fontsource` (import v `src/main.jsx`), ne z Google Fonts.
+- Hlavní menu a Nastavení mají odkazy Nahlásit chybu, Ochrana osobních údajů a Podmínky použití. V Nastavení je u přihlášeného i Smazat účet. Texty jsou v `LEGAL`, provozovatel a e-mail podpory jsou zatím „[doplnit]“. Hlášení se ukládají do Supabase tabulky `bug_reports`, a když to nejde, zkopírují se do schránky. Smazání účtu odstraní soubory v úložišti a zavolá `delete_my_account()`. SQL je v `docs/supabase.md`.

@@ -115,7 +115,31 @@ czRows.forEach((r) => {
   else clubNames[nid] = genClub(id, cc, r[1]);
   realClubNames[nid] = { name: r[1], nick: r[2], short: r[3], stadium: r[7] };
 });
-usedClubNames.forEach(() => {});
+// české amatérské kluby (3. liga a níž): ID zůstává (kvůli rozehraným kariérám), název bez značky klubu, jen obec
+const BRAND = new Set('Sokol SOKOL Slavoj Spartak Jiskra Baník Slovan Tatran Slavia Sparta Čechie Union Lokomotiva Loko Viktoria Viktorie Start Dynamo Olympia Olympie Bohemia Bohemians Junior Družba Rapid Fotbalová Fotbal Akademie Meteor Lev Vltavan Hraničář Prague Motorlet Admira Aritma Unie Senco Okula Tempo Hvězda Slavie Sigma Zbrojovka Dukla Zenit Kotva Agro Agria Jednota Lokomotiva Spartak Sportovní Klub Klubu Slovanu Mládí Mládež Football Club Fotbalový Sportclub Sporting Arsenal Real Inter Calcio Stadion Hanácká Slovácko Atletico Partizán Spartakus Svornost Orel Dělnická Lokomotivy Montas Dosta Mikulášek Zálesí Fortuna Iskra Avia Viktorka Trnávka Turbo Draken Torpédo Victoria Vitality Energie Kovo Kovostroj Tesla Chemik Elektro Energetik Strojírny Rudá Hvězdy Sokola Viktorií Dynama Elko Football Club Huhtamaki Kofola Fatra Kovofiniš Hrtus & Partner Moravan Rozvoj Maraton Blaník Posázavan Jívan Dálnice Praga Raptors Partisan Galaksia Prosex Alexe Zbura Mezinárodní Svaz Mládeže Bospor Sport-Club Městský škola Povltavská Beskyd Malše Uhelné sklady Ambassadors International GORDIC Galaksia'.split(' '));
+const czPrefixes = ['TJ', 'SK', 'FK', 'SC', 'AFK', 'FC'];
+const amateurPlace = (nick) => nick.replace('Český Lev ', '').replace(/ [BC]$/, '').split(/\s+/).filter((t) => t && !BRAND.has(t) && !/\d/.test(t) && !/^\p{Lu}{2,}$/u.test(t) && !/^[A-Z]-?\d/.test(t)).join(' ').replace(/^- | -$/g, '').trim();
+const PRAGUE = 'Kunratice Chodov Hostivař Radotín Zbraslav Modřany Řepy Stodůlky Letňany Kbely Ruzyně Suchdol Troja Libeň Karlín Smíchov Nusle Krč Michle Strašnice Malešice Hloubětín Čakovice Satalice Uhříněves Petrovice Lipence Slivenec Řeporyje Zličín Ďáblice Vinoř Běchovice Klánovice Koloděje Dubeč Benice Kolovraty Lochkov Komořany Braník Vysočany Prosek Střížkov Bohnice Kobylisy Bubeneč Břevnov Motol Košíře Jinonice Butovice Hlubočepy Záběhlice Vršovice Žižkov Holešovice Dejvice Vokovice Liboc'.split(' ');
+const praguePick = {}; const usedPrague = new Set();
+czRows.forEach((r) => {
+  if (renamed.has(r[0]) || clubNames[r[0]]) return;
+  const parent = RES[r[0]];
+  const suffix = / C$/.test(r[1]) ? ' C' : / B$/.test(r[1]) || parent ? ' B' : '';
+  let place = amateurPlace(r[2]) || amateurPlace(String(r[7] || '').replace(/^Hřiště /, ''));
+  if (!place) { const w = r[2].replace(/ [BC]$/, '').split(/\s+/).find((t) => !/\d/.test(t) && !czPrefixes.includes(t) && /^\p{Lu}{2,}$/u.test(t)); if (w) place = w[0] + w.slice(1).toLowerCase(); else console.log('amatér bez obce:', r[1]); }
+  // pražské kluby: obecné „Praha“ nahradí čtvrť, ať se nepletou
+  if (!place || /^Praha( [IVX]+)?$/.test(place)) { const key = r[1].replace(/ [BC]$/, ''); praguePick[key] ??= PRAGUE.find((d, i) => i >= Math.floor(rng(hash(`pha:${key}`))() * PRAGUE.length) && !usedPrague.has(d)) || PRAGUE.find((d) => !usedPrague.has(d)); usedPrague.add(praguePick[key]); place = `Praha-${praguePick[key]}`; }
+  const rr = rng(hash(`am:${r[1].replace(/ [BC]$/, "")}`)); const start = Math.floor(rr() * czPrefixes.length);
+  let name = null;
+  for (let k = 0; k < czPrefixes.length * 2 && !name; k++) {
+    const n = `${czPrefixes[(start + k) % czPrefixes.length]} ${place}${k >= czPrefixes.length ? `-${['Sever', 'Jih', 'Západ', 'Východ', 'Střed', 'Město'][k % 6]}` : ''}${suffix}`;
+    if (!usedClubNames.has(norm(n)) && !allRealClubNames.has(norm(n))) name = n;
+  }
+  if (!name) throw new Error(`Nepodařilo se vymyslet název pro ${r[0]}`);
+  usedClubNames.add(norm(name));
+  clubNames[r[0]] = { name, nick: place + suffix, short: r[3], stadium: r[7] ? `Hřiště ${place}` : r[7] };
+  realClubNames[r[0]] = { name: r[1], nick: r[2], short: r[3], stadium: r[7] };
+});
 // kontrola: žádný neutrální název nesmí být skutečný
 Object.values(clubNames).forEach((c) => { if (allRealClubNames.has(norm(c.name))) throw new Error(`Neutrální název koliduje se skutečným: ${c.name}`); });
 
@@ -199,7 +223,7 @@ const countryName = Object.fromEntries(R.WORLD_COUNTRIES.map((c) => [c.code, c.n
 const groups = {};
 LEAGUES.forEach((L) => { const k = `${L.country}|${L.tier}`; (groups[k] = groups[k] || []).push(L); });
 const LEAGUE_DEFS = LEAGUES.map((L) => {
-  const neutral = L.country !== 'CZE' || L.tier <= 2;
+  const neutral = L.country !== 'CZE' || L.tier <= 3;
   if (!neutral) return L;
   realLeagues[L.id] = { name: L.name, full: L.full, short: L.short };
   const g = groups[`${L.country}|${L.tier}`]; const gi = g.indexOf(L);
@@ -212,8 +236,8 @@ const LEAGUE_DEFS = LEAGUES.map((L) => {
 /* ---------- zápis ---------- */
 const js = (v) => JSON.stringify(v);
 const out = `/* KOMERČNÍ DATA – generuje tools/make_commercial.mjs ze skutečných dat (data/realita, mimo git). Needitovat ručně.
-   Hráči velkých soutěží a zahraničních klubů jsou vymyšlení; české amatérské kluby a soutěže (3. liga a níž) jsou skutečné,
-   soupisky v nich jsou vymyšlené. Skutečná jména si uživatel vloží sám (soupiska z fotbal.cz) nebo balíčkem. */
+   Hráči velkých soutěží a zahraničních klubů jsou vymyšlení; české amatérské kluby mají vymyšlený název z obce,
+   soutěže od 4. ligy mají obecné názvy (divize, přebory, třídy). Skutečná jména si uživatel vloží sám (soupiska z fotbal.cz) nebo balíčkem. */
 const LEAGUE_DEFS = ${js(LEAGUE_DEFS)};
 const CLUB_ROWS = ${js(CLUB_ROWS)};
 const INITIAL_LEAGUES = ${js(INITIAL_LEAGUES)};
