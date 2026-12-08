@@ -128,9 +128,9 @@ export function autoSlowCheck(st, m, evts, ctl, tk, jump) {
 }
 export function hudPing(st, ctl) {
   if (!ctl || !ctl.onHud) return;
-  const k = `${st.caption ? st.caption.id : ''}|${st.shown ? `${st.shown.home}:${st.shown.away}` : ''}|${st.done ? 1 : 0}`;
+  const k = `${st.caption ? st.caption.id : ''}|${st.shown ? `${st.shown.home}:${st.shown.away}` : ''}|${st.done ? 1 : 0}|${st.tick}`;
   if (k === st.hudKey) return;
   st.hudKey = k;
-  ctl.onHud({ caption: st.caption, shown: st.shown ? { ...st.shown } : null, idle: !!st.done });
+  ctl.onHud({ caption: st.caption, shown: st.shown ? { ...st.shown } : null, idle: !!st.done, tk: st.tick });
 }
 export const capOf = (e) => ({ id: e.id, text: e.text, kind: e.kind, side: e.side, minute: e.minute, extra: e.extra || 0 });

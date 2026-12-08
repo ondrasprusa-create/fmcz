@@ -5417,10 +5417,21 @@ function pushEvent(m, kind, side, text, data = null) {
 const mTick = (m) => (m.tick ?? m.minute);
 const clockOf = (m) => (m.extra ? `${m.minute}+${m.extra}′` : `${m.minute}′`);
 const evClock = (e) => (e.extra ? `${e.minute}+${e.extra}′` : `${e.minute}′`);
-const ratingOf = (e) => clamp(e.rt ?? 6.5, 3, 10);
+/* Známka v zápase. Engine počítá minutu dřív, než ji přenos přehraje, a tak živé rozhraní (RT_VIEW, nastavuje
+   obrazovka zápasu) skládá známku jen ze změn minut, které už přenos dohrál. */
+let RT_VIEW = null;
+const ratingOf = (e) => {
+  const v = RT_VIEW;
+  if (!v) return clamp(e.rt ?? 6.5, 3, 10);
+  let r = e.rt0 !== undefined ? e.rt0 : clamp(e.rt ?? 6.5, 3, 10);
+  if (e.rt0 !== undefined) for (const [id, d, tk] of v.log) if (id === e.id && (tk < v.tk || (tk === v.tk && v.idle))) r = Math.round(clamp(r + d, 3, 10) * 100) / 100;
+  return r;
+};
 function rate(m, e, d) {
   if (!e || m.silent) return;
+  if (e.rt0 === undefined) e.rt0 = e.rt ?? 6.5; // výchozí známka před první změnou
   e.rt = Math.round(clamp((e.rt ?? 6.5) + d, 3, 10) * 100) / 100;
+  (m.rtLog || (m.rtLog = [])).push([e.id, d, mTick(m)]);
 }
 const SHOUTS = {
   povzbudit: { label: 'Povzbudit', desc: 'Morálka +, větší nasazení', att: 1.03, def: 1.03, mid: 1.02, drain: 1.05, poss: 0, morale: 6, text: (n) => `${n}: trenér od postranní čáry povzbuzuje své hráče – tým dostal novou energii.` },
@@ -17413,6 +17424,9 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
   const [showAll, setShowAll] = useState(true);
   const [note3d, setNote3d] = useState(null);
   const [hud, setHud] = useState(null);
+  // známky jen za dohrané akce (viz ratingOf); bez přenosu nebo po konci zápasu skutečné
+  RT_VIEW = match && match.status === 'live' && hud && hud.tk != null && match.rtLog ? { log: match.rtLog, tk: hud.tk, idle: !!hud.idle } : null;
+  useEffect(() => () => { RT_VIEW = null; }, []);
   const [ann, setAnn] = useState(null); // oznámení přes hřiště (gól, faul…)
   const [statsOpen, setStatsOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 900);
   const [ctrlOpen, setCtrlOpen] = useState(false);
