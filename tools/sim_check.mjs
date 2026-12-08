@@ -15,6 +15,7 @@ const N = +arg('matches', 24);
 const SEED = +arg('seed', 7);
 const OUT = path.resolve(arg('out', process.env.SIM_CHECK_OUT || path.join(os.tmpdir(), 'fm-sim-check')));
 const VERBOSE = process.argv.includes('--verbose');
+const GKUP = process.argv.includes('--gkup'); // náš tým od začátku prohrává 0:3 a ke každé standardce posílá brankáře do vápna
 const DUMP_M = arg('only', null); const DUMP_T = (arg('dump', '') || '').split(',').filter(Boolean).map(Number);
 
 /* ---------- deterministický Math.random pro engine ---------- */
@@ -38,7 +39,7 @@ const E = await import(pathToFileURL(enginePath).href);
 const { createPitchSim } = await import(pathToFileURL(path.join(ROOT, 'src/match/sim/sim.js')).href);
 
 /* ---------- metriky ---------- */
-const M = {
+const M = { acts: {}, actSeen: new Set(),
   speeds: [], maxSpeed: 0, kicks: {}, spreadIn: [], spreadOut: [], widthIn: [], teleports: [], offsideBad: [], offsidePlanMiss: [],
   minuteBad: [], phaseLong: [], doneBad: [], stalls: 0, mismatch: 0, fallback: 0, exceptions: [], headDist: [], saveReach: [], phaseDur: [],
   looseSpeed: [], looseNear: [], shotDist: [], hdrDist: [], defNear: [], alone: 0, recover: 0, missed: 0, repick: 0, matches: 0, minutes: 0, goals: 0, shots: 0, simTime: 0,
@@ -59,6 +60,7 @@ for (let mi = 0; mi < fixtures.length; mi++) {
   const vmode = vmodes[mi % vmodes.length];
   const speed = speeds[mi % speeds.length];
   let m = E.createMatch(g, f);
+  if (GKUP) m.score[m.userSide === 'home' ? 'away' : 'home'] = 3; // náš tým prohrává, brankář chodí do vápna
   let doneCalls = {};
   let want = false;
   const ctl = { running: true, speed, vmode, frozen: false, slow: null, done: () => { want = true; doneCalls[sim.state.tick] = (doneCalls[sim.state.tick] || 0) + 1; }, onHud: () => {} };
@@ -97,6 +99,7 @@ for (let mi = 0; mi < fixtures.length; mi++) {
       }
       prev[id] = { x: p.x, z: p.z };
       if (p.speed > M.maxSpeed) M.maxSpeed = p.speed;
+      if (p.action && ['heel', 'bicycle', 'diveHeader'].includes(p.action.type)) { const k = `${mi}:${id}:${p.action.t0}`; if (!M.actSeen.has(k)) { M.actSeen.add(k); M.acts[p.action.type] = (M.acts[p.action.type] || 0) + 1; } }
     }
     for (const id in prev) if (!S.players[id]) delete prev[id];
     const b = S.ball;
@@ -131,7 +134,7 @@ for (let mi = 0; mi < fixtures.length; mi++) {
       if (want) {
         want = false;
         m = E.simulateMinute(m);
-        if (m.spAsk) m = E.decideSetPiece(m, {}); // rozhodnutí i upozornění čekající na trenéra přeskočit
+        if (m.spAsk) m = E.decideSetPiece(m, m.spAsk.side === m.userSide && m.spAsk.kind !== 'pen' && m.score[m.userSide] < m.score[m.userSide === 'home' ? 'away' : 'home'] ? { gkUp: true } : {}); // rozhodnutí i upozornění čekající na trenéra přeskočit
         if (m.paused) m = { ...m, paused: false, alert: null };
         if (m.status === 'halftime') m = { ...m, status: 'live' };
         sim.sync(m);
@@ -161,7 +164,8 @@ for (let mi = 0; mi < fixtures.length; mi++) {
       if (x.planOff && !x.offside) M.offsidePlanMiss.push(`m${mi} t${x.tk}`);
       if (!x.planOff && x.offside && OPEN_RESTART.has(x.restart) && x.kind !== 'throw') M.offsideBad.push(`m${mi} t${x.tk} ${x.kind} → ${x.to}`);
     }
-    if (x.e === 'shot') { (x.header ? M.hdrDist : M.shotDist).push(x.dist); M.shots++; push(x.header ? 'shotHeader' : x.pen ? 'shotPen' : x.fk ? 'shotFk' : 'shot', x.speed); }
+    if (x.e === 'emptyNet') M.emptyNet = (M.emptyNet || 0) + 1;
+    if (x.e === 'shot') { if (x.how !== 'pulka') (x.header ? M.hdrDist : M.shotDist).push(x.dist); else M.pulka = (M.pulka || 0) + 1; M.shots++; push(x.header ? 'shotHeader' : x.pen ? 'shotPen' : x.fk ? 'shotFk' : 'shot', x.speed); }
   }
   if (DUMP_M !== null && +DUMP_M === mi) {
     for (const tk of DUMP_T) {
@@ -179,7 +183,7 @@ for (let mi = 0; mi < fixtures.length; mi++) {
     if (!T.some((x) => x.e === 'phaseEnd') && !(m.status === 'finished' && tk === m.tick && T.some((x) => x.e === 'phase'))) bad('fáze nedoběhla');
     const last = (m.tick ?? m.minute);
     if (tk > 0 && tk < last && (doneCalls[tk] || 0) !== 1) M.doneBad.push(`m${mi} t${tk}: done ×${doneCalls[tk] || 0}`);
-    const res = ev.find((e) => ['goal', 'save', 'miss', 'post'].includes(e.kind));
+    const res = [...ev].reverse().find((e) => ['goal', 'save', 'miss', 'post'].includes(e.kind)); // poslední výsledek (po standardce může přijít brejk do prázdné)
     if (res) {
       // dorážka = dvě střely (poslední rozhoduje), neuznaný gól = míč v síti, ale v enginu bez gólu
       const shot = T.filter((x) => x.e === 'shot').pop();
@@ -197,6 +201,9 @@ for (let mi = 0; mi < fixtures.length; mi++) {
           if ((!k || k.by !== res.a) && res.dv !== 'kratce') bad(`asistence ${k ? k.by : '–'} ≠ ${res.a}`);
         }
       }
+      if (ev.some((e) => e.gkUp)) M.gkUpSp = (M.gkUpSp || 0) + 1;
+      if (res.kind === 'goal' && res.empty) M.emptyGoals = (M.emptyGoals || 0) + 1;
+      if (res.kind === 'goal' && res.gkUp && res.p && ev.some((e) => e.gkUp)) M.gkGoals = (M.gkGoals || 0) + (/BRANKÁŘE/.test(res.text || '') ? 1 : 0);
       if (res.kind === 'goal') { M.goals++; if (!T.some((x) => x.e === 'goalline' && x.inNet)) bad('míč nebyl v síti'); }
       if (res.kind === 'save' && !T.some((x) => x.e === 'save' || x.e === 'lineClear')) bad('chybí zákrok');
       if (res.kind === 'post' && !T.some((x) => x.e === 'post')) bad('chybí tyč');
@@ -217,7 +224,7 @@ try {
   let want = false;
   const ctl = { running: true, speed: 8, vmode: 'key', frozen: false, slow: null, done: () => { want = true; } };
   const sim = createPitchSim(m, { seed: 99 });
-  const run = (sec) => { for (let i = 0; i < sec * 60; i++) { sim.step(1 / 60, ctl); if (want) { want = false; m = E.simulateMinute(m); if (m.spAsk) m = E.decideSetPiece(m, {}); if (m.paused) m = { ...m, paused: false, alert: null }; if (m.status === 'halftime') m = { ...m, status: 'live' }; sim.sync(m); } } };
+  const run = (sec) => { for (let i = 0; i < sec * 60; i++) { sim.step(1 / 60, ctl); if (want) { want = false; m = E.simulateMinute(m); if (m.spAsk) m = E.decideSetPiece(m, m.spAsk.side === m.userSide && m.spAsk.kind !== 'pen' && m.score[m.userSide] < m.score[m.userSide === 'home' ? 'away' : 'home'] ? { gkUp: true } : {}); if (m.paused) m = { ...m, paused: false, alert: null }; if (m.status === 'halftime') m = { ...m, status: 'live' }; sim.sync(m); } } };
   run(40); // první minuta může být šance, ta běží zpomaleně
   if (sim.state.tick < 3) ctlIssues.push(`8× klíčové momenty: za 40 s jen ${sim.state.tick} minut`);
   ctl.frozen = true; const t0 = sim.state.t; const pos = JSON.stringify(sim.state.players); run(2);
@@ -242,6 +249,8 @@ const lines = [];
 const L = (s) => lines.push(s);
 const ok = [];
 const check = (name, pass, detail) => { ok.push(pass); L(`${pass ? 'OK  ' : 'CHYBA'} ${name}${detail ? ` – ${detail}` : ''}`); };
+L(`Zvláštní zakončení (patička, nůžky, rybička): ${JSON.stringify(M.acts)}`);
+L(`Brankář ve vápně: standardek ${M.gkUpSp || 0}, gólů brankáře ${M.gkGoals || 0}, střel na prázdnou branku ${M.emptyNet || 0}, z vlastní půlky ${M.pulka || 0}, gólů do prázdné ${M.emptyGoals || 0}`);
 L(`Zápasů: ${M.matches}, minut s událostmi: ${M.minutes}, střel: ${M.shots}, gólů: ${M.goals}, simulační čas ${(M.simTime / 3600).toFixed(1)} h`);
 L(`Rychlost hráčů: max ${f1(M.maxSpeed)} m/s, p99 ${f1(pct(M.speeds, 99))}, p90 ${f1(pct(M.speeds, 90))}, medián ${f1(pct(M.speeds, 50))}`);
 for (const k of Object.keys(M.kicks).sort()) { const a = M.kicks[k]; L(`  ${k.padEnd(11)} n=${String(a.length).padStart(5)}  p5 ${f1(pct(a, 5))}  medián ${f1(pct(a, 50))}  p95 ${f1(pct(a, 95))}  max ${f1(pct(a, 100))} m/s`); }

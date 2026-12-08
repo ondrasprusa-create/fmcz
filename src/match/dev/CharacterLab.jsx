@@ -7,7 +7,7 @@ import { numberTexture, SKIN_TONES, HAIR_TONES, srgb } from '../render/legacySce
 
 const ACTIONS = [
   ['pass', { type: 'pass', dur: 0.53 }], ['shot', { type: 'shot', dur: 0.5 }], ['cross', { type: 'cross', dur: 0.6 }],
-  ['trap', { type: 'trap', dur: 0.4 }], ['chest', { type: 'trap', dur: 0.5, high: true }], ['header', { type: 'header', dur: 0.75, high: true }],
+  ['trap', { type: 'trap', dur: 0.4 }], ['chest', { type: 'trap', dur: 0.5, high: true }], ['header', { type: 'header', dur: 0.75, high: true }], ['patička', { type: 'heel', dur: 0.54 }], ['nůžky', { type: 'bicycle', dur: 1.6, high: true }], ['rybička', { type: 'diveHeader', dur: 1.7, high: true }],
   ['tackle', { type: 'tackle', dur: 0.55 }], ['slide', { type: 'slide', dur: 0.9 }], ['dive R', { type: 'dive', dur: 1.1, side: 'R' }],
   ['dive L', { type: 'dive', dur: 1.1, side: 'L' }], ['catch', { type: 'catch', dur: 0.7 }], ['catch high', { type: 'catch', dur: 0.7, high: true }],
   ['throw', { type: 'throw', dur: 0.76 }], ['fall', { type: 'fall', dur: 2.6 }], ['celebrate', { type: 'celebrate', dur: 4 }],

@@ -8,7 +8,7 @@ import { buildPoseClips, applyPoseClip, clipTime } from './footballClips.js';
 
 const PIVOT_Y = 0.95; // otočný bod procedurálních pádů (pánev)
 const D = Math.PI / 180;
-const KICKS = new Set(['pass', 'shot', 'cross', 'throw']);
+const KICKS = new Set(['pass', 'shot', 'cross', 'throw', 'heel']);
 
 // sdílená příprava pro šablonu: základní póza (Idle, snímek 0) a zkompilované klipy
 const prepared = new WeakMap();
@@ -149,6 +149,9 @@ export function createCharacter(assets, look, opts = {}) {
       case 'cross': return kit.clips[`cross${L}`];
       case 'throw': return opts.gk ? kit.clips.gkThrow : kit.clips.throwIn;
       case 'header': return kit.clips.header;
+      case 'heel': return kit.clips[`heel${L}`];
+      case 'bicycle': return kit.clips[`bicycle${L}`];
+      case 'diveHeader': return kit.clips.diveHeader;
       case 'trap': return A.high ? kit.clips.chest : kit.clips[`trap${L}`];
       case 'tackle': return kit.clips[`tackle${L}`];
       case 'slide': return kit.clips[`slide${L}`];

@@ -615,3 +615,20 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Mládež: `youthGuests` = staří hosté U21 (`academy.guests`) + poskytnutí hráči. Starý přepínač U21 v profilu zůstal jen pro zrušení dřívější nominace.
 - Zpráva po zápase vypíše minuty a zápasovou kondici. V seznamu kádru je štítek „za B 45′“.
 - Test `tests/lend.mjs`.
+
+## Kolo 54: Rozmanitější góly (patička, nůžky, rybička…)
+- Nové druhy gólu v `HOW_GOAL_T`: nůžky, rybička (hlavička v letu), patička, zakroucená k tyči, jesličky, šibenice. Losuje se podle situace (center: volej/nůžky/rybička; střela z dálky: tyč/šibenice/zakroucená; ze hry: dorážka, lob, patička, zakroucená, jesličky…).
+- Přenos: `planner.js` volí cíl a rychlost střely podle `how` (šibenice horní roh, jesličky nízko středem, patička pomalá zezadu, zakroucená s `curl`). Nové pózy `heel`, `bicycle`, `diveHeader` ve `footballClips.js`, hráč se při patičce a nůžkách otočí zády k bráně (`sim.js`). V laboratoři (`?lab=1`) jsou tlačítka patička/nůžky/rybička.
+
+## Kolo 55: Brankář do vápna při prohrávání
+- Při vlastním rohu nebo přímém kopu (ne penaltě), když prohráváme, má dialog standardky přepínač „Brankář do vápna“ (`gkUp: true` v rozhodnutí).
+- Engine (`resolveSetPiece`): brankář je mezi kandidáty na hlavičku a ve 20 % je střelcem („GÓL BRANKÁŘE!“). Když standardka nevyjde, soupeř ve 26–42 % vyrazí do brejku (`gkUpCounter`): 28 % střela z vlastní půlky (gól `pulka` nebo mimo), jinak ho podle rychlosti může dostihnout náš obránce, jinak gól do prázdné (`prazdna`).
+- Přenos: `W.gkUp` posune brankáře do vápna soupeře (`shape.js`), po ztrátě míče běží zpět jen 0,7 rychlosti, takže brána zůstane prázdná. Střela na prázdnou bránu bez zákroku jen u brankáře, který šel dopředu (`gkGone`).
+- `tools/sim_check.mjs --gkup` hraje s prohrávajícím uživatelem. Kontrola minuty bere poslední výsledek (po standardce může v téže minutě přijít brejk). Test `tests/gkup.mjs`.
+- Známé starší chyby sim_check (i bez těchto změn): ojedinělá střela z vlastní poloviny po ztrátě a znovuzisku míče (seed 11), rychlost střely 32,6 m/s, teleport při střídání.
+
+## Kolo 56: Reálná výška dětí a růst
+- `p.h` je výška v dospělosti. Zobrazuje se `heightNow(p)`: průměrná křivka chlapců (`GROW_CM`, 7 let ~126 cm, 13 let ~160 cm, 20 let = dospělost) posunutá tempem dospívání hráče (`growTempo` ze seedu, ±2,5 roku, nejvíc v pubertě). Kdo dospívá dřív, je ve 13 vyšší než vrstevníci, dorovná se to kolem 18–19 let.
+- Atributy (`playerAttrs`) berou `heightEff`: u mladých výšku vůči vrstevníkům, takže malé dítě nemá zničené hlavičky a dřív vyrostlý kluk je v soubojích silnější.
+- Zápas (3D postava, hlavičky) dostává aktuální výšku. Editor zadává aktuální výšku a přepočte ji na dospělou (`adultFromNow`), u hráčů do 18 let od 100 cm.
+- Test `tests/height.mjs`.

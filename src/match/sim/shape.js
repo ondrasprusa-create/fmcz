@@ -90,7 +90,9 @@ export function computeTargets(W) {
       const me = uL(a);
       let tgt; let urg;
       if (a.slot === 'BR') {
-        tgt = gkUL(W, a, inPoss, bu, bl); urg = 0.55;
+        tgt = gkUL(W, a, inPoss, bu, bl); const up = (W.gkUp && W.gkUp.id === a.P.id) || W.gkBack === a.P.id;
+        if (W.gkBack === a.P.id && me.u < -HL + 18) W.gkBack = null;
+        urg = up && me.u > -HL + 18 ? (inPoss && W.gkBack !== a.P.id ? 1 : 0.7) : 0.55; // brankář z vápna soupeře běží zpět (přes celé hřiště už jen klusem)
       } else {
         tgt = shapeUL(W, a, inPoss, bu, bl);
         urg = 0.3 + 0.45 * clamp(hyp(tgt.u - me.u, tgt.l - me.l) / 14, 0, 1);
@@ -351,7 +353,7 @@ function setpieceTargets(W, side, list, sp) {
       const tgt = sp.tgt && list.find((a) => a.P.id === sp.tgt); const z0 = SP_START[sp.zone];
       if (tgt && tgt !== taker && z0) put(tgt, HL - z0[0], z0[1] * s);
       if (sp.short) { const n = outf.filter((a) => a !== tgt && !back.includes(a)).sort((p, q) => hyp(p.P.x * d - bu, p.P.z * d - bl) - hyp(q.P.x * d - bu, q.P.z * d - bl))[0]; if (n) put(n, bu - 8, bl - s * 8); }
-      const gk = list.find((a) => a.slot === 'BR'); if (gk) put(gk, -HL + 14, 0, 0.45);
+      const gk = list.find((a) => a.slot === 'BR'); if (gk) { if (W.gkUp && W.gkUp.id === gk.P.id) put(gk, HL - 8, -1.5 * s, 1); else put(gk, -HL + 14, 0, 0.45); } // prohráváme: brankář jde do vápna
       if (taker) put(taker, bu - Math.sign(bu) * 1.0, bl - s * 0.8, 0.7);
     } else {
       const order = [...outf].sort((p, q) => p.depth - q.depth);
@@ -378,7 +380,7 @@ function setpieceTargets(W, side, list, sp) {
       wall.forEach((a, k) => { const o = (k - (n - 1) / 2) * 0.75 - s * 0.9; put(a, bu + nx * 9.4 - nl * o, bl + nl * 9.4 + nx * o); });
       rest.forEach((a, k) => put(a, -HL + 12.5, boxL[k] ?? 12));
     }
-    const gk = list.find((a) => a.slot === 'BR'); if (gk) { if (att) put(gk, -HL + 14, 0, 0.45); else put(gk, -HL + 1.2, -0.9 * s, 0.5); }
+    const gk = list.find((a) => a.slot === 'BR'); if (gk) { if (att && W.gkUp && W.gkUp.id === gk.P.id) put(gk, HL - 12, 2, 1); else if (att) put(gk, -HL + 14, 0, 0.45); else put(gk, -HL + 1.2, -0.9 * s, 0.5); }
     return;
   }
   // výkop od branky, aut, volný kop, držení brankářem

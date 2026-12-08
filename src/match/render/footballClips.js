@@ -76,6 +76,45 @@ const DEFS = {
       { t: 0.9, b: { thigh_l: [40, 0, 0], calf_l: [-80, 0, 0], thigh_r: [40, 0, 0], calf_r: [-60, 0, 0], spine_01: [20, 0, 0] }, pel: [0, -0.2, 0], root: { pitch: -10, drop: 0.12 } },
     ],
   },
+  // patička: zády k bráně, pravá noha kopne patou dozadu
+  heel: {
+    contact: 0.16, dur: 0.6, mode: 'abs',
+    keys: [
+      { t: 0, b: {} },
+      { t: 0.08, b: { ...ARMS_OUT, thigh_r: [24, 0, 0], calf_r: [-12, 0, 0], thigh_l: [10, 0, 0], calf_l: [-20, 0, 0], spine_01: [6, 0, 0] }, pel: [0, -0.04, 0] },
+      { t: 0.16, b: { ...ARMS_OUT, thigh_r: [-30, 0, 4], calf_r: [-30, 0, 0], foot_r: [24, 0, 0], thigh_l: [16, 0, 0], calf_l: [-26, 0, 0], spine_01: [18, 0, 0], spine_03: [8, 0, 0], neck_01: [-14, 8, 0] }, pel: [0, -0.06, 0] },
+      { t: 0.32, b: { ...ARMS_OUT, thigh_r: [-20, 0, 0], calf_r: [-24, 0, 0], thigh_l: [12, 0, 0], calf_l: [-20, 0, 0], spine_01: [12, 0, 0], neck_01: [-10, 20, 0] } },
+      { t: 0.6, b: {} },
+    ],
+  },
+  // nůžky: zády k bráně odraz, záklon ve vzduchu, pravá noha přes hlavu, dopad na záda a zvednutí
+  bicycle: {
+    contact: 0.42, dur: 1.6, mode: 'abs',
+    keys: [
+      { t: 0, b: {} },
+      { t: 0.12, b: { thigh_l: [30, 0, 0], calf_l: [-56, 0, 0], thigh_r: [30, 0, 0], calf_r: [-56, 0, 0], spine_01: [10, 0, 0], upperarm_l: [-20, 30, 0], upperarm_r: [-20, -30, 0] }, pel: [0, -0.12, 0] },
+      { t: 0.27, b: { thigh_l: [70, 0, 0], calf_l: [30, 0, 0], thigh_r: [-6, 0, 0], calf_r: [-40, 0, 0], spine_01: [-8, 0, 0], neck_01: [14, 0, 0], upperarm_l: [-30, 70, 0], upperarm_r: [-30, -70, 0], lowerarm_l: [20, 0, 0], lowerarm_r: [20, 0, 0] }, root: { pitch: -55, lift: 0.55 } },
+      { t: 0.42, b: { thigh_r: [100, 0, 0], calf_r: [104, 0, 0], foot_r: [-20, 0, 0], thigh_l: [4, 0, 0], calf_l: [-28, 0, 0], spine_01: [10, 0, 0], neck_01: [24, 0, 0], Head: [10, 0, 0], upperarm_l: [-50, 75, 0], upperarm_r: [-50, -75, 0], lowerarm_l: [10, 0, 0], lowerarm_r: [10, 0, 0] }, root: { pitch: -118, lift: 0.75 } },
+      { t: 0.6, b: { thigh_r: [60, 0, 0], calf_r: [50, 0, 0], thigh_l: [46, 0, 0], calf_l: [20, 0, 0], spine_01: [16, 0, 0], neck_01: [24, 0, 0], upperarm_l: [-10, 70, 0], upperarm_r: [-10, -70, 0] }, root: { pitch: -120, lift: 0.4 } },
+      { t: 0.82, b: { thigh_r: [50, 0, 0], calf_r: [-10, 0, 0], thigh_l: [44, 0, 0], calf_l: [-20, 0, 0], spine_01: [10, 0, 0], neck_01: [20, 0, 0], upperarm_l: [20, 60, 0], upperarm_r: [20, -60, 0], lowerarm_l: [30, 0, 0], lowerarm_r: [30, 0, 0] }, root: { pitch: -86, drop: 0.78, fwd: -0.35 } },
+      { t: 1.15, b: { thigh_r: [60, 0, 0], calf_r: [-40, 0, 0], thigh_l: [56, 0, 0], calf_l: [-50, 0, 0], spine_01: [16, 0, 0], neck_01: [20, 0, 0], upperarm_l: [40, 40, 0], upperarm_r: [40, -40, 0] }, root: { pitch: -80, drop: 0.78, fwd: -0.35 } },
+      { t: 1.4, b: { spine_01: [36, 0, 0], thigh_l: [90, 0, 0], calf_l: [-110, 0, 0], thigh_r: [80, 0, 0], calf_r: [-100, 0, 0], upperarm_l: [40, 0, 0], upperarm_r: [40, 0, 0] }, root: { pitch: -20, drop: 0.45, fwd: -0.2 } },
+      { t: 1.6, b: {} },
+    ],
+  },
+  // rybička: hlavička střemhlav vpřed, dopad na břicho a zvednutí
+  diveHeader: {
+    contact: 0.3, dur: 1.7, mode: 'abs',
+    keys: [
+      { t: 0, b: {} },
+      { t: 0.1, b: { thigh_l: [34, 0, 0], calf_l: [-60, 0, 0], thigh_r: [34, 0, 0], calf_r: [-60, 0, 0], spine_01: [20, 0, 0], upperarm_l: [-20, 20, 0], upperarm_r: [-20, -20, 0] }, pel: [0, -0.16, 0] },
+      { t: 0.3, b: { thigh_l: [-8, 0, 0], calf_l: [-20, 0, 0], thigh_r: [-14, 0, 0], calf_r: [-28, 0, 0], spine_01: [-6, 0, 0], neck_01: [-46, 0, 0], Head: [-14, 0, 0], upperarm_l: [70, 30, 0], upperarm_r: [70, -30, 0], lowerarm_l: [20, 0, 0], lowerarm_r: [20, 0, 0] }, root: { pitch: 78, lift: 0.3, fwd: 0.55 } },
+      { t: 0.52, b: { thigh_l: [-4, 0, 0], calf_l: [-16, 0, 0], thigh_r: [-8, 0, 0], calf_r: [-22, 0, 0], neck_01: [-30, 0, 0], upperarm_l: [130, 25, 0], upperarm_r: [120, -25, 0], lowerarm_l: [40, 0, 0], lowerarm_r: [50, 0, 0] }, root: { pitch: 86, drop: 0.78, fwd: 1.0 } },
+      { t: 1.1, b: { thigh_l: [10, 0, 0], calf_l: [-40, 0, 0], thigh_r: [4, 0, 0], calf_r: [-30, 0, 0], neck_01: [-20, 0, 0], upperarm_l: [90, 25, 0], upperarm_r: [90, -25, 0], lowerarm_l: [90, 0, 0], lowerarm_r: [90, 0, 0] }, root: { pitch: 84, drop: 0.78, fwd: 1.0 } },
+      { t: 1.45, b: { spine_01: [36, 0, 0], thigh_l: [90, 0, 0], calf_l: [-110, 0, 0], thigh_r: [10, 0, 0], calf_r: [-95, 0, 0], upperarm_l: [40, 0, 0], upperarm_r: [40, 0, 0] }, root: { pitch: 10, drop: 0.45, fwd: 0.6 } },
+      { t: 1.7, b: {} },
+    ],
+  },
   // faulovaný hráč: zakopne, dopadne na zem, chvíli leží a zvedne se
   fall: {
     contact: 0.45, dur: 2.6, mode: 'abs',

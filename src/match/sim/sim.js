@@ -147,6 +147,8 @@ function moveAgent(W, a, h) {
   let want = P.speed > 1.4 ? Math.atan2(P.vz, P.vx) : a.face !== undefined ? a.face : Math.atan2(B.z - P.z, B.x - P.x);
   if (B.owner === P.id && P.speed > 0.4) want = Math.atan2(P.vz, P.vx);
   if (P.action && (P.action.type === 'pass' || P.action.type === 'shot' || P.action.type === 'cross' || P.action.type === 'throw')) want = P.action.dir;
+  if (P.action && (P.action.type === 'heel' || P.action.type === 'bicycle')) want = P.action.dir + Math.PI; // patička a nůžky: zády k bráně
+  if (P.action && P.action.type === 'diveHeader') want = P.action.dir;
   const dh = wrapAng(want - P.heading);
   const turn = (P.speed > 5 ? 5 : 9) * h;
   P.heading = wrapAng(P.heading + clamp(dh, -turn, turn));

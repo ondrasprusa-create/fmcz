@@ -67,6 +67,7 @@ function buildPlan(W, m, evts, vmode) {
   const R = W.rng;
   const beats = [];
   const tk = mTick(m);
+  if (W.gkUp && W.gkUp.tk !== tk) { W.gkBack = W.gkUp.id; W.gkUp = null; } // další minuta: brankář už jen běží zpět
   const find = (k) => evts.find((e) => e.kind === k);
   const nick = (s) => (m.teams[s] ? m.teams[s].nick : '');
   if (tk === 0) {
@@ -123,7 +124,7 @@ function buildPlan(W, m, evts, vmode) {
   }
   if (!inS(assist) || assist === shooter) assist = null;
   const shA = shooter && W.A[shooter]; const asA = assist && W.A[assist];
-  const isHdr = !!(res && (res.hdr || res.how === 'volej') && assist && !res.pen);
+  const isHdr = !!(res && (res.hdr || res.how === 'volej' || res.how === 'nuzky') && assist && !res.pen);
 
   if (restart) {
     beats.push({ k: 'restart', rs: restart, slow: restart.type === 'penalty' });
@@ -189,7 +190,7 @@ function buildPlan(W, m, evts, vmode) {
         beats.push({ k: 'pass', side: S, to: assist, style: 'auto', hold: H(), zone: { u: 32, l: aL * 25 } });
         beats.push({ k: 'carry', id: assist, side: S, to: { u: HL - 11, l: aL * 26 }, dur: 2.6, urg: 0.75, slow: true, big });
       }
-      beats.push({ k: 'pass', side: S, to: shooter, style: 'cross', noTrap: true, header: true, hold: 0.15, slow: true, focus: true, big });
+      beats.push({ k: 'pass', side: S, to: shooter, style: 'cross', noTrap: true, header: true, hstyle: res.how === 'nuzky' || res.how === 'rybicka' ? res.how : null, hold: 0.15, slow: true, focus: true, big });
       beats.push({ k: 'shot', p: shooter, side: S, result: res.kind, header: true, volley: res.how === 'volej', how: res.how || null, slow: true, big, resCap: res.kind !== 'goal' ? res : null });
     } else {
       pushChance(W, beats, { S, res, shooter, assist, counter, big, sL, aL, H });
@@ -272,6 +273,7 @@ export function startAsk(W) {
 /* Standardka podle události z enginu. Vrací true, když padl gól. */
 function setPiecePlan(W, m, evts, beats, spE, pen, cap) {
   const S = spE.side; const os = other(S); const kind = pen ? 'pen' : spE.sp; const lead = spE.lead || {};
+  if (spE.gkUp) { const gk = gkOf(W, S); if (gk) W.gkUp = { id: gk.P.id, tk: mTick(m) }; } // brankář jde do vápna soupeře
   const led = W.lead && W.lead.kind === kind && W.lead.side === S; W.lead = null;
   const ok = (id) => !!(id && W.A[id] && W.A[id].side === S && !W.A[id].leaving);
   if (!led) leadBeats(W, beats, kind, S, lead, pen || null);
@@ -345,6 +347,26 @@ function pushChance(W, beats, { S, res, shooter, assist, counter, big, sL, aL, H
   const carry = (id, u, l, dur, x = {}) => beats.push({ k: 'carry', id, side: S, to: { u, l }, dur, urg: 0.8, slow: true, big, ...x });
   const toAssist = (x = {}) => beats.push({ k: 'pass', side: S, to: assist, style: 'auto', hold: H(), exclude: [shooter], ...x });
   let kind;
+  if (res.how === 'pulka') { // prázdná branka: střela z vlastní poloviny
+    pass(shooter, 'auto', { u: -8, l: sL * 6 }, { focus: true });
+    carry(shooter, -1, sL * 4, 0.9, { urg: 0.9 });
+    W.log({ e: 'chance', kind: 'pulka' });
+    return;
+  }
+  if (!res.ls && res.kind === 'goal' && res.how === 'patka') { // zády k bráně: přihrávka zezadu a patička
+    if (assist) { toAssist(); carry(assist, 26, aL * 6, 1.0, { big: false }); }
+    pass(shooter, 'ground', { u: HL - 11, l: sL * 2 }, { focus: true });
+    W.log({ e: 'chance', kind: 'patka' });
+    return;
+  }
+  if (!res.ls && res.kind === 'goal' && res.how === 'zakrut') { // z křídla do středu a zakroutit k zadní tyči
+    if (assist) toAssist();
+    pass(shooter, assist ? 'ground' : 'auto', { u: 26, l: sL * 19 });
+    carry(shooter, HL - 19, sL * 14, 1.8, { focus: true });
+    carry(shooter, HL - 18, sL * 8, 0.9, { urg: 0.9 });
+    W.log({ e: 'chance', kind: 'zakrut' });
+    return;
+  }
   if (res.ls) {
     if (assist) toAssist();
     pass(shooter, assist ? 'ground' : 'auto', { u: 22, l: sL * 5 }, { focus: true });
@@ -707,9 +729,10 @@ const BEATS = {
       if (W.kick) { setO(W, b.rid, P.x, P.z, 0.9); return false; }
       if (b.noTrap) {
         setO(W, b.rid, P.x, P.z, 1);
-        if (!b.jumped && S.t >= bi.arriveT - 0.32) {
+        const J = b.hstyle === 'nuzky' ? { type: 'bicycle', lead: 0.42, dur: 1.6 } : b.hstyle === 'rybicka' ? { type: 'diveHeader', lead: 0.3, dur: 1.7 } : { type: 'header', lead: 0.32, dur: 0.75 };
+        if (!b.jumped && S.t >= bi.arriveT - J.lead) {
           b.jumped = true;
-          r.P.action = { type: 'header', t0: S.t, dur: 0.75, dir: ang(r.P.x, r.P.z, dirOf(b.side) * HL, 0), foot: null, side: null, high: true };
+          r.P.action = { type: J.type, t0: S.t, dur: J.dur, dir: ang(r.P.x, r.P.z, dirOf(b.side) * HL, 0), foot: r.P.ft === 'L' ? 'L' : 'R', side: null, high: true };
         }
         return S.t >= bi.arriveT - 1e-6 || !!B.owner;
       }
@@ -981,6 +1004,7 @@ const BEATS = {
         }
         if (b.header) {
           W.crossTo = null;
+          if (b.how === 'nuzky') W.shotT = S.t;
           releaseShot(W, b, sh, true);
           b.st = 'fly';
           return false;
@@ -1007,8 +1031,9 @@ const BEATS = {
         if (S.t - W.ownT < (b.ls ? 0.35 : 0.25)) return false;
         const gx = dirOf(b.side) * HL;
         const su = sh.P.x * sh.d;
-        if (su < (b.ls ? 22 : 30) && S.t - b._t0 < 5) { const p = toW(b.side, b.ls ? 26 : HL - 13, clamp(sh.P.z * sh.d, -12, 12)); setO(W, b.p, p.x, p.z, 0.8); return false; }
-        W.startKick({ by: b.p, type: 'shot', wind: 0.22, dir: ang(B.x, B.z, gx, 0), solve: (W2) => releaseShot(W2, b, sh, false) });
+        if (b.how !== 'pulka' && su < (b.ls ? 22 : 30) && S.t - b._t0 < 5)  { const p = toW(b.side, b.ls ? 26 : HL - 13, clamp(sh.P.z * sh.d, -12, 12)); setO(W, b.p, p.x, p.z, 0.8); return false; }
+        const heel = b.how === 'patka' && b.result === 'goal';
+        W.startKick({ by: b.p, type: heel ? 'heel' : 'shot', wind: heel ? 0.16 : 0.22, dir: ang(B.x, B.z, gx, 0), solve: (W2) => releaseShot(W2, b, sh, false) });
         b.st = 'wind';
         S.focus = { id: b.p, side: b.side, until: S.t + 2.8 };
         return false;
@@ -1115,6 +1140,12 @@ function releaseShot(W, b, sh, header) {
   if (res === 'goal' && b.how === 'tyc') { zt = (Math.sign(zt) || 1) * (GOAL_HW - 0.14); yt = R.range(0.3, 1.9); }
   if (res === 'goal' && b.how === 'chyba') { zt = clamp(gz + R.sign() * R.range(0.3, 0.55), -GOAL_HW + 0.3, GOAL_HW - 0.3); yt = R.range(0.1, 0.35); }
   if (res === 'goal' && b.how === 'lob') { yt = R.range(0.9, 1.8); }
+  const side0 = Math.sign(B.z) || R.sign();
+  if (res === 'goal' && b.how === 'zakrut') { zt = -side0 * R.range(2.3, 3.0); yt = R.range(0.7, 1.9); } // k zadní tyči
+  if (res === 'goal' && b.how === 'sibenice') { zt = R.sign() * R.range(2.6, 3.25); yt = R.range(1.95, 2.25); }
+  if (res === 'goal' && b.how === 'jesle') { zt = clamp(gz + R.range(-0.15, 0.15), -GOAL_HW + 0.5, GOAL_HW - 0.5); yt = 0.1; }
+  if (res === 'goal' && b.how === 'patka') yt = R.range(0.1, 0.5);
+  if (res === 'goal' && (b.how === 'prazdna' || b.how === 'pulka')) { zt = R.range(-1.6, 1.6); yt = b.how === 'pulka' ? R.range(0.3, 1.6) : R.range(0.1, 0.6); }
   if (res === 'post' && b.how === 'brevno') { zt = R.range(-2.8, 2.8); yt = GOAL_H - 0.02; }
   if (res === 'save' && b.how === 'cara' && b.clA) zt = b.lz;
   // trenérova volba: kam letí přímý kop nebo penalta
@@ -1133,12 +1164,13 @@ function releaseShot(W, b, sh, header) {
     if (res === 'miss') { if (b.aimHigh || c) yt = R.range(2.9, 3.8); else zt = zd(b.aimDir) * R.range(4.1, 5.2); }
     if (res === 'save' && !c) zt = zd(b.aimDir) * R.range(1.6, 2.4);
   }
-  const V = b.how === 'lob' && res === 'goal' ? R.range(12.5, 14.5) : b.how === 'chyba' && res === 'goal' ? R.range(16, 19) : header ? R.range(13, 17) : b.fk ? R.range(19.5, 21.5) : b.pen ? R.range(21, 26) : b.ls ? R.range(27, 31.5) : R.range(25, 30);
+  const V = b.how === 'lob' && res === 'goal' ? R.range(12.5, 14.5) : b.how === 'chyba' && res === 'goal' ? R.range(16, 19) : b.how === 'patka' ? R.range(13, 16) : b.how === 'nuzky' ? R.range(19, 23) : b.how === 'sibenice' ? R.range(28.5, 31.5) : b.how === 'prazdna' && res === 'goal' ? R.range(14, 18) : b.how === 'pulka' ? R.range(26, 29) : header ? R.range(13, 17) : b.fk ? R.range(19.5, 21.5) : b.pen ? R.range(21, 26) : b.ls ? R.range(27, 31.5) : R.range(25, 30);
   const D = hyp(gx - B.x, zt - B.z);
   const T = D / (V * 0.985);
   const low = b.fk && b.aim === 'pod';
   const v = low ? groundKick(B.x, B.z, gx + d, zt, 13) : airKick(B.x, y0, B.z, gx, yt, zt, T);
   if (b.fk && b.aim === 'kolem') { const c = -near * 7; v.vz -= 0.5 * c * T; bi.curl = { az: c, until: S.t + T }; } // zatočený míč
+  if (res === 'goal' && b.how === 'zakrut') { const c = side0 * 8; v.vz -= 0.5 * c * T; bi.curl = { az: c, until: S.t + T }; } // začne mířit ven a stočí se k tyči
   bi.noGoal = res !== 'goal'; bi.noCollect = true; bi.target = null; bi.noTrap = false; bi.out = null; bi.inNet = 0;
   // brankář / tyč
   W.dive = null;
@@ -1154,7 +1186,9 @@ function releaseShot(W, b, sh, header) {
       W2.log({ e: 'post', bar });
     } };
   }
-  if (g) {
+  const gkGone = g && ((W.gkUp && W.gkUp.id === g.P.id) || W.gkBack === g.P.id) && Math.abs(g.P.x - gx) > 12; // brankář šel do vápna soupeře a nestihl se vrátit
+  if (gkGone) W.log({ e: 'emptyNet', gk: g.P.id });
+  if (g && !gkGone) { // brankář daleko od branky (šel do vápna soupeře) nezasahuje
     const xp0 = g.P.x;
     const xp = d * Math.min(d * xp0, HL - 0.35);
     const useX = d * B.x < d * xp - 0.5 ? xp : gx - d * 0.4;
@@ -1194,6 +1228,8 @@ function releaseShot(W, b, sh, header) {
         if (!grab) W2.poss = null;
         W2.log({ e: 'save', by: g.P.id, grab, corner, reach: hyp(g.P.x - hit.x, g.P.z - hit.z) });
       } };
+    } else if (res === 'goal' && b.how === 'jesle') {
+      W.dive = { id: g.P.id, at: S.t + 0.12, x: useX, z: gz + R.range(-0.2, 0.2), type: 'catch', side: null, high: true }; // brankář jde rukama nahoru, míč projde dole
     } else if (res === 'goal' && b.how === 'chyba') {
       W.dive = { id: g.P.id, at: S.t + 0.1, x: useX, z: C.z, type: 'catch', side: null, high: false }; // míč mu proklouzne
     } else if (res === 'goal') {
@@ -1207,13 +1243,14 @@ function releaseShot(W, b, sh, header) {
     const z = zd(b.dive); W.dive = b.dive === 'C' ? { id: g.P.id, at: S.t + 0.3, x: g.P.x, z: gz, type: 'catch', side: null, high: false } : { ...W.dive, at: S.t + 0.1, z: gz + z * 2, type: 'dive', side: z * Math.sin(Math.atan2(0, -d) + Math.PI / 2) > 0 ? 'L' : 'R' };
   }
   if (header) {
-    sh.P.action = sh.P.action && sh.P.action.type === 'header' ? sh.P.action : { type: 'header', t0: S.t, dur: 0.6, dir: Math.atan2(v.vz, v.vx), foot: null, side: null, high: true };
-    B.owner = null; B.vx = v.vx; B.vy = v.vy; B.vz = v.vz; B.kind = 'header';
+    const keep = sh.P.action && ['header', 'bicycle', 'diveHeader'].includes(sh.P.action.type);
+    sh.P.action = keep ? sh.P.action : { type: 'header', t0: S.t, dur: 0.6, dir: Math.atan2(v.vz, v.vx), foot: null, side: null, high: true };
+    B.owner = null; B.vx = v.vx; B.vy = v.vy; B.vz = v.vz; B.kind = b.how === 'nuzky' ? 'shot' : 'header';
     bi.lastTouch = sh.P.id; bi.lastSide = sh.side; bi.held = null;
     W.poss = null;
     W.log({ e: 'kick', kind: 'header', by: sh.P.id, side: sh.side, speed: v.speed, x: B.x, z: B.z, headDist: hyp(B.x - sh.P.x, B.z - sh.P.z), y: B.y });
   }
-  W.log({ e: 'shot', by: sh.P.id, side: sh.side, result: res, header, pen: !!b.pen, fk: !!b.fk, aim: b.aim || null, dir: b.aimDir || null, dive: b.dive || null, near, d, gkz: W.dive ? W.dive.z : null, ls: !!b.ls, speed: v.speed, T, zt, yt, dist: hyp(gx - B.x, B.z) });
+  W.log({ e: 'shot', by: sh.P.id, side: sh.side, result: res, how: b.how || null, header, pen: !!b.pen, fk: !!b.fk, aim: b.aim || null, dir: b.aimDir || null, dive: b.dive || null, near, d, gkz: W.dive ? W.dive.z : null, ls: !!b.ls, speed: v.speed, T, zt, yt, dist: hyp(gx - B.x, B.z) });
   W.poss = null;
   return { ...v, kind: 'shot', noCollect: true, noGoal: res !== 'goal', T };
 }
