@@ -19786,21 +19786,23 @@ function TalkRoom({ game, bidId, act, onClose }) {
   );
 }
 function NegotiationsSection({ game, act, locked, onBid, onTerms, onTalk }) {
-  const list = bidsOf(game).slice(0, 10);
-  if (!list.length) return null;
+  const all = bidsOf(game);
+  const open = all.filter((b) => BID_OPEN.includes(b.status));
+  const list = [...open, ...all.filter((b) => !BID_OPEN.includes(b.status)).slice(0, 8)];
   const st = {
     pending: ['Čeká na odpověď klubu', 'text-sky-300'], countered: ['Protinávrh klubu', 'text-amber-300'], rejected: ['Klub odmítl', 'text-rose-300'],
     terms: ['Klub souhlasí – jednej s hráčem', 'text-emerald-300'], talk: ['Rozjednáno v jednací místnosti', 'text-amber-300'], done: ['Podepsáno', 'text-emerald-300'], failed: ['Nevyšlo', 'text-rose-300'], withdrawn: ['Ukončeno', 'text-slate-400'],
   };
   return (
     <section className={`${cardCls} p-4`} data-negotiations="">
-      <SectionTitle icon={Handshake}>Rozjednané přestupy</SectionTitle>
+      <SectionTitle icon={Handshake} right={<span className="text-xs text-slate-400">{open.length ? `Rozjednáno: ${open.length}` : 'Nic rozjednaného'}</span>}>Rozjednané přestupy</SectionTitle>
+      {!list.length && <p className="rounded-lg border border-dashed border-white/10 px-3 py-6 text-center text-sm text-slate-400">Zatím nic nejednáš. Hráče najdeš v Hledat hráče, na přestupové listině nebo ve složce Zájem, tlačítkem Jednat začneš.</p>}
       <div className="space-y-2">
         {list.map((b) => {
           const e = game.market.find((x) => x.id === b.entryId);
           const [label, cls] = st[b.status] || [b.status, 'text-slate-400'];
           return (
-            <div key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-white/10 bg-black/20 p-3 text-sm">
+            <div key={b.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-white/10 bg-black/20 p-3 text-sm ${BID_OPEN.includes(b.status) ? '' : 'opacity-60'}`} data-bid={b.status}>
               <div className="min-w-0 flex-1">
                 <div className="font-semibold text-white">{b.name}<span className="text-xs font-normal text-slate-400">, {b.from}</span></div>
                 <div className="text-xs"><span className={cls}>{label}</span>{b.status === 'pending' &&<span className="text-slate-500">, odpověď do {fmtDateCz(b.due, true)}</span>}{b.amount ?<span className="text-slate-400">, nabídka {fmtMoney(b.amount)}</span> : !b.ask ?<span className="text-slate-400">, volný hráč</span> : null}{b.status === 'countered' &&<span className="text-amber-300">, klub chce {fmtMoney(b.counter)}</span>}{(b.status === 'terms' || b.status === 'talk') && b.termsDue &&<span className="text-amber-300">, dohoda do {fmtDateCz(b.termsDue, true)}</span>}{(b.status === 'terms' || b.status === 'talk') && b.rival && CLUB_BY_ID[b.rival.clubId] &&<span className="text-rose-300">, konkurence {CLUB_BY_ID[b.rival.clubId].name}</span>}{b.note &&<span className="text-slate-500">, {b.note}</span>}</div>
@@ -19930,17 +19932,17 @@ function LoanDialog({ game, act, p, cid, onClose }) {
     </div>
   );
 }
+const SEARCH_F0 = { q: '', pos: 'vse', scope: 'vse', ageMin: 15, ageMax: 40, caMin: 0, paMin: 0, valMax: 0, wageMax: 0, ctr: '', intr: '', cc: '', lid: '' };
+const SEARCH_VAL = [1e5, 25e4, 5e5, 1e6, 25e5, 5e6, 1e7, 25e6, 5e7, 1e8, 25e7];
+const SEARCH_WAGE = [2e3, 5e3, 1e4, 25e3, 5e4, 1e5, 25e4, 5e5, 1e6];
 function PlayerSearchPanel({ game, act, locked, onOffer, onProfile, onLoad }) {
   const [loanFor, setLoanFor] = useState(null);
-  const [q, setQ] = useState('');
-  const [pos, setPos] = useState('vse');
-  const [scope, setScope] = useState('vse');
-  const [ageMax, setAgeMax] = useState(40);
-  const [caMin, setCaMin] = useState(0);
+  const [f, setF] = useState(SEARCH_F0);
+  const set = (k) => (ev) => setF((o) => ({ ...o, [k]: typeof SEARCH_F0[k] === 'number' ? +ev.target.value || SEARCH_F0[k] : ev.target.value }));
+  const { q, pos, scope, ageMin, ageMax, caMin, paMin, valMax, wageMax, ctr, intr, cc, lid } = f;
   const [sort, setSort] = useState('ca');
   const uc = userNation(game);
-  const [cc, setCc] = useState('');
-  const [lid, setLid] = useState('');
+  const nOn = Object.keys(SEARCH_F0).filter((k) => f[k] !== SEARCH_F0[k]).length;
   const [built, setBuilt] = useState(SHADOW.key === shadowKey(game) ? SHADOW.done : 0);
   useEffect(() => {
     let last = 0;
@@ -19957,39 +19959,58 @@ function PlayerSearchPanel({ game, act, locked, onOffer, onProfile, onLoad }) {
   const rows = useMemo(() => pool.filter(({ p, cid }) => {
     if (nq && !norm(p.name).includes(nq) && !(cid && norm(CLUB_BY_ID[cid] && CLUB_BY_ID[cid].name).includes(nq))) return false;
     if (pos !== 'vse' && p.pos !== pos) return false;
-    if (p.age > ageMax || p.ovr < caMin) return false;
+    if (p.age > ageMax || p.age < ageMin || p.ovr < caMin) return false;
+    if (paMin && paEstimate(p)[1] < paMin) return false;
+    if (valMax && p.value > valMax) return false;
+    if (wageMax && p.wage > wageMax) return false;
+    const hasC = cid && (p.ce || proClub(game, cid));
+    if (ctr === 'bez' ? hasC : ctr && !(hasC && yearsLeft(game, p) <= +ctr)) return false;
     if (scope === 'volni' && cid) return false;
+    if (scope === 'host' && (!cid || p.loan)) return false;
+    if (intr) { const it = seenInterest(game, p, cid); const no = it.known && it.lvl === 0; if (intr === 'zajem' ? !it.known || no : intr === 'neodmitl' ? no : it.known) return false; }
     if (scope === 'domaci' && (!cid || clubNation(cid) !== uc)) return false;
     if (scope === 'zahranici' && (!cid || clubNation(cid) === uc)) return false;
     if (cc && (!cid || clubNation(cid) !== cc)) return false;
     if (lid && (!cid || !game.clubs[cid] || game.clubs[cid].lg !== lid)) return false;
     return true;
-  }).sort((a, b) => (sort === 'goals' ? (b.p.goals || 0) - (a.p.goals || 0) : sort === 'rating' ? avg(b.p) - avg(a.p) : sort === 'value' ? b.p.value - a.p.value : sort === 'young' ? a.p.age - b.p.age || b.p.ovr - a.p.ovr : b.p.ovr - a.p.ovr)), [pool, nq, pos, scope, ageMax, caMin, sort, cc, lid]);
+  }).sort((a, b) => (sort === 'goals' ? (b.p.goals || 0) - (a.p.goals || 0) : sort === 'rating' ? avg(b.p) - avg(a.p) : sort === 'value' ? b.p.value - a.p.value : sort === 'cheap' ? a.p.value - b.p.value : sort === 'pa' ? paEstimate(b.p)[1] - paEstimate(a.p)[1] : sort === 'young' ? a.p.age - b.p.age || b.p.ovr - a.p.ovr : b.p.ovr - a.p.ovr)), [pool, f, sort, game]);
   const clubs = new Set(pool.map((x) => x.cid).filter(Boolean)).size;
   const inp = 'rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-slate-100 focus:border-white/30 focus:outline-none';
   return (<>
     <section className={`${cardCls} p-4`} data-search="">
       <SectionTitle icon={Search} right={<span className="text-xs text-slate-400">{pool.length.toLocaleString('cs-CZ')} hráčů z {clubs} klubů + volní hráči</span>}>Hledat hráče</SectionTitle>
-      <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-6">
-        <input className={`${inp} col-span-2`} placeholder="Jméno hráče nebo klubu" aria-label="Hledat podle jména" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className={inp} aria-label="Pozice" value={pos} onChange={(e) => setPos(e.target.value)}>
+      <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-6" data-search-filters="">
+        <input className={`${inp} col-span-2`} placeholder="Jméno hráče nebo klubu" aria-label="Hledat podle jména" value={q} onChange={set('q')} />
+        <select className={inp} aria-label="Pozice" value={pos} onChange={set('pos')}>
           <option value="vse">Všechny pozice</option>{POSITIONS.map((x) => <option key={x} value={x}>{POS_LABEL[x]}</option>)}
         </select>
-        <select className={inp} aria-label="Odkud" value={scope} onChange={(e) => setScope(e.target.value)}>
-          <option value="vse">Všude</option><option value="domaci">{countryName(uc)}</option><option value="zahranici">Zahraničí</option><option value="volni">Volní hráči</option>
+        <select className={inp} aria-label="Odkud" value={scope} onChange={set('scope')}>
+          <option value="vse">Všude</option><option value="domaci">{countryName(uc)}</option><option value="zahranici">Zahraničí</option><option value="volni">Jen volní hráči</option><option value="host">Jen na hostování</option>
         </select>
-        <label className="flex items-center gap-2 text-xs text-slate-400">Věk do<input type="number" className={`${inp} w-full`} min={16} max={40} value={ageMax} onChange={(e) => setAgeMax(+e.target.value || 40)} /></label>
-        <label className="flex items-center gap-2 text-xs text-slate-400">CA od<input type="number" className={`${inp} w-full`} min={0} max={95} value={caMin} onChange={(e) => setCaMin(+e.target.value || 0)} /></label>
-      </div>
-      <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-6">
-        <select className={`${inp} col-span-1 md:col-span-2`} aria-label="Země" value={cc} onChange={(e) => { setCc(e.target.value); setLid(''); }}>
+        <label className="flex items-center gap-2 text-xs text-slate-400">Věk<input type="number" className={`${inp} w-full px-2`} min={15} max={40} aria-label="Věk od" value={ageMin} onChange={set('ageMin')} />–<input type="number" className={`${inp} w-full px-2`} min={15} max={40} aria-label="Věk do" value={ageMax} onChange={set('ageMax')} /></label>
+        <label className="flex items-center gap-2 whitespace-nowrap text-xs text-slate-400">CA od<input type="number" className={`${inp} w-full`} min={0} max={95} value={caMin} onChange={set('caMin')} /></label>
+        <label className="flex items-center gap-2 whitespace-nowrap text-xs text-slate-400">PA od<input type="number" className={`${inp} w-full`} min={0} max={99} title="Potenciál podle odhadu (horní hranice)" value={paMin} onChange={set('paMin')} /></label>
+        <select className={inp} aria-label="Hodnota nejvýš" value={valMax} onChange={set('valMax')}>
+          <option value={0}>Hodnota: jakákoli</option>{SEARCH_VAL.map((v) => <option key={v} value={v}>Hodnota do {fmtMoney(v)}</option>)}
+        </select>
+        <select className={inp} aria-label="Plat nejvýš" value={wageMax} onChange={set('wageMax')}>
+          <option value={0}>Plat: jakýkoli</option>{SEARCH_WAGE.map((v) => <option key={v} value={v}>Plat do {fmtMoney(v)} týdně</option>)}
+        </select>
+        <select className={inp} aria-label="Smlouva" value={ctr} onChange={set('ctr')}>
+          <option value="">Smlouva: jakákoli</option><option value="0">Končí letos</option><option value="1">Končí do roka</option><option value="2">Končí do 2 let</option><option value="bez">Bez smlouvy</option>
+        </select>
+        <select className={inp} aria-label="Zájem hráče" value={intr} onChange={set('intr')}>
+          <option value="">Zájem: jakýkoli</option><option value="zajem">Má o nás zájem</option><option value="neodmitl">Bez odmítnutých</option><option value="nezjisteno">Zájem nezjištěn</option>
+        </select>
+        <select className={inp} aria-label="Země" value={cc} onChange={(e) => setF((o) => ({ ...o, cc: e.target.value, lid: '' }))}>
           <option value="">Všechny země</option>
           {COUNTRY_LIST.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}
         </select>
-        <select className={`${inp} col-span-1 md:col-span-4`} aria-label="Soutěž" value={lid} disabled={!cc} onChange={(e) => setLid(e.target.value)}>
-          <option value="">{cc ? 'Všechny soutěže země' : 'Nejdřív vyber zemi'}</option>
+        <select className={`${inp} md:col-span-2`} aria-label="Soutěž" value={lid} disabled={!cc} onChange={set('lid')}>
+          <option value="">{cc ? 'Všechny soutěže země' : 'Soutěž: nejdřív vyber zemi'}</option>
           {lgs.map((l) => <option key={l.id} value={l.id}>{l.tier}. úroveň, {l.full}</option>)}
         </select>
+        <button type="button" disabled={!nOn} onClick={() => setF(SEARCH_F0)} className={`${btnGhost} min-h-0 justify-center py-2`} data-search-reset="">Vynulovat filtry{nOn ? ` (${nOn})` : ''}</button>
       </div>
       {SHADOW.total > 0 && built < SHADOW.total && (
         <div className="mb-3 text-xs text-slate-400" data-shadow-progress="">
@@ -19998,13 +20019,13 @@ function PlayerSearchPanel({ game, act, locked, onOffer, onProfile, onLoad }) {
         </div>
       )}
       <div className="mb-2 flex flex-wrap gap-1 text-xs">
-        {[['ca', 'Podle CA'], ['goals', 'Nejvíc gólů'], ['rating', 'Nejlepší známka'], ['young', 'Nejmladší'], ['value', 'Nejdražší']].map(([k, l]) => <button key={k} type="button" onClick={() => setSort(k)} className={`rounded-md px-2.5 py-1 font-semibold ${sort === k ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{l}</button>)}
+        {[['ca', 'Podle CA'], ['pa', 'Podle PA'], ['goals', 'Nejvíc gólů'], ['rating', 'Nejlepší známka'], ['young', 'Nejmladší'], ['value', 'Nejdražší'], ['cheap', 'Nejlevnější']].map(([k, l]) => <button key={k} type="button" onClick={() => setSort(k)} className={`rounded-md px-2.5 py-1 font-semibold ${sort === k ? 'fm-acc-bg' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>{l}</button>)}
       </div>
       <div className="fm-scroll max-h-[60vh] overflow-auto">
         <CardTable className="w-full text-sm" style={{ minWidth: 820 }}>
-          <thead className="fm-sticky-head sticky top-0 border-b border-white/10"><tr><th className={thCls}>Poz.</th><th className={thCls}>Hráč</th><th className={`${thCls} text-right`}>Věk</th><th className={`${thCls} text-right`}>CA</th><th className={thCls}>Klub</th><th className={`${thCls} text-right`}>Záp.</th><th className={`${thCls} text-right`}>Góly</th><th className={`${thCls} text-right`}>Známka</th><th className={`${thCls} text-right`}>Hodnota</th><th className={thCls}>Smlouva</th><th className={`${thCls} text-right`}></th></tr></thead>
+          <thead className="fm-sticky-head sticky top-0 border-b border-white/10"><tr><th className={thCls}>Poz.</th><th className={thCls}>Hráč</th><th className={`${thCls} text-right`}>Věk</th><th className={`${thCls} text-right`}>CA</th><th className={`${thCls} text-right`}>PA</th><th className={thCls}>Klub</th><th className={`${thCls} text-right`}>Záp.</th><th className={`${thCls} text-right`}>Góly</th><th className={`${thCls} text-right`}>Známka</th><th className={`${thCls} text-right`}>Hodnota</th><th className={thCls}>Smlouva</th><th className={`${thCls} text-right`}></th></tr></thead>
           <tbody className="divide-y divide-white/5">
-            {!rows.length && <tr><td colSpan={11} className="py-6 text-center text-slate-500">Nikdo neodpovídá filtru. Další hráče přidáš sledováním soutěží v Soutěžích.</td></tr>}
+            {!rows.length && <tr><td colSpan={12} className="py-6 text-center text-slate-500">Nikdo neodpovídá filtru. Další hráče přidáš sledováním soutěží v Soutěžích.</td></tr>}
             {rows.slice(0, 80).map(({ p, cid }) => {
               const L = cid && game.clubs[cid] && LEAGUE_BY_ID[game.clubs[cid].lg];
               return (
@@ -20013,12 +20034,13 @@ function PlayerSearchPanel({ game, act, locked, onOffer, onProfile, onLoad }) {
                   <td className={tdCls}><button type="button" onClick={() => onProfile(p, cid)} className="text-left font-semibold text-white hover:text-sky-300 hover:underline">{p.name}</button><div className="text-xs text-slate-500">{countryName(p.nat)}</div><HuntNote game={game} pid={p.id} /></td>
                   <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
                   <td className={`${tdCls} fm-display text-right text-lg font-bold ${ovrTone(p.ovr)}`}>{p.ovr}</td>
+                  <td className={`${tdCls} whitespace-nowrap text-right text-xs tabular-nums text-fuchsia-300`}>{(([lo, hi]) => (lo === hi ? lo : `${lo}–${hi}`))(paEstimate(p))}</td>
                   <td className={`${tdCls} max-w-[200px]`}>{cid ? <span className="flex min-w-0 items-center gap-1.5"><ClubBadge club={CLUB_BY_ID[cid]} size="sm" /><span className="min-w-0"><span className="block truncate text-xs text-slate-200">{CLUB_BY_ID[cid].name}</span><span className="block truncate text-[11px] text-slate-500">{L ? (clubNation(cid) === uc ? L.short : `${countryName(clubNation(cid))}, ${L.short}`) : ''}</span></span></span> : <span className="text-xs text-emerald-300">Volný hráč</span>}</td>
                   <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.apps || 0}</td>
                   <td className={`${tdCls} text-right tabular-nums text-slate-200`}>{p.goals || 0}</td>
                   <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.rn ? (p.rs / p.rn).toFixed(2).replace('.', ',') : '–'}</td>
                   <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{fmtMoney(p.value)}</td>
-                  <td className={`${tdCls} text-xs text-slate-400`}>{!cid ? 'bez klubu' : p.ce ? `do ${p.ce}` : 'amatér'}</td>
+                  <td className={`${tdCls} text-xs text-slate-400`}>{!cid ? 'bez klubu' : p.ce || proClub(game, cid) ? `do ${ceOf(game, p)}` : 'amatér'}</td>
                   <td className={`${tdCls} text-right`}><ShortlistStar game={game} act={act} p={p} cid={cid} /><WatchButton game={game} p={p} cid={cid} act={act} small /><span className="mr-2 inline-block"><InterestBadge it={seenInterest(game, p, cid)} /></span><button type="button" disabled={locked || !!p.loan || (seenInterest(game, p, cid).known && playerInterest(game, p, cid).lvl === 0)} onClick={() => onOffer(p.id)} className="whitespace-nowrap rounded-md bg-emerald-500 px-2.5 py-1 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-30">Jednat</button>{cid && <button type="button" disabled={locked || !!p.loan} onClick={() => setLoanFor({ p, cid })} className="ml-1 whitespace-nowrap rounded-md border border-sky-400/40 px-2 py-1 text-xs font-bold text-sky-200 hover:bg-sky-500/15 disabled:opacity-30" title="Požádat o hostování do konce sezóny">Hostování</button>}</td>
                 </tr>
               );
@@ -20063,8 +20085,9 @@ function TransfersScreen({ game, act, locked, askConfirm }) {
   const sell = (p) => (p.listed ? act((g) => setListing(g, p.id, null)) : setListFor(p.id));
 
   const nRep = game.scouting ? game.scouting.reports.filter((r) => r.status === 'new' || r.status === 'seen').length : 0;
+  const nBids = bidsOf(game).filter((b) => BID_OPEN.includes(b.status)).length;
   const nExp = proClub(game, game.clubId) ? userContractSquad(game).filter((p) => yearsLeft(game, p) <= 0 && !p.pre).length : 0;
-  const tabs = <div className="max-w-2xl"><Segmented options={[{ value: 'trh', label: 'Přestupový trh' }, ...(proClub(game, game.clubId) ? [{ value: 'smlouvy', label: `Smlouvy${nExp ? ` (${nExp})` : ''}` }] : []), { value: 'hledat', label: 'Hledat hráče' }, { value: 'zajem', label: `Zájem${shortlistOf(game).length ? ` (${shortlistOf(game).length})` : ''}` }, { value: 'skaut', label: `Skauting${nRep ? ` (${nRep})` : ''}` }]} value={view} onChange={setView} /></div>;
+  const tabs = <div className="max-w-3xl"><Segmented options={[{ value: 'trh', label: 'Přestupový trh' }, ...(proClub(game, game.clubId) ? [{ value: 'smlouvy', label: `Smlouvy${nExp ? ` (${nExp})` : ''}` }] : []), { value: 'hledat', label: 'Hledat hráče' }, { value: 'jednani', label: `Jednání${nBids ? ` (${nBids})` : ''}` }, { value: 'zajem', label: `Zájem${shortlistOf(game).length ? ` (${shortlistOf(game).length})` : ''}` }, { value: 'skaut', label: `Skauting${nRep ? ` (${nRep})` : ''}` }]} value={view} onChange={setView} /></div>;
   if (view === 'skaut') return <div className="space-y-4">{tabs}<ScoutingPanel game={game} act={act} locked={locked} /></div>;
   const offerFor = (pid) => {
     const r = act((g) => { const x = marketEntryFor(g, pid); return x.error ? x : talkOpen(g, x.entryId); });
@@ -20078,7 +20101,8 @@ function TransfersScreen({ game, act, locked, askConfirm }) {
     </>
   );
   if (view === 'zajem') return <div className="space-y-4">{tabs}<ShortlistPanel game={game} act={act} locked={locked} onOffer={offerFor} onProfile={(p, cid) => setProf({ p, club: cid && CLUB_BY_ID[cid] ? CLUB_BY_ID[cid].name : 'Volný hráč', search: true })} />{dialogs}{prof && <PlayerModal player={prof.p} clubName={prof.club} onClose={() => setProf(null)} />}</div>;
-  if (view === 'hledat') return <div className="space-y-4">{tabs}<NegotiationsSection game={game} act={act} locked={locked} onBid={(e, b) => setBidFor({ e, b })} onTerms={(b, e) => setTermsFor({ bid: b.id, entryId: e.id })} onTalk={setTalkFor} /><PlayerSearchPanel game={game} act={act} locked={locked} onOffer={offerFor} onLoad={(l) => act((g) => loadLeagueSquads(g, l))} onProfile={(p, cid) => setProf({ p, club: cid && CLUB_BY_ID[cid] ? CLUB_BY_ID[cid].name : 'Volný hráč', search: true })} />{dialogs}{prof && <PlayerModal player={prof.p} clubName={prof.club} onClose={() => setProf(null)} />}</div>;
+  if (view === 'jednani') return <div className="space-y-4">{tabs}<NegotiationsSection game={game} act={act} locked={locked} onBid={(e, b) => setBidFor({ e, b })} onTerms={(b, e) => setTermsFor({ bid: b.id, entryId: e.id })} onTalk={setTalkFor} />{dialogs}</div>;
+  if (view === 'hledat') return <div className="space-y-4">{tabs}<PlayerSearchPanel game={game} act={act} locked={locked} onOffer={offerFor} onLoad={(l) => act((g) => loadLeagueSquads(g, l))} onProfile={(p, cid) => setProf({ p, club: cid && CLUB_BY_ID[cid] ? CLUB_BY_ID[cid].name : 'Volný hráč', search: true })} />{dialogs}{prof && <PlayerModal player={prof.p} clubName={prof.club} onClose={() => setProf(null)} />}</div>;
   if (view === 'smlouvy') return <div className="space-y-4">{tabs}<ContractsPanel game={game} act={act} locked={locked} askConfirm={askConfirm} /></div>;
   return (
     <div className="space-y-4">
@@ -20091,6 +20115,7 @@ function TransfersScreen({ game, act, locked, askConfirm }) {
       </div>
       <div className={`flex items-center gap-2 rounded-xl border p-3 text-sm ${tw.open ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-100' : 'border-slate-600/40 bg-white/5 text-slate-300'}`}>{tw.open ? <Hourglass className="h-4 w-4 shrink-0" /> : <Lock className="h-4 w-4 shrink-0" />}{tw.text}</div>
       {locked && <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><Info className="h-4 w-4 shrink-0" />Během zápasu nelze provádět přestupy.</div>}
+      {nBids > 0 && <button type="button" onClick={() => setView('jednani')} className="fm-card flex w-full items-center gap-2 rounded-xl p-3 text-left text-sm text-slate-200 hover:text-white" data-goto-talks=""><Handshake className="fm-acc h-4 w-4 shrink-0" /><span className="flex-1">Rozjednané přestupy: {nBids}. Stav a pokračování najdeš v záložce Jednání.</span><ChevronRight className="h-4 w-4 shrink-0" /></button>}
 
       {offers.length > 0 && (
         <section className={`${cardCls} p-4`}>
@@ -20111,8 +20136,6 @@ function TransfersScreen({ game, act, locked, askConfirm }) {
           </div>
         </section>
       )}
-
-      <NegotiationsSection game={game} act={act} locked={locked} onBid={(e, b) => setBidFor({ e, b })} onTerms={(b, e) => setTermsFor({ bid: b.id, entryId: e.id })} onTalk={setTalkFor} />
 
       <section className={`${cardCls} p-4`}>
         <SectionTitle icon={UserPlus} right={<span className="text-xs text-slate-400">Listina se obnovuje každá 3 kola, o volné hráče stojí i soupeři</span>}>Přestupová listina a volní hráči</SectionTitle>
