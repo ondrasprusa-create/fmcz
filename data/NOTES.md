@@ -607,3 +607,11 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Hráč klubu, jehož soupiska je jen ve stínové databázi, se při otevření editoru načte do hry (`editorAdopt` → `adoptShadow`), aby se úpravy uložily. `findAnyPlayer` najde i volné hráče (`where: 'F'`).
 - Lišta porovnání má pole „Přidat hráče podle jména…“ (`cmpSearch`: vlastní kádr, B-tým, `searchPool`), nejvýš 8 výsledků.
 - Test `tests/editother.mjs`.
+
+## Kolo 53: Poskytnout hráče na zápas jiného týmu
+- V profilu vlastního hráče (Akce) je „Poskytnout na zápas“: výběr týmu (B-tým, kategorie mládeže) a minut (celý zápas, poločas, vlastní počet od 10 minut). Uloží se `p.lend = { to, min }`.
+- Hráč nastoupí v příštím zápase toho týmu a pak se `lend` zruší. Do mládeže smí jen hráč do věkové hranice (U21 bez omezení) a ne do mladší kategorie, než ve které je. Nejvýš 5 hráčů na jeden zápas (`LEND_MAX`).
+- B-tým: hráči jdou přes `withDual`/`dualPlace` (`inB`). Únava, přírůstek zápasové kondice, šance na zranění i gól se násobí `lendShare = min / délka zápasu`. Podrobně simulovaný zápas B-týmu se dorovná ve `withDual` (fitness a kondice podle minut).
+- Mládež: `youthGuests` = staří hosté U21 (`academy.guests`) + poskytnutí hráči. Starý přepínač U21 v profilu zůstal jen pro zrušení dřívější nominace.
+- Zpráva po zápase vypíše minuty a zápasovou kondici. V seznamu kádru je štítek „za B 45′“.
+- Test `tests/lend.mjs`.
