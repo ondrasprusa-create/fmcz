@@ -19933,8 +19933,8 @@ function LoanDialog({ game, act, p, cid, onClose }) {
   );
 }
 const SEARCH_F0 = { q: '', pos: 'vse', scope: 'vse', ageMin: 15, ageMax: 40, caMin: 0, paMin: 0, valMax: 0, wageMax: 0, ctr: '', intr: '', cc: '', lid: '' };
-const SEARCH_VAL = [1e5, 25e4, 5e5, 1e6, 25e5, 5e6, 1e7, 25e6, 5e7, 1e8, 25e7];
-const SEARCH_WAGE = [2e3, 5e3, 1e4, 25e3, 5e4, 1e5, 25e4, 5e5, 1e6];
+const SEARCH_VAL = [5e3, 1e4, 25e3, 5e4, 1e5, 25e4, 5e5, 1e6, 25e5, 5e6, 1e7, 25e6, 5e7, 1e8, 25e7];
+const SEARCH_WAGE = [100, 250, 500, 1e3, 2e3, 5e3, 1e4, 25e3, 5e4, 1e5, 25e4, 5e5, 1e6];
 function PlayerSearchPanel({ game, act, locked, onOffer, onProfile, onLoad }) {
   const [loanFor, setLoanFor] = useState(null);
   const [f, setF] = useState(SEARCH_F0);
