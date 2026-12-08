@@ -1547,7 +1547,13 @@ const IND_FOCUS = {
   cro: { label: 'Centry', attrs: ['cro'] },
   hea: { label: 'Hlavičkování', attrs: ['hea', 'str'] },
   men: { label: 'Mentální síla', attrs: ['dec', 'ant', 'lea', 'wor'] },
+  chyt: { label: 'Chytání a reflexy', attrs: ['ant', 'dec'], gk: 1 },
+  vyb: { label: 'Výběhy a vzdušné souboje', attrs: ['hea', 'str'], gk: 1 },
+  roz: { label: 'Rozehrávka', attrs: ['pas', 'fir'], gk: 1 },
 };
+// brankář má vlastní nabídku (chytání stojí na předvídavosti, výběhy na hlavě a síle), hráč v poli ji nevidí
+const indFocusKeys = (p) => Object.keys(IND_FOCUS).filter((k) => !k || k === 'men' || !!IND_FOCUS[k].gk === (p.pos === 'BR'));
+const indFocusOf = (p) => (indFocusKeys(p).includes(p.tf) ? p.tf : '');
 const AD_CAP = 14;
 const trainOf = (g) => g.training || { focus: 'taktika', int: 'mid' };
 const focusOf = (g) => TEAM_FOCUS[trainOf(g).focus] || TEAM_FOCUS.taktika;
@@ -1637,7 +1643,7 @@ function trainPlayer(g, p, opts = {}) {
     }
   }
   const step = 0.28 * Math.max(0.25, ageF) * I.growth * (F.growth || 1) * injF * (opts.load ?? 1);
-  (IND_FOCUS[p.tf] || IND_FOCUS['']).attrs.forEach((k) => bumpAttr(p, k, step * rand(0.6, 1.3), iso));
+  IND_FOCUS[indFocusOf(p)].attrs.forEach((k) => bumpAttr(p, k, step * rand(0.6, 1.3), iso));
   const PL = opts.plan ? YPLANS[opts.plan] : null;
   ((PL && PL.attrs) || F.attrs || []).forEach((k) => { if (rnd() < (PL ? 0.65 : 0.5)) bumpAttr(p, k, step * (PL ? 0.45 : 0.35), iso); });
   const SA = SPEC_ATTRS[(g.manager || {}).spec];
@@ -2154,6 +2160,7 @@ function movePlayerTo(g, pid, dest) {
 function setTrainFocus(g, pid, key) {
   const loc = findUserPlayer(g, pid);
   if (!loc) return { error: 'Hráč nenalezen.' };
+  if (key && !indFocusKeys(loc.p).includes(key)) return { error: 'Tohle zaměření se k pozici hráče nehodí.' };
   if (key) loc.p.tf = key; else delete loc.p.tf;
   return { ok: `${loc.p.name}: individuální trénink – ${IND_FOCUS[key || ''].label.toLowerCase()}.` };
 }
@@ -14557,8 +14564,8 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
               {own && (
                 <div className={panel}>
                   <h3 className={h3}>Individuální trénink</h3>
-                  <select aria-label="Individuální tréninkové zaměření" className={inp} value={p.tf || ''} onChange={(e) => { const v = e.target.value; run((g) => setTrainFocus(g, p.id, v)); }}>
-                    {Object.entries(IND_FOCUS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}
+                  <select aria-label="Individuální tréninkové zaměření" className={inp} value={indFocusOf(p)} onChange={(e) => { const v = e.target.value; run((g) => setTrainFocus(g, p.id, v)); }}>
+                    {indFocusKeys(p).map((k) => <option key={k} value={k}>{IND_FOCUS[k].label}</option>)}
                   </select>
                   <div className="mt-2 flex justify-between text-xs"><span className="text-slate-400">Progres k dalšímu bodu CA</span><b className="tabular-nums text-emerald-300">{p.ovr >= (p.pa || p.ovr) ? 'strop' : `${Math.round((p.tp || 0) * 100)} %`}</b></div>
                   <div className="mt-1 h-1.5 overflow-hidden  bg-white/10"><div className="h-full  bg-emerald-400" style={{ width: `${p.ovr >= (p.pa || p.ovr) ? 100 : Math.round((p.tp || 0) * 100)}%` }} /></div>
@@ -14836,8 +14843,8 @@ function TrainingScreen({ game, act }) {
                       <div className="mt-0.5 h-1 w-24 overflow-hidden  bg-white/10"><div className="h-full  bg-sky-400" style={{ width: `${clamp((p.ovr / Math.max(1, hi2)) * 100, 0, 100)}%` }} /></div>
                     </td>
                     <td className={tdCls}>
-                      <select aria-label={`Individuální zaměření – ${p.name}`} className={sel} value={p.tf || ''} onChange={(e) => { const v = e.target.value; act((g) => setTrainFocus(g, p.id, v)); }}>
-                        {Object.entries(IND_FOCUS).map(([k, x]) => <option key={k} value={k}>{x.label}</option>)}
+                      <select aria-label={`Individuální zaměření – ${p.name}`} className={sel} value={indFocusOf(p)} onChange={(e) => { const v = e.target.value; act((g) => setTrainFocus(g, p.id, v)); }}>
+                        {indFocusKeys(p).map((k) => <option key={k} value={k}>{IND_FOCUS[k].label}</option>)}
                       </select>
                     </td>
                     <td className={tdCls}>
@@ -15331,7 +15338,7 @@ function YouthScreen({ game, act }) {
                       <td className={`${tdCls} text-right tabular-nums text-slate-300`}>{p.age}</td>
                       <td className={`${tdCls} fm-display whitespace-nowrap text-right text-lg font-bold tabular-nums ${ovrTone(p.ovr)}`} title={p.j ? `CA ${p.j.ca} → ${p.ovr} od ${seasonLabel(p.j.s)}` : undefined}>{p.ovr}{p.j && p.ovr > p.j.ca && <sup className="ml-0.5 font-sans text-[10px] font-semibold text-emerald-300/90">+{p.ovr - p.j.ca}</sup>}</td>
                       <td className={`${tdCls} whitespace-nowrap text-right text-xs font-semibold tabular-nums ${p.wk ? 'text-amber-300' : 'text-fuchsia-300'}`}>{lo2 === hi2 ? lo2 : `${lo2}–${hi2}`}</td>
-                      <td className={tdCls}><select aria-label={`Zaměření – ${p.name}`} className={sel} value={p.tf || ''} onChange={(e) => { const v = e.target.value; act((g) => setTrainFocus(g, p.id, v)); }}>{Object.entries(IND_FOCUS).map(([k, x]) => <option key={k} value={k}>{x.label}</option>)}</select>
+                      <td className={tdCls}><select aria-label={`Zaměření – ${p.name}`} className={sel} value={indFocusOf(p)} onChange={(e) => { const v = e.target.value; act((g) => setTrainFocus(g, p.id, v)); }}>{indFocusKeys(p).map((k) => <option key={k} value={k}>{IND_FOCUS[k].label}</option>)}</select>
                         <select aria-label={`Mentor (kompaktní) – ${p.name}`} className={`${sel} mt-1 xl:hidden`} value={p.mentor && nameOf[p.mentor] ? p.mentor : ''} onChange={(e) => { const v = e.target.value; act((g) => setMentor(g, p.id, v)); }}><option value="">Bez mentora</option>{mentors.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></td>
                       <td className={`${tdCls} hidden xl:table-cell`}><select aria-label={`Mentor – ${p.name}`} className={sel} value={p.mentor && nameOf[p.mentor] ? p.mentor : ''} onChange={(e) => { const v = e.target.value; act((g) => setMentor(g, p.id, v)); }}><option value="">Bez mentora</option>{mentors.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></td>
                       <td className={`${tdCls} text-right`}>
