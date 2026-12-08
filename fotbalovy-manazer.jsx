@@ -2714,7 +2714,16 @@ function findAnyPlayer(g, pid) {
     const p = (g.players[ids[i]] || []).find((x) => x.id === pid);
     if (p) return { p, where: 'X', clubId: ids[i] };
   }
+  const fa = (g.freeAgents || []).find((x) => x.id === pid);
+  if (fa) return { p: fa, where: 'F', clubId: null };
   return null;
+}
+// hráč klubu, jehož soupiska je zatím jen ve stínové databázi (hledání na trhu): soupisku načteme do hry, aby šel upravit
+function editorAdopt(g, pid) {
+  if (findAnyPlayer(g, pid)) return { ok: null };
+  const sc = SHADOW.key === shadowKey(g) ? Object.keys(SHADOW.players).find((id) => SHADOW.players[id].some((p) => p.id === pid)) : null;
+  if (sc) adoptShadow(g, sc);
+  return findAnyPlayer(g, pid) ? { ok: null } : { error: 'Hráče se nepodařilo najít.' };
 }
 
 function editorPlayer(g, pid, patch) {
@@ -14621,6 +14630,38 @@ function CompareButton({ p, clubName }) {
     </button>
   );
 }
+/* hledání hráče do porovnání podle jména: vlastní kádr, B-tým, ostatní kluby (i stínová databáze) a volní hráči */
+function cmpSearch(game, q, skip) {
+  const t = normTxt(String(q || '').trim());
+  if (!game || t.length < 2) return [];
+  const out = []; const seen = new Set(skip);
+  const add = (p, club) => { if (out.length < 8 && p && !seen.has(p.id) && normTxt(p.name).includes(t)) { seen.add(p.id); out.push({ p, club }); } };
+  (game.players[game.clubId] || []).forEach((p) => add(p, CLUB_BY_ID[game.clubId].name));
+  if (game.reserveId) (game.players[game.reserveId] || []).forEach((p) => add(p, CLUB_BY_ID[game.reserveId] ? CLUB_BY_ID[game.reserveId].name : 'B-tým'));
+  searchPool(game).forEach(({ p, cid }) => add(p, cid && CLUB_BY_ID[cid] ? CLUB_BY_ID[cid].name : 'Volný hráč'));
+  return out;
+}
+function CompareSearch({ game, list }) {
+  const [q, setQ] = useState('');
+  const res = useMemo(() => cmpSearch(game, q, list.map((x) => x.p.id)), [game, q, list]);
+  return (
+    <div className="relative" data-compare-search>
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Přidat hráče podle jména…" aria-label="Hledat hráče do porovnání"
+        className="w-56 rounded-md border border-white/15 bg-black/30 px-2 py-1 text-sm text-white placeholder:text-slate-500 focus:border-[color:var(--acc)] focus:outline-none" />
+      {q.trim().length >= 2 && (
+        <div className="fm-card absolute bottom-full left-0 z-[71] mb-1 max-h-72 w-72 overflow-y-auto p-1 shadow-2xl">
+          {res.length ? res.map(({ p, club }) => (
+            <button key={p.id} type="button" onClick={() => { cmpToggle(p, club); setQ(''); }} className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-white/10">
+              <PosBadge pos={p.pos} />
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-white">{p.name}</span><span className="block truncate text-xs text-slate-400">{club}, {p.age} let</span></span>
+              <b className={`tabular-nums ${ovrTone(p.ovr)}`}>{p.ovr}</b>
+            </button>
+          )) : <p className="px-2 py-1.5 text-sm text-slate-400">Nikdo takový nenalezen.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
 function CompareTray({ game }) {
   const list = useCompare();
   const [open, setOpen] = useState(false);
@@ -14635,7 +14676,8 @@ function CompareTray({ game }) {
             <button type="button" onClick={() => cmpToggle(x.p)} aria-label={`Odebrat ${x.p.name}`} className="text-slate-400 hover:text-white"><X className="h-3.5 w-3.5" /></button>
           </span>
         ))}
-        {list.length < 2 && <span className="text-xs text-slate-400">Přidej dalšího hráče tlačítkem Porovnat v jeho profilu.</span>}
+        {list.length < CMP_MAX && <CompareSearch game={game} list={list} />}
+        {list.length < 2 && <span className="text-xs text-slate-400">nebo tlačítkem Porovnat v profilu hráče</span>}
         <button type="button" disabled={list.length < 2} onClick={() => setOpen(true)} className={btnPrimary}>Porovnat ({list.length})</button>
       </div>
       {open && <CompareModal game={game} onClose={() => setOpen(false)} />}
@@ -14707,8 +14749,12 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
   const a = playerAttrs(p);
   const [lo, hi] = paEstimate(p);
   const edNav = React.useContext(EditorNav);
-  const anyLoc = game && edNav ? findAnyPlayer(game, p.id) : null;
-  const openEd = () => { onClose(); edNav.open({ mode: 'player', pid: p.id, clubId: anyLoc.clubId, section: anyLoc.where }); };
+  const shadowCid = game && edNav && SHADOW.key === shadowKey(game) ? Object.keys(SHADOW.players).find((id) => SHADOW.players[id].some((x) => x.id === p.id)) : null;
+  const anyLoc = game && edNav ? findAnyPlayer(game, p.id) || (shadowCid ? { p, where: 'X', clubId: shadowCid } : null) : null;
+  const openEd = () => {
+    if (!findAnyPlayer(game, p.id) && act && !act((g) => editorAdopt(g, p.id))) return;
+    onClose(); edNav.open({ mode: 'player', pid: p.id, clubId: anyLoc.clubId || undefined, section: anyLoc.where === 'X' || anyLoc.where === 'F' ? undefined : anyLoc.where, ...(anyLoc.clubId ? {} : { country: undefined }) });
+  };
   const [dest, setDest] = useState('');
   const [rtDlg, setRtDlg] = useState(null);
   const bodyRef = useRef(null);
@@ -16299,7 +16345,7 @@ function PlayerEditForm({ game, act, notify, p, loc }) {
   const a = playerAttrs(p);
   const [first, last] = splitName(p.name);
   const youth = !!YAGE[loc.where];
-  const club = CLUB_BY_ID[loc.clubId] || CLUB_BY_ID[game.clubId];
+  const club = CLUB_BY_ID[loc.clubId] || (loc.where === 'F' ? { id: 'free', name: 'Volný hráč', short: 'VOL', color: '#334155', color2: '#94a3b8' } : CLUB_BY_ID[game.clubId]);
   const where = loc.where === 'A' ? 'A-tým' : loc.where === 'B' ? 'B-tým' : youth ? `akademie ${loc.where}` : '';
   const L = avatarLook(p);
   const setLook = (k, v) => up({ look: { ...L, [k]: v } });
@@ -18322,7 +18368,7 @@ function ClubModal({ game, clubId, onClose, act }) {
               </tbody>
             </CardTable>
           </div>
-          {profile && (() => { const pp = base.find((x) => x.id === profile); return pp ? <PlayerModal player={pp} clubName={c.name} onClose={() => setProfile(null)} /> : null; })()}
+          {profile && (() => { const pp = base.find((x) => x.id === profile); return pp ? <PlayerModal game={game} act={act} player={pp} clubName={c.name} onClose={() => setProfile(null)} /> : null; })()}
         </div>
       )}
     </Modal>
@@ -19670,7 +19716,7 @@ function ScoutingPanel({ game, act, locked }) {
               {POSITIONS.map((c) => (
                 <optgroup key={c} label={POS_PLURAL[c]}>
                   <option value={c}>Všichni {POS_PLURAL[c].toLowerCase()}</option>
-                  {Object.keys(PK_CAT).filter((k) => PK_CAT[k] === c && k !== 'BR').map((k) => <option key={k} value={`k:${k}`}>{PK_LABEL[k]}</option>)}
+                  {Object.keys(PK_CAT).filter((k) => PK_CAT[k] === c && k !== 'BR').map((k) => <option key={k} value={`k:${k}`}>{k} – {PK_LABEL[k]}</option>)}
                 </optgroup>
               ))}
             </select></label>
@@ -20476,9 +20522,9 @@ function TransfersScreen({ game, act, locked, askConfirm }) {
       {termsFor && (() => { const b = bidsOf(game).find((x) => x.id === termsFor.bid); const e = game.market.find((x) => x.id === termsFor.entryId); return b && e && b.status === 'terms' ? <TermsDialog game={game} b={b} e={e} act={act} onClose={() => setTermsFor(null)} /> : null; })()}
     </>
   );
-  if (view === 'zajem') return <div className="space-y-4">{tabs}<ShortlistPanel game={game} act={act} locked={locked} onOffer={offerFor} onProfile={(p, cid) => setProf({ p, club: cid && CLUB_BY_ID[cid] ? CLUB_BY_ID[cid].name : 'Volný hráč', search: true })} />{dialogs}{prof && <PlayerModal player={prof.p} clubName={prof.club} onClose={() => setProf(null)} />}</div>;
+  if (view === 'zajem') return <div className="space-y-4">{tabs}<ShortlistPanel game={game} act={act} locked={locked} onOffer={offerFor} onProfile={(p, cid) => setProf({ p, club: cid && CLUB_BY_ID[cid] ? CLUB_BY_ID[cid].name : 'Volný hráč', search: true })} />{dialogs}{prof && <PlayerModal game={game} act={act} player={prof.p} clubName={prof.club} onClose={() => setProf(null)} />}</div>;
   if (view === 'jednani') return <div className="space-y-4">{tabs}<NegotiationsSection game={game} act={act} locked={locked} onBid={(e, b) => setBidFor({ e, b })} onTerms={(b, e) => setTermsFor({ bid: b.id, entryId: e.id })} onTalk={setTalkFor} />{dialogs}</div>;
-  if (view === 'hledat') return <div className="space-y-4">{tabs}<PlayerSearchPanel game={game} act={act} locked={locked} onOffer={offerFor} onLoad={(l) => act((g) => loadLeagueSquads(g, l))} onProfile={(p, cid) => setProf({ p, club: cid && CLUB_BY_ID[cid] ? CLUB_BY_ID[cid].name : 'Volný hráč', search: true })} />{dialogs}{prof && <PlayerModal player={prof.p} clubName={prof.club} onClose={() => setProf(null)} />}</div>;
+  if (view === 'hledat') return <div className="space-y-4">{tabs}<PlayerSearchPanel game={game} act={act} locked={locked} onOffer={offerFor} onLoad={(l) => act((g) => loadLeagueSquads(g, l))} onProfile={(p, cid) => setProf({ p, club: cid && CLUB_BY_ID[cid] ? CLUB_BY_ID[cid].name : 'Volný hráč', search: true })} />{dialogs}{prof && <PlayerModal game={game} act={act} player={prof.p} clubName={prof.club} onClose={() => setProf(null)} />}</div>;
   if (view === 'smlouvy') return <div className="space-y-4">{tabs}<ContractsPanel game={game} act={act} locked={locked} askConfirm={askConfirm} /></div>;
   return (
     <div className="space-y-4">
@@ -20596,7 +20642,7 @@ function TransfersScreen({ game, act, locked, askConfirm }) {
       {dialogs}
       {listFor && (() => { const p = squad.find((x) => x.id === listFor); return p ? <ListDialog game={game} p={p} act={act} onClose={() => setListFor(null)} /> : null; })()}
       {prof && (prof.e ? (
-        <PlayerModal player={prof.p} clubName={prof.club} onClose={() => setProf(null)} actions={<button type="button" disabled={locked || !!blockOf(prof.e) || squad.length >= MAX_SQUAD} onClick={() => { const e = prof.e; setProf(null); buy(e); }} className={btnPrimary}><UserPlus className="h-4 w-4" />Koupit za {prof.e.price ? fmtMoney(prof.e.price) : 'zdarma'}</button>} />
+        <PlayerModal game={game} act={act} player={prof.p} clubName={prof.club} onClose={() => setProf(null)} actions={<button type="button" disabled={locked || !!blockOf(prof.e) || squad.length >= MAX_SQUAD} onClick={() => { const e = prof.e; setProf(null); buy(e); }} className={btnPrimary}><UserPlus className="h-4 w-4" />Koupit za {prof.e.price ? fmtMoney(prof.e.price) : 'zdarma'}</button>} />
       ) : <PlayerModal game={game} act={act} player={prof.p} clubName={CLUB_BY_ID[game.clubId].name} onClose={() => setProf(null)} />)}
     </div>
   );

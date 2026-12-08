@@ -600,3 +600,10 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Pole Pozice v zadání skauta má skupiny podle řady: „Všichni obránci“ a pod tím přesné pozice (střední, levý, pravý obránce, wingbacky, DZ, SZ, OZ, křídla, útočník).
 - Zadání si pamatuje `t.pk` (klíč z `PK_LABEL`) a k tomu `t.pos = PK_CAT[pk]`. Hledání v klubech filtruje podle `natKey(p) === t.pk`, takže najde i křídla vedená jako útočníci. `scoutEntryOk` kontroluje totéž. Vygenerovaný hráč dostane `np = pk` a u levé nebo pravé strany odpovídající nohu.
 - Test `tests/scoutpos.mjs`.
+- Zkratky pozic ve výběru skauta („LO – Levý obránce“).
+
+## Kolo 52: Úpravy hráčů jiných klubů, hledání v porovnání
+- Tlačítko „Upravit v editoru“ chybělo v profilech otevřených z trhu (Hledat hráče, Zájem, nabídky) a z detailu klubu, protože tam `PlayerModal` nedostával `game`. Teď ho dostává všude.
+- Hráč klubu, jehož soupiska je jen ve stínové databázi, se při otevření editoru načte do hry (`editorAdopt` → `adoptShadow`), aby se úpravy uložily. `findAnyPlayer` najde i volné hráče (`where: 'F'`).
+- Lišta porovnání má pole „Přidat hráče podle jména…“ (`cmpSearch`: vlastní kádr, B-tým, `searchPool`), nejvýš 8 výsledků.
+- Test `tests/editother.mjs`.
