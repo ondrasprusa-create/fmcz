@@ -595,3 +595,8 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - **Hráči A-týmu i za B-tým:** tlačítko „I za B“ v A-tým a rezerva (`toggleDual`, `p.dual`, nejvýš `DUAL_MAX` = 5). Hráč zůstává v A-týmu i v sestavě. Při kole soutěže B-týmu ho `withDual` dočasně přidá do kádru béčka, pokud je zdravý, bez trestu a má kondici aspoň `DUAL_FIT` = 65. `dualPlace` ho postaví do základu místo nejslabšího na jeho pozici. Zápasy, góly a únava se mu počítají za B. Test `tests/dual.mjs`.
 - **Porovnání hráčů:** v profilu hráče je tlačítko Porovnat (`CompareButton`). Dole se objeví lišta (`CompareTray`, nejvýš 3 hráči) a tabulka `CompareModal`, kde je nejlepší hodnota v řádku zvýrazněná. Stav je v modulu (`CMP`) a přežije zavření profilu.
 - Nově přidaní hráči z `ADDED_PLAYERS` hned dostanou jména z nahraného balíčku (`packRenameGame`). Liberec zůstává podle dat. Gabriela, Knapíka, Lexu a Drakpeho chtěl uživatel jen ve své rozehrané hře, ne v datech.
+
+## Kolo 51: Skauting na přesnou pozici
+- Pole Pozice v zadání skauta má skupiny podle řady: „Všichni obránci“ a pod tím přesné pozice (střední, levý, pravý obránce, wingbacky, DZ, SZ, OZ, křídla, útočník).
+- Zadání si pamatuje `t.pk` (klíč z `PK_LABEL`) a k tomu `t.pos = PK_CAT[pk]`. Hledání v klubech filtruje podle `natKey(p) === t.pk`, takže najde i křídla vedená jako útočníci. `scoutEntryOk` kontroluje totéž. Vygenerovaný hráč dostane `np = pk` a u levé nebo pravé strany odpovídající nohu.
+- Test `tests/scoutpos.mjs`.

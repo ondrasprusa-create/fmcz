@@ -9752,7 +9752,7 @@ function hireScout(g, on) {
 }
 function scoutTaskLabel(t) {
   if (t.goal === 'hrac') return `Sledovat hráče ${t.name}${CLUB_BY_ID[t.from] ? ` (${CLUB_BY_ID[t.from].nick || CLUB_BY_ID[t.from].name})` : ''}`;
-  return `${SC_GOALS[t.goal] ? SC_GOALS[t.goal].label : 'Zadání'}${t.pos ? `, ${POS_PLURAL[t.pos].toLowerCase()}` : ''}, ${t.ageMin}–${t.ageMax} let${t.src && t.src !== 'vse' ? `, ${SC_SRC[t.src].toLowerCase()}` : ''}`;
+  return `${SC_GOALS[t.goal] ? SC_GOALS[t.goal].label : 'Zadání'}${t.pk && PK_LABEL[t.pk] ? `, ${PK_LABEL[t.pk].toLowerCase()}` : t.pos ? `, ${POS_PLURAL[t.pos].toLowerCase()}` : ''}, ${t.ageMin}–${t.ageMax} let${t.src && t.src !== 'vse' ? `, ${SC_SRC[t.src].toLowerCase()}` : ''}`;
 }
 function createScoutTask(g, o = {}) {
   ensureScouting(g);
@@ -9766,7 +9766,7 @@ function createScoutTask(g, o = {}) {
   const weeks = [0, 2, 4, 8].includes(+o.weeks) ? +o.weeks : 4;
   const iso = g.date || seasonStartISO(g);
   const t = {
-    id: uid(), goal, pos: POSITIONS.includes(o.pos) ? o.pos : '', ageMin, ageMax,
+    id: uid(), goal, pos: PK_CAT[o.pk] ? PK_CAT[o.pk] : POSITIONS.includes(o.pos) ? o.pos : '', pk: PK_CAT[o.pk] ? o.pk : '', ageMin, ageMax,
     minCa: clamp(Math.round(+o.minCa || 0), 0, 95), minPa: clamp(Math.round(+o.minPa || 0), 0, 99),
     maxPrice: Math.max(0, Math.round(+o.maxPrice || 0)), maxWage: Math.max(0, Math.round(+o.maxWage || 0)),
     src: SC_SRC[o.src] ? o.src : 'vse', country: COUNTRY_BY_CODE[o.country] ? o.country : '', nat: o.nat && (CUP_NAMES[o.nat] || o.nat === 'CZE') ? o.nat : '',
@@ -9799,6 +9799,7 @@ function scoutCrit(g, t) {
   return { minCa, minPa, maxCa, xi };
 }
 function scoutEntryOk(t, e) {
+  if (t.pk && natKey(e.player) !== t.pk) return false; // přesná pozice: hráč na ní hraje přirozeně
   if (t.maxPrice && e.price > t.maxPrice) return false;
   if (t.maxWage && e.player.wage > t.maxWage) return false;
   return true;
@@ -9814,7 +9815,7 @@ function scoutFromClubs(g, t, cr, loan) {
     const top = loan ? new Set([...sq].sort((a, b) => b.ovr - a.ovr).slice(0, 11).map((p) => p.id)) : null;
     sq.forEach((p) => {
       if (seen.has(p.id) || p.injury > 0 || p.loan) return;
-      if ((t.pos && p.pos !== t.pos) || p.age < t.ageMin || p.age > t.ageMax || (t.nat && p.nat !== t.nat)) return;
+      if ((t.pk ? natKey(p) !== t.pk : t.pos && p.pos !== t.pos) || p.age < t.ageMin || p.age > t.ageMax || (t.nat && p.nat !== t.nat)) return;
       if (p.ovr < cr.minCa || p.ovr > cr.maxCa || (cr.minPa && (p.pa || p.ovr) < cr.minPa)) return;
       if (loan && top.has(p.id) && p.age > 21) return;
       cands.push({ p, cid });
@@ -9859,6 +9860,7 @@ function scoutGenerate(g, t, cr, kind) {
     if (kind === 'free' && ovr > userTierMean(g) + 6) continue;
     const np = t.nat ? { nat: t.nat, ...natNames(t.nat) } : natPick(cc, kind === 'free' ? 0.75 : 0.8);
     const p = makePlayer(pos, ovr, used, { age, ovr, nat: np.nat, first: np.first, last: np.last });
+    if (t.pk) { p.np = t.pk; if (/^L/.test(t.pk)) p.ft = 'L'; else if (/^P/.test(t.pk)) p.ft = 'P'; }
     if (pa) p.pa = Math.max(pa, p.ovr);
     const e = kind === 'free'
       ? { id: uid(), player: p, source: 'free', clubId: null, sourceName: 'Volný hráč', price: 0 }
@@ -19663,7 +19665,15 @@ function ScoutingPanel({ game, act, locked }) {
           </div>
           <p className="mt-1.5 text-xs text-slate-400">{SC_GOALS[goal].desc} Automaticky: {auto}.</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <label><span className={lab}>Pozice</span><select className={inp} value={f.pos} onChange={(e) => set('pos', e.target.value)}><option value="">Všechny</option>{POSITIONS.map((p) => <option key={p} value={p}>{POS_PLURAL[p]}</option>)}</select></label>
+            <label><span className={lab}>Pozice</span><select className={inp} data-scout-pos value={f.pk ? `k:${f.pk}` : f.pos} onChange={(e) => { const v = e.target.value; setF((x) => (v.startsWith('k:') ? { ...x, pk: v.slice(2), pos: PK_CAT[v.slice(2)] } : { ...x, pk: '', pos: v })); }}>
+              <option value="">Všechny</option>
+              {POSITIONS.map((c) => (
+                <optgroup key={c} label={POS_PLURAL[c]}>
+                  <option value={c}>Všichni {POS_PLURAL[c].toLowerCase()}</option>
+                  {Object.keys(PK_CAT).filter((k) => PK_CAT[k] === c && k !== 'BR').map((k) => <option key={k} value={`k:${k}`}>{PK_LABEL[k]}</option>)}
+                </optgroup>
+              ))}
+            </select></label>
             <label><span className={lab}>Zdroj</span><select className={inp} value={f.src} onChange={(e) => set('src', e.target.value)}>{Object.entries(SC_SRC).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <label><span className={lab}>Věk od</span><input type="number" min={14} max={40} className={inp} value={f.ageMin} onChange={(e) => set('ageMin', +e.target.value)} /></label>
             <label><span className={lab}>Věk do</span><input type="number" min={14} max={40} className={inp} value={f.ageMax} onChange={(e) => set('ageMax', +e.target.value)} /></label>
