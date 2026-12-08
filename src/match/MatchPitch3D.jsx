@@ -15,7 +15,7 @@ import { createAudioDirector } from './audioDirector.js';
 const CAM_MODES = new Set(['tv', 'close', 'tactical', 'goal']);
 
 
-export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone, onAsk, cam, onError, onHud, onAnn, frozen, slow, deps }) {
+export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone, onAsk, cam, onError, onHud, onAnn, frozen, slow, party, deps }) {
   const mountRef = useRef(null);
   const labelRef = useRef(null);
   const cardRef = useRef(null);
@@ -41,7 +41,7 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
   matchRef.current = match;
   // stejný objekt ctl pro celou dobu (simulace si do něj smí zapsat např. speed při autozpomalení)
   if (!ctlRef.current) ctlRef.current = {};
-  Object.assign(ctlRef.current, { running, speed, vmode, done: onPhaseDone, onAsk, onHud, onAnn, frozen, slow });
+  Object.assign(ctlRef.current, { running, speed, vmode, done: onPhaseDone, onAsk, onHud, onAnn, frozen, slow, party });
   camRef.current = cam;
   errRef.current = onError;
 
@@ -62,7 +62,7 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
       const kits = kitColors(match.homeId, match.awayId);
       view = createMatchView(mount, { match, kitsAll: kits, clubs: CLUB_BY_ID, crestImage, date: deps.date, tier: deps.tier || 1, ground: deps.ground || null });
       if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(() => view && view.resize()); ro.observe(mount); }
-      let last = null; let lastOv = null; let lastM = null;
+      let last = null; let lastOv = null; let lastM = null; let partyOn = false;
       // zvuk: AudioContext smí začít hrát až po interakci uživatele
       const au = createMatchAudio({ size: { village: 0.12, small: 0.25, town: 0.5 }[view.venue] || 1 }); audioRef.current = au;
       if (au) au.setMuted(mutedRef.current);
@@ -88,7 +88,7 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
         const dt = last == null ? 0 : Math.min(0.1, (rnow - last) / 1000); last = rnow;
         try {
           const m = matchRef.current; const ctl = ctlRef.current;
-          if (au) au.setPaused(!ctl.running || ctl.frozen || mutedRef.current || (typeof document !== 'undefined' && document.hidden));
+          if (au) au.setPaused(!(ctl.running || partyOn) || ctl.frozen || mutedRef.current || (typeof document !== 'undefined' && document.hidden));
           if (m !== lastM) { sim.sync(m); lastM = m; }
           // záznam gólu: simulace mezitím stojí
           if (!rp.active && rp.maybeStart(sim.state, ctl)) inReplay = true;
@@ -106,6 +106,8 @@ export default function MatchPitch3D({ match, running, speed, vmode, onPhaseDone
           if (inReplay) { inReplay = false; if (rb) rb.style.display = 'none'; }
           sim.step(dt, ctl);
           const S = sim.state;
+          // oslava titulu/postupu: až po závěrečném hvizdu a odehrání posledního záběru
+          if (ctl.party && !partyOn && S.done && m.status === 'finished' && !(S.overlay && S.t < S.overlay.until)) { partyOn = true; sim.party(ctl.party); }
           rp.record(S);
           view.frame(S, rnow, dt, { mode: CAM_MODES.has(camRef.current) ? camRef.current : 'tv', speed: ctl.speed, match: m });
           if (ad) ad.step(S, dt, { quiet: (ctl.speed || 1) > 2, project });

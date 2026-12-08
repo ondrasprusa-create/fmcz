@@ -441,6 +441,35 @@ function computeTable(g, lg = userLeague(g)) {
     .map((r, i) => ({ ...r, pos: i + 1 }));
 }
 
+/* Je titul (1. místo) nebo postup už jistý? Soupeřům počítá, že vyhrají všechno, co jim zbývá.
+   add = body z našeho právě dohraného zápasu, který ještě není v tabulce (soupeři pak mají to kolo k dobru). */
+function clinchState(g, add = 0) {
+  const lg = userLeague(g); const L = LEAGUE_BY_ID[lg];
+  if (!L || !g.leagues[lg]) return null;
+  const games = {};
+  pairingsFor(g, lg).forEach((rd) => rd.forEach(([h, a]) => { games[h] = (games[h] || 0) + 1; games[a] = (games[a] || 0) + 1; }));
+  const table = computeTable(g, lg);
+  const me = table.find((r) => r.id === g.clubId);
+  if (!me) return null;
+  const myPts = me.pts + add;
+  const rest = (r) => (games[r.id] || 0) - r.p;
+  const others = table.filter((r) => r.id !== g.clubId);
+  const over = !add && rest(me) === 0 && others.every((r) => rest(r) === 0);
+  const destTier = L.tier - 1;
+  const canUp = L.up > 0 && canPromote(g, g.clubId, destTier);
+  if (over) {
+    if (me.pos === 1) return 'titul';
+    const ahead = table.filter((r) => r.pos < me.pos && canPromote(g, r.id, destTier)).length;
+    return canUp && ahead < L.up ? 'postup' : null;
+  }
+  const threats = others.filter((r) => r.pts + 3 * rest(r) >= myPts);
+  if (!threats.length) return 'titul';
+  return canUp && threats.filter((r) => canPromote(g, r.id, destTier)).length < L.up ? 'postup' : null;
+}
+const CLINCH_RANK = { postup: 1, titul: 2 };
+/* oslava po zápase: jen když jde o víc, než už bylo jisté dřív */
+const clinchNew = (g, kind) => !!kind && !(g.celebr && g.celebr.season === g.season && CLINCH_RANK[g.celebr.kind] >= CLINCH_RANK[kind]);
+
 function promoSpots(lg) {
   const L = LEAGUE_BY_ID[lg];
   return L.up || 0;
@@ -5680,6 +5709,22 @@ function giveRed(m, side, pl) {
   onSentOff(m, side, pl);
 }
 
+/* podoby gólu a šance (resolveShot) */
+const drawHow = (o) => { let x = rnd(); for (const [k, w] of Object.entries(o)) { x -= w; if (x < 0) return k; } return null; };
+const HOW_GOAL_T = {
+  dorazka: [(d) => `GÓL! Brankář střelu vyrazil jen před sebe a ${d.p} dorážku nemohl minout!`, (d) => `GÓL! Míč se odrazil od brankáře a ${d.p} byl první u něj!`],
+  lob: [(d) => `GÓL! ${d.p} si všiml vybíhajícího brankáře a jemně ho přehodil!`, (d) => `GÓL! Krásný lob! ${d.p} poslal míč přes brankáře do prázdné branky.`],
+  tyc: [(d) => `GÓL! ${d.p} trefil tyč, ale míč se od ní odrazil do sítě!`, (d) => `GÓL! Od tyče dovnitř! ${d.p} měl štěstí na své straně.`],
+  chyba: [(d) => `GÓL! ${d.gk} nezvládl střelu, kterou vyslal ${d.p}, a míč mu proklouzl do sítě!`, (d) => `GÓL! Hrubá chyba! ${d.gk} pustil míč pod sebou, ${d.p} se raduje.`],
+  volej: [(d) => `GÓL! ${d.p} trefil centr z voleje přímo do sítě!`, (d) => `GÓL! Parádní volej! ${d.p} si centr ani nezpracoval.`],
+};
+const LINE_T = [(d) => `${d.p} už viděl míč v síti, ale ${d.d} ho odvrátil z brankové čáry!`, (d) => `Záchrana na čáře! ${d.d} vykopl míč po střele, kterou vyslal ${d.p}.`];
+const BAR_T = [(d) => `Břevno! ${d.p} pálil a míč se otřásl od horní tyče.`, (d) => `${d.p} trefil břevno, branka se ještě chvíli chvěje!`];
+const NOGOAL_T = {
+  ofsajd: [(d) => `${d.p} poslal míč do sítě, ale gól neplatí, praporek je nahoře kvůli ofsajdu.`, (d) => `Gól neuznán! ${d.p} byl při přihrávce v ofsajdu.`],
+  faul: [(d) => `Míč je v síti, ale rozhodčí gól neuznal: ${d.p} předtím fauloval obránce.`, (d) => `${d.t} už slaví, ale marně: před gólem byl faul na obránce.`],
+  ruka: [(d) => `${d.p} skóroval, ale gól neplatí: míč si předtím pomohl rukou.`, (d) => `Gól neuznán pro ruku! ${d.p} si míč zpracoval paží.`],
+};
 const INV_GOAL_T = [
   (d) => `GÓÓÓL! ${d.p} si navedl míč z křídla do středu a zavěsil k tyči!`,
   (d) => `Typický zásek do středu a rána – ${d.p} skóruje!`,
@@ -5745,15 +5790,28 @@ function resolveShot(m, side, mode = null) {
   if (rnd() < onT) {
     m.stats[side].onTarget += 1;
     const pg = clamp(0.25 * Math.pow(sEff / gEff, 1.05), 0.08, 0.58) * (ls ? 0.6 : 1) * (cross ? 1.05 : 1) * (hasT(shooter, 'klicky') && !ls && !cross ? 1.06 : 1) * (hasT(shooter, 'sobec') ? 0.96 : 1) * (1 + throughBall) * (mode === 'counter' ? 1.18 : mode === 'press' ? 1.1 : 1);
-    if (rnd() < pg) scoreGoal(m, side, shooter, assist, false, mode === 'counter' ? tpl(COUNTER_GOAL_T, { p: shooter.name, t: T.nick }) : inv && !ls ? tpl(INV_GOAL_T, { p: shooter.name }) : null, extra);
+    if (rnd() < pg) {
+      // pestřejší cesta ke gólu (šance na gól se nemění, jen podoba akce)
+      const how = cross ? (rnd() < 0.18 ? 'volej' : null) : ls ? (rnd() < 0.08 ? 'tyc' : null)
+        : drawHow({ dorazka: 0.12, lob: mode === 'counter' || throughBall > 0 ? 0.2 : 0.05, tyc: 0.06, chyba: gk ? 0.035 : 0 });
+      if (how) { extra.how = how; if (how === 'volej') extra.hdr = undefined; if (how === 'chyba') rate(m, gk, -0.4); }
+      scoreGoal(m, side, shooter, assist, false, how ? tpl(HOW_GOAL_T[how], { p: shooter.name, gk: gk ? gk.name : 'brankář', t: T.nick }) : mode === 'counter' ? tpl(COUNTER_GOAL_T, { p: shooter.name, t: T.nick }) : inv && !ls ? tpl(INV_GOAL_T, { p: shooter.name }) : null, extra);
+    }
     else {
       const txt = cross ? `${shooter.name} hlavičkuje po centru, ale ${gk ? gk.name : 'brankář'} je na místě!` : ls ? `${shooter.name} pálí z dálky – ${gk ? gk.name : 'brankář'} míč vyráží!` : inv ? `${shooter.name} si navedl míč do středu a vystřelil, ${gk ? gk.name : 'brankář'} ale zasáhl.` : tpl(SAVE_T, { p: shooter.name, gk: gk ? gk.name : 'improvizovaný brankář' });
+      const liner = !ls && rnd() < 0.09 ? weightedPick(active(O).filter((x) => x.slot === 'OBR' && !x.injured), () => 1) : null;
+      if (liner) {
+        pushEvent(m, 'save', side, tpl(LINE_T, { p: shooter.name, d: liner.name }), { p: shooter.id, a: assist ? assist.id : null, q: gk ? gk.id : null, c: liner.id, ...extra, how: 'cara' });
+        rate(m, shooter, 0.1); rate(m, liner, 0.45);
+      } else {
       pushEvent(m, 'save', side, txt, { p: shooter.id, a: assist ? assist.id : null, q: gk ? gk.id : null, ...extra });
       rate(m, shooter, 0.1); rate(m, gk, 0.42);
+      }
       if (rnd() < 0.35) m.stats[side].corners += 1;
     }
   } else {
-    if (rnd() < 0.09) pushEvent(m, 'post', side, tpl(POST_T, { p: shooter.name }), { p: shooter.id, a: assist ? assist.id : null, ...extra });
+    if (rnd() < 0.09) { const bar = !cross && rnd() < 0.4; pushEvent(m, 'post', side, tpl(bar ? BAR_T : POST_T, { p: shooter.name }), { p: shooter.id, a: assist ? assist.id : null, ...extra, ...(bar ? { how: 'brevno' } : {}) }); }
+    else if (!ls && !cross && rnd() < 0.06) { const why = pick(['ofsajd', 'faul', 'ruka']); pushEvent(m, 'miss', side, tpl(NOGOAL_T[why], { p: shooter.name, t: T.nick }), { p: shooter.id, a: assist ? assist.id : null, ...extra, how: 'nogoal', why }); }
     else pushEvent(m, 'miss', side, cross ? `${shooter.name} se dostal k hlavičce, ale mine branku.` : ls ? `${shooter.name} zkouší střelu z dálky, branku ale netrefil.` : inv ? `${shooter.name} se stočil do středu a zakroutil střelu těsně vedle.` : tpl(MISS_T, { p: shooter.name }), { p: shooter.id, a: assist ? assist.id : null, ...extra });
     if (rnd() < 0.15) m.stats[side].corners += 1;
     rate(m, shooter, -0.09);
@@ -8620,6 +8678,15 @@ function advanceRound(g, m) {
 
   const table = computeTable(g);
   const row = table.find((r) => r.id === user);
+  const ck = clinchState(g);
+  if (clinchNew(g, ck)) {
+    const Lc = LEAGUE_BY_ID[ulg];
+    g.celebr = { season: g.season, kind: ck, league: Lc.short, round: ri + 1, left: roundsOf(g) - ri - 1, pts: row.pts, w: row.w, d: row.d, l: row.l, gf: row.gf, ga: row.ga, up: ck === 'postup' || (Lc.up > 0 && canPromote(g, user, Lc.tier - 1)), seen: false };
+    const left = g.celebr.left;
+    addMsg(g, 'vedeni', ck === 'titul' ? `JSME MISTŘI! ${Lc.short} je naše!` : 'POSTUP JE JISTÝ!', ck === 'titul'
+      ? `${left ? `${left} ${left === 1 ? 'kolo' : left < 5 ? 'kola' : 'kol'} před koncem` : 'V posledním kole'} jsme si zajistili titul v soutěži ${Lc.full || Lc.short}. ${g.celebr.up ? 'A s ním i postup o soutěž výš! ' : ''}Celý klub slaví, gratulujeme!`
+      : `${left ? `${left} ${left === 1 ? 'kolo' : left < 5 ? 'kola' : 'kol'} před koncem` : 'V posledním kole'} jsme si zajistili postup o soutěž výš. Příští sezónu hrajeme vyšší soutěž!`);
+  }
   const bill = financeBase(g);
   const derbyK = uf && CLUB_BY_ID[uf.home].region && CLUB_BY_ID[uf.home].region === CLUB_BY_ID[uf.away].region ? 1.25 : 1;
   const gateNow = userSide === 'home' ? stadMatch(g, derbyK * rand(0.85, 1.15) * (1 + (table.length / 2 + 0.5 - row.pos) / 30), result, uf.away) : 0;
@@ -9681,6 +9748,7 @@ const GLOBAL_CSS = `
 .fm-display{font-family:'Barlow Condensed','Barlow',ui-sans-serif,system-ui,sans-serif;letter-spacing:0}
 .fm-bg{background:radial-gradient(900px 520px at -8% -14%,rgba(var(--c1-rgb),.17),transparent 60%),radial-gradient(760px 460px at 108% -10%,rgba(var(--acc-rgb),.06),transparent 60%),var(--page)}
 .fm-card{background:var(--surf);border:1px solid var(--line);box-shadow:var(--lift)}
+.fm-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none}.fm-confetti i{position:absolute;top:-24px;opacity:.95;animation:fmConf linear infinite}@keyframes fmConf{0%{transform:translate3d(0,0,0) rotate(0)}100%{transform:translate3d(30px,110vh,0) rotate(540deg)}}.fm-ann-party .fm-ann-body b{color:#fde68a}@media (prefers-reduced-motion:reduce){.fm-confetti i{animation:none;top:auto;bottom:8px;opacity:.6}}
 .fm-card-hero{background:linear-gradient(135deg,rgba(var(--c1-rgb),.3),rgba(var(--c1-rgb),.07) 46%,rgba(16,21,30,0) 75%),var(--surf);border:1px solid var(--line);box-shadow:var(--lift)}
 .fm-app{height:100vh;height:100dvh;overflow:hidden}
 .fm-sidebar{width:190px}
@@ -11333,6 +11401,33 @@ function LegalLinks({ game, cloud, withDelete }) {
   );
 }
 
+/* celostránková oslava po zápase, kterým byl zajištěn titul nebo postup */
+function CelebrationScreen({ game, onClose }) {
+  const c = game.celebr; const club = CLUB_BY_ID[game.clubId];
+  const best = [...(game.players[game.clubId] || [])].sort((a, b) => (b.goals || 0) - (a.goals || 0))[0];
+  const titul = c.kind === 'titul';
+  useEffect(() => { const k = (e) => { if (e.key === 'Escape' || e.key === 'Enter') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={titul ? 'Mistři soutěže' : 'Postup'}>
+      <div className="fm-confetti" aria-hidden="true">{CONFETTI.map((x, i) => <i key={i} style={{ left: `${x.l}%`, width: x.w, height: x.w * 1.6, background: i % 3 === 2 ? '#fde68a' : i % 2 ? club.color : club.color2, animationDelay: `${x.d}s`, animationDuration: `${x.t}s` }} />)}</div>
+      <section className="fm-card-hero relative w-full max-w-xl p-6 text-center sm:p-8">
+        <Crown className="mx-auto h-12 w-12 text-amber-300" aria-hidden="true" />
+        <div className="mt-2 text-xs font-semibold uppercase tracking-[.2em] text-slate-300">{titul ? `Mistr soutěže ${c.league}, ${seasonLabel(c.season)}` : `Postup ze soutěže ${c.league}, ${seasonLabel(c.season)}`}</div>
+        <h2 className="fm-display mt-1 text-5xl font-extrabold uppercase italic text-amber-200 sm:text-6xl">{titul ? 'Mistři!' : 'Postup!'}</h2>
+        <div className="mt-4 flex items-center justify-center gap-3"><ClubBadge club={club} size={64} /><span className="fm-display text-2xl font-bold uppercase text-white">{club.nick || club.name}</span></div>
+        <p className="mt-3 text-sm text-slate-300">{c.left ? `Jisté ${c.left} ${c.left === 1 ? 'kolo' : c.left < 5 ? 'kola' : 'kol'} před koncem sezóny.` : 'Rozhodnuto v posledním kole.'}{titul && c.up ? ' A s titulem i postup o soutěž výš!' : ''}</p>
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          <StatTile label="Body" value={c.pts} />
+          <StatTile label="V-R-P" value={`${c.w}-${c.d}-${c.l}`} />
+          <StatTile label="Skóre" value={`${c.gf}:${c.ga}`} />
+        </div>
+        {best && best.goals > 0 && <p className="mt-3 text-sm text-slate-300">Nejlepší střelec: <b className="text-white">{best.name}</b>, {best.goals} {best.goals === 1 ? 'gól' : best.goals < 5 ? 'góly' : 'gólů'}</p>}
+        <button type="button" onClick={onClose} className={`${btnPrimary} mt-6`} autoFocus>Pokračovat</button>
+      </section>
+    </div>
+  );
+}
+
 function SettingsModal({ game, currency, onCurrency, onExport, onImport, storageOk, cloud, onClose }) {
   const size = saveSizeOf();
   const [sound, setSound] = useState(() => soundPref.get());
@@ -12155,6 +12250,15 @@ function Dashboard({ game, table, match, onPlay, onFixLineup, onNewSeason, onRea
   return (
     <div className="flex flex-col gap-3">
       {pre && <div className="shrink-0"><PreseasonBanner game={game} onOpen={onPre} /></div>}
+      {game.celebr && game.celebr.season === game.season && (
+        <div className="fm-card-hero flex shrink-0 items-center gap-3 px-4 py-3" data-celebr={game.celebr.kind}>
+          <Crown className="h-8 w-8 shrink-0 text-amber-300" aria-hidden="true" />
+          <div className="min-w-0">
+            <div className="fm-display text-2xl font-bold uppercase italic leading-none text-amber-200">{game.celebr.kind === 'titul' ? `Mistři ${game.celebr.league} ${seasonLabel(game.celebr.season)}` : 'Postup do vyšší soutěže'}</div>
+            <div className="mt-1 text-sm text-slate-300">{game.celebr.kind === 'titul' ? (game.celebr.up ? 'Titul je jistý a příští sezónu hrajeme vyšší soutěž.' : 'Titul je jistý, gratulujeme celému klubu.') : `Postup ze soutěže ${game.celebr.league} je jistý.`}</div>
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         <CareerCard game={game} table={table} className="lg:col-span-7" />
         <NextMatchCard game={game} match={match} onPlay={onPlay} onFixLineup={onFixLineup} onNewSeason={onNewSeason} setTab={setTab} shownDate={shownDate} className="lg:col-span-5" />
@@ -12933,7 +13037,7 @@ function ClubScreen({ game, setTab, act, onSettings }) {
         {!game.history.length && <p className="text-sm text-slate-500">První sezóna právě probíhá.</p>}
         <div className="space-y-1.5">
           {game.history.slice().reverse().map((h) => (
-            <div key={h.season} className="flex items-center justify-between rounded-lg bg-black/20 px-2.5 py-1.5 text-sm"><span className="min-w-0 truncate text-slate-400">{seasonLabel(h.season)}, {h.club && CLUB_BY_ID[h.club] ? `${CLUB_BY_ID[h.club].nick}, ` : ''}{h.league}</span><b className="text-white">{h.pos}. místo, {h.pts} b.{h.move === 'up' ? ' ↑' : h.move === 'down' ? ' ↓' : ''}</b></div>
+            <div key={h.season} className="flex items-center justify-between rounded-lg bg-black/20 px-2.5 py-1.5 text-sm"><span className="min-w-0 truncate text-slate-400">{seasonLabel(h.season)}, {h.club && CLUB_BY_ID[h.club] ? `${CLUB_BY_ID[h.club].nick}, ` : ''}{h.league}</span><b className="flex shrink-0 items-center gap-1.5 text-white">{h.pos === 1 && <span className="flex items-center gap-1 text-amber-300"><Crown className="h-3.5 w-3.5" aria-hidden="true" />Mistr,</span>}{h.move === 'up' && h.pos !== 1 && <span className="fm-acc">Postup,</span>}{h.pos}. místo, {h.pts} b.{h.move === 'up' ? ' ↑' : h.move === 'down' ? ' ↓' : ''}</b></div>
           ))}
           {(game.cupHist || []).slice().reverse().map((h) => (
             <div key={`c${h.season}`} className="flex items-center justify-between rounded-lg bg-black/20 px-2.5 py-1.5 text-sm"><span className="text-slate-400">{seasonLabel(h.season)}, {EURO_COMPS[h.comp] ? EURO_COMPS[h.comp].short : 'Poháry'}</span><b className="text-white">{h.result}</b></div>
@@ -16300,6 +16404,28 @@ function MatchBanner({ ann, match }) {
   );
 }
 
+/* oslava titulu/postupu nad hřištěm: velký pruh v barvách klubu a konfety */
+const CONFETTI = Array.from({ length: 46 }, (_, i) => ({ l: (i * 37) % 100, d: ((i * 53) % 40) / 10, t: 3.2 + ((i * 29) % 25) / 10, w: 6 + (i % 4) * 2, r: (i * 71) % 360 }));
+function PartyOverlay({ match, kind, game }) {
+  const club = CLUB_BY_ID[match.teams[match.userSide].clubId];
+  const [c1, c2] = kitColors(match.homeId, match.awayId)[match.userSide];
+  const L = LEAGUE_BY_ID[userLeague(game)];
+  return (
+    <>
+      <div className="fm-confetti" aria-hidden="true">
+        {CONFETTI.map((c, i) => <i key={i} style={{ left: `${c.l}%`, width: c.w, height: c.w * 1.6, background: i % 3 === 2 ? '#fde68a' : i % 2 ? c1 : c2, animationDelay: `${c.d}s`, animationDuration: `${c.t}s`, transform: `rotate(${c.r}deg)` }} />)}
+      </div>
+      <div className="absolute inset-x-2 top-[22%] z-10 flex justify-center sm:top-[21%]">
+        <div className="fm-ann fm-ann-goal fm-ann-party" role="status" data-party={kind}>
+          <span className="fm-ann-slab" style={{ background: c1, color: lumOf(c1) > 150 ? '#0f172a' : '#f8fafc' }}><ClubBadge club={club} size={52} /></span>
+          <span className="fm-ann-body"><b>{kind === 'titul' ? 'MISTŘI!' : 'POSTUP!'}</b><span>{kind === 'titul' ? `${club.nick} vyhrál ${L ? L.short : 'soutěž'} ${seasonLabel(game.season)}` : `${club.nick} hraje příští sezónu vyšší soutěž`}</span></span>
+          <span className="fm-ann-score">{match.score.home}–{match.score.away}</span>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function TvCaption({ cap }) {
   if (!cap) return null;
   const st = EVENT_STYLE[cap.kind] || EVENT_STYLE.play;
@@ -17251,6 +17377,18 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
     go(); document.addEventListener('visibilitychange', go);
     return () => document.removeEventListener('visibilitychange', go);
   }, [spAsk && spAsk.ready, match && match.paused, match && match.alert]); // eslint-disable-line react-hooks/exhaustive-deps
+  // titul nebo postup zajištěný tímhle zápasem (soupeři v tabulce počítáni s výhrou v tomto kole)
+  const finAll = !!match && match.status === 'finished';
+  const party = useMemo(() => {
+    if (!finAll || match.euro || !match.userSide) return null;
+    const us = match.userSide; const d = match.score[us] - match.score[us === 'home' ? 'away' : 'home'];
+    const k = clinchState(game, d > 0 ? 3 : d === 0 ? 1 : 0);
+    return clinchNew(game, k) ? k : null;
+  }, [finAll, match && match.fixtureId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // souhrn zápasu počká, ať je oslava na hřišti vidět
+  const [partySeen, setPartySeen] = useState(null);
+  const partyGo = !!party && (!hud || !!hud.idle);
+  useEffect(() => { if (!partyGo) return undefined; const t = setTimeout(() => setPartySeen(match.fixtureId), 9000); return () => clearTimeout(t); }, [partyGo, match && match.fixtureId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!match) {
     return (
       <section className={`${cardCls} p-10 text-center`}>
@@ -17284,7 +17422,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
   const autoRevealed = autoOn && (autoSlow.ended || !!(hud && hud.caption && hud.caption.id >= autoSlow.ev) || !live);
   const autoLabel = autoOn ? (autoRevealed ? autoSlow.label : autoSlow.pre) : '';
   const cap = live ? (hud ? hud.caption : null) : settled ? lastCap : (hud && hud.caption) || null;
-  const showEnd = (halftime || finished) && settled && !drawer;
+  const showEnd = (halftime || finished) && settled && !drawer && !(finished && party && partySeen !== match.fixtureId);
   const view = visual === '2d' || !has3d ? '2d' : cam3d;
   const use3d = view !== '2d';
   const setView = (id) => { setNote3d(null); if (id === '2d') setVisual('2d'); else { setVisual('3d'); setCam3d(id); } };
@@ -17332,7 +17470,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
         <div className="absolute inset-0">
           {use3d ? (
             <Pitch3DBoundary onError={fail3d}>
-              <MatchPitch3DBeta match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} onAsk={askReady} cam={view} onError={fail3d} onHud={setHud} onAnn={setAnn} frozen={frozen} slow={slowCtl} deps={{ CLUB_BY_ID, crestImage, kitColors, date: game && game.date, ground: groundOf(game, match), tier: match.neutral || match.euro ? 1 : ((LEAGUE_BY_ID[((game && game.clubs && game.clubs[match.homeId]) || {}).lg] || {}).tier || 1) }} />
+              <MatchPitch3DBeta match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} onAsk={askReady} cam={view} onError={fail3d} onHud={setHud} onAnn={setAnn} frozen={frozen} slow={slowCtl} party={party ? match.userSide : null} deps={{ CLUB_BY_ID, crestImage, kitColors, date: game && game.date, ground: groundOf(game, match), tier: match.neutral || match.euro ? 1 : ((LEAGUE_BY_ID[((game && game.clubs && game.clubs[match.homeId]) || {}).lg] || {}).tier || 1) }} />
             </Pitch3DBoundary>
           ) : (
             <MatchPitch2D match={match} running={running} speed={speed} vmode={vmode} onPhaseDone={phaseDone} onAsk={askReady} onHud={setHud} onAnn={setAnn} frozen={frozen} slow={slowCtl} />
@@ -17340,6 +17478,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
         </div>
         <div className="pointer-events-none absolute inset-0">
           <MatchBanner ann={ann} match={match} />
+          {party && !ann && <PartyOverlay match={match} kind={party} game={game} />}
           {/* horní TV lišta + statistiky */}
           <div className="absolute left-2 top-2 flex max-w-[calc(100%-1rem)] flex-col items-start gap-2 sm:left-3 sm:top-3">
             <TvScoreBar match={match} shown={shown} settled={settled} />
@@ -17409,6 +17548,7 @@ function MatchScreen({ game, act, match, setMatch, speed, setSpeed, onKickoff, o
             <div className={`absolute inset-0 flex items-center justify-center bg-slate-950/40 p-4 ${finished ? 'z-10' : ''}`}>
               <div className={`fm-glass pointer-events-auto max-h-full w-full overflow-y-auto ${finished ? 'max-w-md' : 'max-w-sm'} rounded-2xl p-5 text-center`}>
                 <div className="text-xs font-bold uppercase tracking-widest text-emerald-300">{finished ? 'Konec zápasu' : 'Poločas'}</div>
+                {finished && party && <div className="fm-display mt-1 text-3xl font-extrabold uppercase italic text-amber-200">{party === 'titul' ? 'Mistři!' : 'Postup je jistý!'}</div>}
                 <div className="mt-2 flex items-center justify-center gap-3">
                   <ClubBadge club={CLUB_BY_ID[H.clubId]} size="md" />
                   <div className="fm-display text-5xl font-bold tabular-nums text-white">{match.score.home}:{match.score.away}</div>
@@ -20346,6 +20486,7 @@ export default function FotbalovyManazer() {
         </>
       )}
 
+      {game && !menu && game.celebr && !game.celebr.seen && !match && <CelebrationScreen game={game} onClose={() => act((g) => { g.celebr.seen = true; })} />}
       {settingsOpen && <SettingsModal game={game} currency={currency} onCurrency={changeCurrency} onExport={() => { exportSave(game, match); notify('Kariéra uložena do souboru (najdeš ji ve Stažených).', 'ok'); }} onImport={importSave} storageOk={storageOk} cloud={cloud} onClose={() => setSettingsOpen(false)} />}
 
       {confirm && (

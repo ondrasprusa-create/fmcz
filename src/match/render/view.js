@@ -151,7 +151,7 @@ export function createMatchView(mount, { match, kitsAll, clubs = {}, crestImage 
     const chance = state.bigUntil && st < state.bigUntil && state.attack ? { side: state.attack } : null;
     if (state.cut !== undefined && state.cut !== lastCut) { if (lastCut !== undefined) cam.cut(); lastCut = state.cut; }
     if (o.mode !== lastMode) { if (lastMode !== undefined) cam.cut(); lastMode = o.mode; }
-    cam.update({ x: ball.position.x, y: ball.position.y, z: ball.position.z, vx: state.ball.vx, vz: state.ball.vz }, { dt, mode: o.mode || 'tv', speed: o.speed || 1, scorer, chance, attack: state.attack, angle: o.angle, goalSide: o.goalSide });
+    cam.update({ x: ball.position.x, y: ball.position.y, z: ball.position.z, vx: state.ball.vx, vz: state.ball.vz }, { dt, mode: o.mode || 'tv', speed: o.speed || 1, scorer, chance, party: state.party || null, attack: state.attack, angle: o.angle, goalSide: o.goalSide });
     weather.update(st, camera);
     renderer.render(scene, camera);
   };

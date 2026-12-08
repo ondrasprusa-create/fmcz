@@ -563,3 +563,10 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - V textech hry už není „UEFA“ (evropské poháry).
 - Písma Barlow a Barlow Condensed jsou z npm `@fontsource` (import v `src/main.jsx`), ne z Google Fonts.
 - Hlavní menu a Nastavení mají odkazy Nahlásit chybu, Ochrana osobních údajů a Podmínky použití. V Nastavení je u přihlášeného i Smazat účet. Texty jsou v `LEGAL`, provozovatel a e-mail podpory jsou zatím „[doplnit]“. Hlášení se ukládají do Supabase tabulky `bug_reports`, a když to nejde, zkopírují se do schránky. Smazání účtu odstraní soubory v úložišti a zavolá `delete_my_account()`. SQL je v `docs/supabase.md`.
+
+## Oslavy titulu a postupu
+- `clinchState(g, add)` po každém kole zjistí, jestli je titul (1. místo) nebo postup už jistý. Soupeřům počítá výhry ve všech zbývajících zápasech. `add` jsou body z právě dohraného zápasu, který ještě není v tabulce; soupeři pak mají to kolo k dobru. Na konci sezóny rozhoduje pořadí. `clinchNew` pouští oslavu jen jednou (postup se může ještě vylepšit na titul).
+- `advanceRound` uloží `g.celebr` (druh, soutěž, kolo, body, V-R-P, skóre) a pošle zprávu do schránky.
+- Zápas: když zápas titul nebo postup rozhodl, 3D přenos po hvizdu spustí oslavu (`sim.party(side)`): hráči se seběhnou do hloučku u středového kruhu a slaví, kamera kolem nich krouží a fanoušci jásají. Nad hřištěm je pruh „MISTŘI!“/„POSTUP!“ v barvách klubu a konfety (i ve 2D). Souhrn zápasu počká 9 s.
+- Po zápase naskočí oslavná obrazovka (`CelebrationScreen`, jednou, `celebr.seen`). Na Přehledu zůstává do konce sezóny banner a v Historii kariéry jsou mistrovské a postupové sezóny zvýrazněné.
+- Test: `tests/celebrate.mjs`.

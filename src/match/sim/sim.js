@@ -8,7 +8,7 @@ import { chasePoint } from './decisions.js';
 import { steer } from './agents.js';
 import { tacOf, active, mTick, slotPositions, hudPing } from './port.js';
 import { startPhase, startAsk, runPlan } from './planner.js';
-import { kickoffUL } from './shape.js';
+import { kickoffUL, agentsOf } from './shape.js';
 
 const SUB_H = 1 / 50; // max. délka vnitřního kroku (s simulačního času)
 
@@ -50,6 +50,7 @@ export function createPitchSim(match, opts = {}) {
     state: W.S,
     step: (dt, ctl) => step(W, dt, ctl || {}),
     sync: (m) => sync(W, m),
+    party: (side) => startParty(W, side),
     get trace() { return W.trace; },
     _world: W,
   };
@@ -280,12 +281,39 @@ function onGoalLine(W, g) {
   W.log({ e: 'goalline', inNet: true, end: Math.sign(g.x), z: g.z, y: g.y });
 }
 
+/* ---------------- oslava titulu po konci zápasu ---------------- */
+// hráči slavícího týmu se seběhnou do hloučku u středového kruhu (blíž ke kameře) a slaví, soupeři stojí
+function startParty(W, side) {
+  if (W.party) return;
+  const S = W.S; const C = { x: 0, z: 9 };
+  const mates = agentsOf(W, side);
+  W.party = { side, C, ids: mates.map((a) => a.P.id) };
+  W.setpiece = null; W.poss = null; W.next = null; W.bi.noCollect = true; W.bi.target = null;
+  if (S.ball.owner) S.ball.owner = null;
+  const cap = mates.find((a) => a.slot !== 'BR') || mates[0];
+  S.celeb = { side, id: cap ? cap.P.id : null, until: null };
+  S.party = { side, x: C.x, z: C.z };
+  S.focus = null; S.overlay = null;
+}
+function partyTick(W) {
+  const S = W.S; const { side, C, ids } = W.party;
+  if (!S.party) { S.party = { side, x: C.x, z: C.z }; S.celeb = { side, id: ids[0] || null, until: null }; }
+  ids.forEach((id, i) => {
+    const a = W.A[id]; if (!a) return;
+    const ang = (i / ids.length) * Math.PI * 2; const r = 2.4 + (i % 2) * 1.7;
+    W.ovr[id] = { x: C.x + Math.cos(ang) * r, z: C.z + Math.sin(ang) * r, urg: 0.8 };
+    if (!a.P.action) a.P.action = { type: 'celebrate', t0: S.t, dur: 1.4 + W.rng() * 1.6, dir: Math.atan2(C.z - a.P.z, C.x - a.P.x), foot: null, side: null, high: false };
+  });
+  for (const a of agentsOf(W, other(side))) W.ovr[a.P.id] = { x: a.P.x, z: a.P.z, urg: 0.1 };
+}
+
 /* ---------------- krok simulace ---------------- */
 function tickWorld(W, h) {
   const S = W.S;
   S.t += h;
   W.ovr = {};
   runPlan(W, h);
+  if (W.party) partyTick(W);
   // přijímající hráč dobíhá míč, který ho minul nebo zůstal ležet
   const bi = W.bi; const B = S.ball;
   if (!B.owner && bi.target && !bi.noTrap && !W.kick && W.A[bi.target]) {

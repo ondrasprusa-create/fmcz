@@ -51,6 +51,14 @@ export function createBroadcastCamera(camera) {
       else { lx = clamp(ball.x, -PX, PX); ly = 0.6; lz = clamp(ball.z, -PZ, PZ); px = clamp(ball.x * 0.7, -40, 40); py = 9; pz = -40; half = 13; }
       T = 0.5; TL = 0.12;
       fov = fitFov(half, Math.hypot(px - lx, py - ly, pz - lz), 14, 55);
+    } else if (o.party) {
+      // oslava titulu: kamera pomalu krouží kolem hloučku hráčů
+      if (rig.orb == null) rig.orb = 0;
+      rig.orb += dt * 0.16;
+      const R = 24; const P = o.party;
+      px = P.x + Math.sin(rig.orb) * R; pz = P.z + Math.cos(rig.orb) * R; py = 8.5;
+      lx = P.x; ly = 1.2; lz = P.z; T = 1.6; TL = 0.8;
+      fov = fitFov(9, Math.hypot(px - lx, py - ly, pz - lz), 16, 50);
     } else if (o.mode === 'tactical') {
       lx = clamp(ax * 0.45, -24, 24); ly = 0; lz = clamp(az * 0.25, -8, 8);
       px = lx; py = 62; pz = lz + 46;
