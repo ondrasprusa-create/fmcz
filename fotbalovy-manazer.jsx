@@ -8115,7 +8115,7 @@ function pressConference(g, ev, key) {
    SOCIÁLNÍ SÍŤ „Kopačák“: fanoušci, novináři, soupeři a hráči reagují na dění v klubu.
    Nálada fanoušků (0–100) ovlivní návštěvnost, trpělivost vedení a morálku hráčů.
    ========================================================================== */
-const SOC_KIND = { fan: 'Fanoušci', press: 'Média', rival: 'Soupeř', player: 'Hráč', club: 'Klub' };
+const SOC_KIND = { fan: 'Fanoušci', press: 'Média', rival: 'Soupeř', player: 'Hráč', club: 'Klub', hater: 'Hater' };
 function socReach(g) { const t = yTier(g); return t <= 1 ? 2400 : t === 2 ? 700 : t === 3 ? 260 : t <= 5 ? 90 : 30; }
 function socPress(g) {
   const t = yTier(g); const c = CLUB_BY_ID[g.clubId];
@@ -8194,6 +8194,7 @@ function socialMatch(g, x) {
 }
 function socialTransfer(g, p, dir, price, otherName) {
   ensureSocial(g);
+  if (dir === 'in') g.social.winIn = (g.social.winIn || 0) + 1;
   const sq = g.players[g.clubId] || [];
   const avg = sq.length ? sq.map((x) => x.ovr).sort((a, b) => b - a).slice(0, 11).reduce((a, b) => a + b, 0) / Math.min(11, sq.length) : p.ovr;
   const star = p.ovr >= avg + 2;
@@ -8271,6 +8272,127 @@ function socialRumour(g) {
   socPost(g, 'press', socPress(g), `Spekulace: o hráče ${star.name} se prý zajímá ${who.nick || who.name}.`, { tags: ['#prestupy', socTag(star.name)], d: 0 });
   socPost(g, 'fan', socFan(g, -1), `${star.name.split(' ').slice(-1)[0]} nesmí odejít! Vedení, držte ho!`, { tags: [socTag(star.name)], d: 0 });
   star.morale = clamp(star.morale - 2, 5, 100);
+}
+
+/* ---- další situace po zápase: rozhodčí, omluvy, hráč zápasu, série, milníky, příští zápas ---- */
+function socialAfterMatch(g, m, us, gf, ga, row) {
+  const S = ensureSocial(g);
+  const me = CLUB_BY_ID[g.clubId]; const n = me.nick || me.name; const tag = socTag(n);
+  const sq = g.players[g.clubId] || [];
+  const T = m.teams[us]; const them = other(us);
+  const played = [...T.onPitch, ...T.out];
+  const byId = (id) => sq.find((p) => p.id === id);
+  const ev = m.events || [];
+  // sporné rozhodnutí: penalta nebo červená
+  const pen = ev.find((e) => e.kind === 'penalty'); const red = ev.find((e) => e.kind === 'red');
+  const hot = pen || red;
+  if (hot && rnd() < 0.7) {
+    const forUs = hot.side === (hot.kind === 'red' ? them : us);
+    socPost(g, 'fan', socFan(g, forUs ? 1 : -1), forUs
+      ? pick([`Ta ${hot.kind === 'red' ? 'červená' : 'penalta'} byla jasná, ať si soupeř nestěžuje.`, `Rozhodčí to dneska viděl dobře. ${hot.kind === 'red' ? 'Červená' : 'Penalta'} sedí.`])
+      : pick([`Tohle že byla ${hot.kind === 'red' ? 'červená' : 'penalta'}? Rozhodčí dneska pískal jen na jednu stranu!`, `Sudí nám dneska vzal zápas. Ta ${hot.kind === 'red' ? 'červená' : 'penalta'} byla nesmysl. #rozhodci`]),
+      { tags: ['#rozhodci', tag], d: forUs ? 0 : -1 });
+  }
+  // omluva vyloučeného hráče
+  const off = played.find((e) => e.sentOff);
+  const offP = off && byId(off.id);
+  if (offP && rnd() < 0.75) socPost(g, 'player', offP.name, pick(['Omlouvám se týmu i fanouškům, nechal jsem tým v deseti. Poučím se.', 'Ta červená mě mrzí. Kluci za mě odmakali zbytek zápasu, díky jim.']), { d: 0, pid: offP.id });
+  // hráč zápasu podle fanoušků (s mírnou náhodou)
+  const cand = played.filter((e) => !e.sentOff && byId(e.id)).map((e) => ({ e, v: (e.rt ?? 6.5) + e.goals * 0.5 + rand(0, 0.6) })).sort((a, b) => b.v - a.v)[0];
+  if (cand && rnd() < 0.55) socPost(g, 'fan', socFan(g, 1), `Hráč zápasu podle nás fanoušků: ${cand.e.name}. ${pick(['Dneska nejlepší na hřišti.', 'Odmakal to za tři.', 'Zasloužená volba!'])}`, { tags: [socTag(cand.e.name)], d: 1, pid: cand.e.id });
+  // vysoká prohra / čisté konto
+  if (ga - gf >= 4) socPost(g, 'rival', 'Fanoušci soupeře', pick([`${ga}:${gf}! To byl trénink střelby. Díky za body, ${n}!`, `Kolik jich ještě chtěli dostat? ${ga}:${gf}.`]), { tags: [tag], d: -1 });
+  if (ga === 0) { const gk = played.find((e) => e.slot === 'BR' && byId(e.id)); if (gk && rnd() < 0.5) socPost(g, 'fan', socFan(g, 1), `Čisté konto! ${gk.name} dneska nepustil nic. ${pick(['Zeď!', 'Klobouk dolů.', 'Takhle se chytá.'])}`, { tags: ['#nula', socTag(gk.name)], d: 1, pid: gk.id }); }
+  // série výsledků (forma z tabulky, poslední je tenhle zápas)
+  const f = (row && row.form) || [];
+  const run = (c) => { let k = 0; for (let i = f.length - 1; i >= 0 && f[i] === c; i--) k++; return k; };
+  const wins = run('V'); const losses = run('P');
+  if (wins === 3 || wins === 5) socPost(g, 'fan', socFan(g, 1), `${wins === 5 ? 'Pátá' : 'Třetí'} výhra v řadě! Tohle je jízda! #serie`, { tags: ['#serie', tag], d: 1, big: wins === 5 });
+  if (losses === 3) socPost(g, 'fan', socFan(g, -1), 'Třetí prohra za sebou. Něco se musí změnit, takhle to dál nejde.', { tags: [tag], d: -1 });
+  if (losses === 3 && rnd() < 0.6) socPost(g, 'press', socPress(g), `${n} je v krizi: tři porážky v řadě.`, { d: 0 });
+  // milníky a sucho útočníků
+  const goalsNow = {}; m.goals.filter((x) => x.side === us && !x.og).forEach((x) => { goalsNow[x.playerId] = (goalsNow[x.playerId] || 0) + 1; });
+  played.forEach((e) => {
+    const p = byId(e.id); if (!p) return;
+    p.capps = (p.capps || 0) + 1;
+    if ([50, 100, 150, 200].includes(p.capps)) socPost(g, 'press', socPress(g), `${p.name} odehrál ${p.capps}. zápas v dresu klubu ${n}. Gratulujeme!`, { tags: [socTag(p.name)], d: 1, pid: p.id, big: p.capps >= 100 });
+    if (p.capps === 1 && p.age <= 19 && rnd() < 0.8) socPost(g, 'fan', socFan(g, 1), `Debut! ${p.name} (${p.age} let) si poprvé zahrál za áčko. Hodně štěstí, mladej!`, { tags: [socTag(p.name)], d: 1, pid: p.id });
+    const k = goalsNow[p.id] || 0; const after = p.goals || 0; const before = after - k;
+    if (k && [10, 20, 30].some((x) => before < x && after >= x)) socPost(g, 'fan', socFan(g, 1), `${p.name} má v sezóně už ${after} gólů! ${pick(['Kanonýr!', 'Ať to nekončí!', 'Tohle je střelec.'])}`, { tags: [socTag(p.name)], d: 1, pid: p.id });
+    if (e.slot === 'ÚTO') {
+      p.dry = k ? 0 : (p.dry || 0) + 1;
+      if (p.dry === 5) socPost(g, 'fan', socFan(g, -1), `${p.name} už pět zápasů nedal gól. Kde jsou ty góly?`, { tags: [socTag(p.name)], d: -1, pid: p.id });
+    }
+  });
+  // hateři: občas se ozvou bez ohledu na výsledek (hůř po prohře)
+  if (rnd() < (gf < ga ? 0.4 : gf === ga ? 0.22 : 0.1)) {
+    const victim = rnd() < 0.4 ? null : pick(played.filter((e) => byId(e.id))) || null;
+    const coach = g.managerName ? `Trenér ${g.managerName}` : 'Trenér';
+    const txt = victim ? pick([`${victim.name} by neprošel ani do okresního přeboru. Prodat!`, `Proč ${victim.name} vůbec hraje? To je ostuda.`, `${victim.name} je nejhorší hráč, co jsem tu kdy viděl.`])
+      : pick([`${coach} netuší, co dělá. Ať jde konečně od toho!`, `${n} hraje fotbal jak z minulýho století. Odejděte všichni.`, `Zase nuda. Na tohle se dívat nebudu. #trener_out`]);
+    socPost(g, 'hater', pick(['anonym_fanda', 'pravdomluvny77', 'kritik_z_gauce', 'xxx_ultras_xxx', 'BezBrejlí', 'ZnalecFotbalu']), txt, { tags: victim ? [socTag(victim.name)] : ['#trener_out'], d: -1, pid: victim ? victim.id : null });
+    if (rnd() < 0.6) socPost(g, 'fan', socFan(g, 1), pick(['Nekrmte trolly. Jsme s klukama, ať se daří, nebo ne.', 'Tyhle komentáře si nechte. Kdo fandí, fandí i v horších časech.']), { d: 1 });
+  }
+  // další zápas: derby nebo souboj o čelo
+  const nr = g.round + 1;
+  const nf = g.fixtures && g.fixtures[nr] && g.fixtures[nr].find((x) => x.home === g.clubId || x.away === g.clubId);
+  if (nf) {
+    const oid = nf.home === g.clubId ? nf.away : nf.home; const oc = CLUB_BY_ID[oid];
+    const t = computeTable(g); const orow = t.find((r) => r.id === oid);
+    const derby = oc && oc.region && oc.region === me.region && (czDist(oid) ? czDist(oid) === czDist(g.clubId) : yTier(g) <= 2);
+    const top = orow && row && row.pos <= 3 && orow.pos <= 3;
+    if (derby && rnd() < 0.8) {
+      socPost(g, 'fan', socFan(g, 1), pick([`Příště DERBY s týmem ${oc.nick || oc.name}! Tohle se nesmí prohrát. #derby`, `Celý týden se těším jen na jedno: derby! ${oc.nick || oc.name} pozor!`]), { tags: ['#derby', tag], d: 1, big: true });
+      socPost(g, 'rival', `${oc.nick || oc.name} – fanoušci`, pick([`Na derby si připravte kapesníky, ${n}.`, `Derby je naše, to už víme teď.`]), { tags: ['#derby'], d: 0 });
+    } else if (top && rnd() < 0.7) socPost(g, 'press', socPress(g), `Příští kolo přinese šlágr: ${n} (${row.pos}.) proti týmu ${oc.nick || oc.name} (${orow.pos}.).`, { tags: [tag], d: 0, big: true });
+  }
+}
+
+/* ---- denní situace: konec přestupního okna, anketa o hráče měsíce, přání mládeže ---- */
+function socialDaily(g) {
+  if (!g.social || !g.date) return;
+  const S = g.social; const me = CLUB_BY_ID[g.clubId]; const n = me.nick || me.name;
+  const sq = g.players[g.clubId] || [];
+  const open = transferWindow(g).open;
+  if (S.winOpen && !open) {
+    const k = S.winIn || 0;
+    socPost(g, 'fan', socFan(g, k ? 1 : -1), k ? `Přestupní okno je zavřené. ${k} ${plural(k, 'posila', 'posily', 'posil')}, uvidíme, co předvedou na hřišti.` : 'Okno zavřené a žádná posila? Tohle je málo, vedení.', { tags: [socTag(n)], d: k ? 0 : -1 });
+    S.winIn = 0;
+  }
+  S.winOpen = open;
+  // anketa: hráč měsíce (1. den v měsíci podle známek za uplynulý měsíc)
+  if (g.date.slice(8) === '01') {
+    const best = sq.filter((p) => (p.rn || 0) - ((S.mon && S.mon[p.id] && S.mon[p.id].rn) || 0) >= 2).map((p) => {
+      const o = (S.mon && S.mon[p.id]) || { rs: 0, rn: 0, g: 0 };
+      const rn = p.rn - o.rn; return { p, v: (p.rs - o.rs) / rn + ((p.goals || 0) - o.g) * 0.15 + rand(0, 0.4) };
+    }).sort((a, b) => b.v - a.v).slice(0, 3);
+    if (best.length >= 2) {
+      const w = best[0].p;
+      socPost(g, 'fan', socFan(g, 1), `Anketa: hráč měsíce? ${best.map((x) => x.p.name).join(', ')}. Vyhrál ${w.name} s ${Math.round(45 + rand(5, 25))} % hlasů!`, { tags: ['#hrac_mesice', socTag(w.name)], d: 1, pid: w.id, big: true });
+      w.morale = clamp(w.morale + 4, 5, 100);
+    }
+    S.mon = {}; sq.forEach((p) => { S.mon[p.id] = { rs: p.rs || 0, rn: p.rn || 0, g: p.goals || 0 }; });
+    // trenér měsíce v naší soutěži: nejvíc bodů za uplynulý měsíc
+    const lg = userLeague(g); const tab = g.leagues[lg] ? computeTable(g, lg) : [];
+    const prev = S.monPts && S.monPts.lg === lg ? S.monPts.pts : null;
+    if (prev) {
+      const gain = tab.map((r) => ({ id: r.id, d: r.pts - (prev[r.id] ?? r.pts), pos: r.pos })).filter((x) => x.d > 0).sort((a, b) => b.d - a.d || a.pos - b.pos);
+      const w = gain[0];
+      if (w && w.d >= 6) {
+        const wc = CLUB_BY_ID[w.id]; const L = LEAGUE_BY_ID[lg]; const month = MONTHS_CZ[(+g.date.slice(5, 7) + 10) % 12];
+        if (w.id === g.clubId) {
+          socPost(g, 'press', socPress(g), `Trenérem měsíce (${month}) v soutěži ${L.short} je ${g.managerName || 'trenér'} z klubu ${n}. Jeho tým získal ${w.d} bodů.`, { tags: ['#trener_mesice', socTag(n)], d: 1, big: true });
+          socPost(g, 'fan', socFan(g, 1), 'Trenér měsíce! Zaslouženě, takhle dál!', { tags: ['#trener_mesice'], d: 1 });
+          addMsg(g, 'kariera', 'Jsi trenérem měsíce!', `Za ${month} jsi se svým týmem získal ${w.d} bodů, nejvíc v soutěži ${L.short}. Vedení i fanoušci jsou spokojení.`);
+          g.board = clamp(g.board + 2, 0, 100); repAdd(g, 0.6); socMood(g, 3);
+        } else socPost(g, 'press', socPress(g), `Trenérem měsíce (${month}) v soutěži ${L.short} je kouč klubu ${wc.nick || wc.name}: ${w.d} bodů za měsíc.`, { tags: ['#trener_mesice'], d: 0 });
+      }
+    }
+    S.monPts = { lg, pts: Object.fromEntries(tab.map((r) => [r.id, r.pts])) };
+    // fanoušci chtějí vidět mladý talent, který nehraje
+    const kid = sq.filter((p) => p.age <= 20 && isTalent(p) && (p.bench || 0) >= 4).sort((a, b) => b.pa - a.pa)[0];
+    if (kid && rnd() < 0.6) socPost(g, 'fan', socFan(g, 0), `Proč nehraje ${kid.name}? Talent jako hrom a sedí na lavičce. Dejte mu šanci!`, { tags: [socTag(kid.name)], d: 0, pid: kid.id });
+  }
 }
 
 /* ---- příspěvky klubu a odpovědi fanouškům ---- */
@@ -8358,6 +8480,7 @@ function resolvePress(g, key, gf, ga) {
 /* Simulace jednoho dne */
 function processDay(g, quiet = false) {
   const stops = [];
+  socialDaily(g);
   const iso = g.date;
   const d = dOf(iso);
   const user = g.clubId;
@@ -8706,6 +8829,7 @@ function advanceRound(g, m) {
     repAdd(g, (pts - expected) * 0.08);
     const oppId = userSide === 'home' ? uf.away : uf.home;
     socialMatch(g, { opp: CLUB_BY_ID[oppId], gf, ga, pos: row.pos, exp: expected, scorers: m.goals.filter((x) => x.side === userSide && !x.og).map((x) => x.name), derby: CLUB_BY_ID[oppId] && CLUB_BY_ID[g.clubId] && CLUB_BY_ID[oppId].region === CLUB_BY_ID[g.clubId].region && (czDist(oppId) ? czDist(oppId) === czDist(g.clubId) : yTier(g) <= 2) });
+    socialAfterMatch(g, m, userSide, gf, ga, row);
   }
   if (g.balance < 0) g.board = clamp(g.board - 3, 0, 100);
   if ((ri + 1) % 4 === 0 && ri + 1 < R) {
@@ -14956,12 +15080,12 @@ function YouthTours({ game, cat, onWatch }) {
 }
 
 /* ---- Sociální síť ---- */
-const SOC_TONE = { fan: 'text-emerald-200', press: 'text-sky-200', rival: 'text-rose-200', player: 'text-amber-200', club: 'text-white' };
+const SOC_TONE = { fan: 'text-emerald-200', press: 'text-sky-200', rival: 'text-rose-200', player: 'text-amber-200', club: 'text-white', hater: 'text-slate-400' };
 function SocAvatar({ post, game }) {
   const c = CLUB_BY_ID[game.clubId];
   const ini = post.a.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   if (post.kind === 'club' && c) return <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center"><ClubBadge club={c} size="sm" /></span>;
-  const bg = post.kind === 'fan' ? 'var(--c1)' : post.kind === 'rival' ? '#7f1d1d' : post.kind === 'player' ? '#334155' : '#1e3a8a';
+  const bg = post.kind === 'fan' ? 'var(--c1)' : post.kind === 'hater' ? '#3f3f46' : post.kind === 'rival' ? '#7f1d1d' : post.kind === 'player' ? '#334155' : '#1e3a8a';
   return <span aria-hidden="true" className="fm-display grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold" style={{ background: bg, color: post.kind === 'fan' && c ? c.c2 || '#fff' : '#fff' }}>{ini || '?'}</span>;
 }
 function SocPostRow({ post, game, act }) {

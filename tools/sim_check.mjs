@@ -175,18 +175,21 @@ for (let mi = 0; mi < fixtures.length; mi++) {
     M.minutes++;
     const ev = evTk[tk]; const T = byTk[tk] || [];
     const bad = (msg) => M.minuteBad.push(`m${mi} t${tk}: ${msg} [${ev.map((e) => e.kind).join(',')}]`);
+    if (arg('dump') === `m${mi}t${tk}`) console.log(JSON.stringify(ev.map((e) => ({ k: e.kind, how: e.how, p: e.p }))), '\n' + T.map((x) => JSON.stringify(x)).join('\n'));
     if (!T.some((x) => x.e === 'phaseEnd') && !(m.status === 'finished' && tk === m.tick && T.some((x) => x.e === 'phase'))) bad('fáze nedoběhla');
     const last = (m.tick ?? m.minute);
     if (tk > 0 && tk < last && (doneCalls[tk] || 0) !== 1) M.doneBad.push(`m${mi} t${tk}: done ×${doneCalls[tk] || 0}`);
     const res = ev.find((e) => ['goal', 'save', 'miss', 'post'].includes(e.kind));
     if (res) {
-      const shot = T.find((x) => x.e === 'shot');
-      const end = T.find((x) => x.e === 'shotEnd');
+      // dorážka = dvě střely (poslední rozhoduje), neuznaný gól = míč v síti, ale v enginu bez gólu
+      const shot = T.filter((x) => x.e === 'shot').pop();
+      const end = T.filter((x) => x.e === 'shotEnd').pop();
+      const want = res.how === 'nogoal' ? 'goal' : res.kind;
       if (!shot) bad('chybí střela');
       else {
         if (shot.by !== res.p) bad(`střílel ${shot.by}, engine ${res.p}`);
-        if (shot.result !== res.kind) bad(`výsledek ${shot.result} ≠ ${res.kind}`);
-        if (!end || end.result !== res.kind) bad('střela neskončila');
+        if (shot.result !== want) bad(`výsledek ${shot.result} ≠ ${want}`);
+        if (!end || end.result !== want) bad('střela neskončila');
         if (res.hdr && res.a && !shot.header && !res.pen) bad('měla to být hlavička');
         if (res.a && !res.pen) {
           const i = T.indexOf(shot);
@@ -195,7 +198,7 @@ for (let mi = 0; mi < fixtures.length; mi++) {
         }
       }
       if (res.kind === 'goal') { M.goals++; if (!T.some((x) => x.e === 'goalline' && x.inNet)) bad('míč nebyl v síti'); }
-      if (res.kind === 'save' && !T.some((x) => x.e === 'save')) bad('chybí zákrok');
+      if (res.kind === 'save' && !T.some((x) => x.e === 'save' || x.e === 'lineClear')) bad('chybí zákrok');
       if (res.kind === 'post' && !T.some((x) => x.e === 'post')) bad('chybí tyč');
     }
     const off = ev.find((e) => e.kind === 'offside');
