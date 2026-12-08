@@ -5822,7 +5822,7 @@ function resolveShot(m, side, mode = null) {
     }
   } else {
     if (rnd() < 0.09) { const bar = !cross && rnd() < 0.4; pushEvent(m, 'post', side, tpl(bar ? BAR_T : POST_T, { p: shooter.name }), { p: shooter.id, a: assist ? assist.id : null, ...extra, ...(bar ? { how: 'brevno' } : {}) }); }
-    else if (!ls && !cross && rnd() < 0.06) { const why = pick(['ofsajd', 'faul', 'ruka']); pushEvent(m, 'miss', side, tpl(NOGOAL_T[why], { p: shooter.name, t: T.nick }), { p: shooter.id, a: assist ? assist.id : null, ...extra, how: 'nogoal', why }); }
+    else if (!ls && !cross && rnd() < 0.018) { const why = pick(['ofsajd', 'faul', 'ruka']); pushEvent(m, 'miss', side, tpl(NOGOAL_T[why], { p: shooter.name, t: T.nick }), { p: shooter.id, a: assist ? assist.id : null, ...extra, how: 'nogoal', why }); }
     else pushEvent(m, 'miss', side, cross ? `${shooter.name} se dostal k hlavičce, ale mine branku.` : ls ? `${shooter.name} zkouší střelu z dálky, branku ale netrefil.` : inv ? `${shooter.name} se stočil do středu a zakroutil střelu těsně vedle.` : tpl(MISS_T, { p: shooter.name }), { p: shooter.id, a: assist ? assist.id : null, ...extra });
     if (rnd() < 0.15) m.stats[side].corners += 1;
     rate(m, shooter, -0.09);
