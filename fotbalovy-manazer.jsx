@@ -767,8 +767,8 @@ function finishWorldSeason(g) {
   for (let r = 0; r < maxR; r++) LEAGUE_DEFS.forEach((L) => { if (L.id !== userLeague(g) && g.leagues[L.id]) simulateLeagueRound(g, L.id, r); });
 }
 
-const FIRST_NAMES = ['Jan', 'Tomáš', 'Lukáš', 'Jakub', 'Martin', 'Ondřej', 'Petr', 'David', 'Adam', 'Filip', 'Michal', 'Matěj', 'Vojtěch', 'Daniel', 'Pavel', 'Jiří', 'Marek', 'Josef', 'Radek', 'Roman', 'Patrik', 'Dominik', 'Šimon', 'Vít', 'Antonín', 'Libor', 'Zdeněk', 'Aleš', 'Václav', 'Karel', 'Stanislav', 'Milan', 'Denis', 'Kryštof', 'Štěpán', 'Richard', 'Robert', 'Michael', 'Erik', 'Viktor', 'Oskar', 'Matyáš', 'Tadeáš', 'Hynek', 'Bořek'];
-const LAST_NAMES = ['Novák', 'Svoboda', 'Novotný', 'Dvořák', 'Černý', 'Procházka', 'Kučera', 'Veselý', 'Horák', 'Němec', 'Pokorný', 'Pospíšil', 'Hájek', 'Jelínek', 'Král', 'Růžička', 'Beneš', 'Fiala', 'Sedláček', 'Doležal', 'Zeman', 'Kolář', 'Navrátil', 'Čermák', 'Vaněk', 'Urban', 'Blažek', 'Kříž', 'Kovář', 'Bartoš', 'Vlček', 'Polák', 'Musil', 'Kopecký', 'Šimek', 'Konečný', 'Malý', 'Holub', 'Štěpánek', 'Kadlec', 'Vávra', 'Matoušek', 'Bureš', 'Říha', 'Tichý', 'Hruška', 'Mach', 'Moravec', 'Hladík', 'Vacek', 'Šafránek', 'Pešek', 'Kratochvíl', 'Staněk', 'Janda', 'Hrubý', 'Soukup', 'Pavlík', 'Kubát', 'Brož', 'Sýkora', 'Mareš', 'Skála', 'Toman', 'Lang', 'Vojtíšek', 'Zelenka', 'Mikeš', 'Rybář', 'Hanák', 'Klíma', 'Ptáček', 'Dušek', 'Kalina', 'Machala', 'Stejskal', 'Hronek', 'Bílek', 'Chalupa', 'Nedoma'];
+const FIRST_NAMES = ['Jan', 'Tomáš', 'Lukáš', 'Jakub', 'Martin', 'Ondřej', 'Petr', 'David', 'Adam', 'Filip', 'Michal', 'Matěj', 'Vojtěch', 'Daniel', 'Pavel', 'Jiří', 'Marek', 'Josef', 'Radek', 'Roman', 'Patrik', 'Dominik', 'Šimon', 'Vít', 'Antonín', 'Libor', 'Zdeněk', 'Aleš', 'Václav', 'Karel', 'Stanislav', 'Milan', 'Denis', 'Kryštof', 'Štěpán', 'Richard', 'Robert', 'Michael', 'Erik', 'Viktor', 'Oskar', 'Matyáš', 'Tadeáš', 'Hynek', 'Bořek', 'Jaroslav', 'Miroslav', 'Vladimír', 'Ladislav', 'Jindřich', 'Luboš', 'Lubomír', 'Bohumil', 'Bohuslav', 'Dalibor', 'Radim', 'Radovan', 'Rostislav', 'Vlastimil', 'Ivan', 'Igor', 'Jaromír', 'Kamil', 'Leoš', 'Oldřich', 'Přemysl', 'Prokop', 'Zbyněk', 'Zikmund', 'Vilém', 'Vítězslav', 'Vratislav', 'František', 'Emil', 'Eduard', 'Alois', 'Alexandr', 'Lumír', 'Mojmír', 'Norbert', 'Otakar', 'Otto', 'Rudolf', 'Samuel', 'Sebastián', 'Teodor', 'Tobiáš', 'Vavřinec', 'Viliam', 'Hubert', 'Kristián', 'Lukas', 'Max', 'Mikuláš', 'Nikolas', 'Ondra', 'Pavol', 'René', 'Silvestr', 'Tomislav', 'Augustin', 'Benedikt', 'Bruno', 'Ctibor', 'Dušan', 'Gustav', 'Hugo', 'Ivo', 'Jonáš', 'Kevin', 'Leo', 'Matouš', 'Maxim', 'Metoděj', 'Mirek', 'Nathan', 'Oliver', 'Rafael', 'Robin', 'Sámuel', 'Theodor', 'Vincent', 'Zdenek'];
+const LAST_NAMES = ['Novák', 'Svoboda', 'Novotný', 'Dvořák', 'Černý', 'Procházka', 'Kučera', 'Veselý', 'Horák', 'Němec', 'Pokorný', 'Pospíšil', 'Hájek', 'Jelínek', 'Král', 'Růžička', 'Beneš', 'Fiala', 'Sedláček', 'Doležal', 'Zeman', 'Kolář', 'Navrátil', 'Čermák', 'Vaněk', 'Urban', 'Blažek', 'Kříž', 'Kovář', 'Bartoš', 'Vlček', 'Polák', 'Musil', 'Kopecký', 'Šimek', 'Konečný', 'Malý', 'Holub', 'Štěpánek', 'Kadlec', 'Vávra', 'Matoušek', 'Bureš', 'Říha', 'Tichý', 'Hruška', 'Mach', 'Moravec', 'Hladík', 'Vacek', 'Šafránek', 'Pešek', 'Kratochvíl', 'Staněk', 'Janda', 'Hrubý', 'Soukup', 'Pavlík', 'Kubát', 'Brož', 'Sýkora', 'Mareš', 'Skála', 'Toman', 'Lang', 'Vojtíšek', 'Zelenka', 'Mikeš', 'Rybář', 'Hanák', 'Klíma', 'Ptáček', 'Dušek', 'Kalina', 'Machala', 'Stejskal', 'Hronek', 'Bílek', 'Chalupa', 'Nedoma', 'Adámek', 'Barták', 'Bárta', 'Bednář', 'Beran', 'Bezděk', 'Bílý', 'Blaha', 'Bláha', 'Boháč', 'Boček', 'Brabec', 'Brázda', 'Brychta', 'Bubeník', 'Burian', 'Cejnar', 'Cibulka', 'Cihlář', 'Čech', 'Čejka', 'Čížek', 'Daněk', 'Diviš', 'Dlouhý', 'Dobeš', 'Dohnal', 'Doubek', 'Drábek', 'Dražan', 'Duda', 'Dvorský', 'Fanta', 'Fišer', 'Formánek', 'Franěk', 'Fuchs', 'Gregor', 'Habr', 'Hampl', 'Hanzal', 'Hartl', 'Havel', 'Havlík', 'Hejda', 'Hejl', 'Hladký', 'Hlaváček', 'Hloušek', 'Hofman', 'Holeček', 'Holý', 'Homola', 'Hora', 'Horký', 'Hořejší', 'Hošek', 'Hrabal', 'Hrdlička', 'Hroch', 'Hrstka', 'Hubáček', 'Hudec', 'Husák', 'Charvát', 'Chlup', 'Chmelař', 'Chvátal', 'Janáček', 'Jankovský', 'Janků', 'Jareš', 'Ježek', 'Jirásek', 'Jirků', 'Juráň', 'Kafka', 'Kalous', 'Kamenický', 'Karas', 'Kaška', 'Kazda', 'Kepka', 'Klement', 'Klouček', 'Knap', 'Kocián', 'Kohout', 'Kolman', 'Komárek', 'Kopal', 'Kořínek', 'Kos', 'Košťál', 'Kotek', 'Koubek', 'Koudelka', 'Kozel', 'Krejčí', 'Krupička', 'Kubíček', 'Kudrna', 'Kuchař', 'Kunc', 'Kupka', 'Kuneš', 'Kvapil', 'Lacina', 'Landa', 'Lebeda', 'Lukeš', 'Macek', 'Mácha', 'Majer', 'Malina', 'Maršálek', 'Martinec', 'Mašek', 'Matějka', 'Matějů', 'Merta', 'Michálek', 'Mikula', 'Mlynář', 'Mráz', 'Mrázek', 'Mynář', 'Nečas', 'Neumann', 'Nosek', 'Nový', 'Odehnal', 'Ondráček', 'Opletal', 'Orság', 'Paur', 'Pavelka', 'Pazdera', 'Pečenka', 'Pelc', 'Petrů', 'Petráček', 'Pilař', 'Pivoňka', 'Plachý', 'Plíva', 'Podzimek', 'Prášek', 'Prokop', 'Průcha', 'Pšenička', 'Rada', 'Ráž', 'Rejzek', 'Richter', 'Rybka', 'Rychtář', 'Rys', 'Řezníček', 'Sadílek', 'Sedlák', 'Seidl', 'Skořepa', 'Slanina', 'Slavík', 'Smetana', 'Souček', 'Sova', 'Stárek', 'Straka', 'Strnad', 'Suchý', 'Svatoš', 'Šebek', 'Šedivý', 'Šindelář', 'Šindler', 'Škoda', 'Šlechta', 'Šmíd', 'Šrámek', 'Šťastný', 'Štěrba', 'Šulc', 'Šustr', 'Švec', 'Tesař', 'Tichánek', 'Trnka', 'Truhlář', 'Tůma', 'Tvrdík', 'Uher', 'Vacula', 'Valenta', 'Vančura', 'Vaňous', 'Vašák', 'Vašíček', 'Vích', 'Vitásek', 'Vlasák', 'Vojta', 'Votava', 'Vrána', 'Vrba', 'Vybíral', 'Wagner', 'Zábranský', 'Zahrádka', 'Zajíc', 'Zapletal', 'Zedník', 'Zezula', 'Zíka', 'Zima', 'Zoubek', 'Žák', 'Žižka', 'Ambrož', 'Bečvář', 'Bělík', 'Bouček', 'Brada', 'Čáp', 'Červenka', 'Doubrava', 'Dufek', 'Folprecht', 'Gabriel', 'Hamerník', 'Hejný', 'Holan', 'Hovorka', 'Hrdina', 'Chalupník', 'Jakeš', 'Jindra', 'Kabát', 'Kaplan', 'Klečka', 'Kocourek', 'Kolouch', 'Kosina', 'Kovařík', 'Krátký', 'Krčmář', 'Kroupa', 'Kubeš', 'Kulhánek', 'Kvasnička', 'Lorenc', 'Loukota', 'Málek', 'Mazánek', 'Mikeška', 'Mládek', 'Mokrý', 'Nešpor', 'Novosad', 'Obst', 'Palát', 'Panáček', 'Peroutka', 'Píša', 'Pleskač', 'Pospíchal', 'Pražák', 'Rak', 'Roubal', 'Rozsypal', 'Rubeš', 'Ryba', 'Skalický', 'Sláma', 'Slováček', 'Sobotka', 'Sochor', 'Stach', 'Starý', 'Stibor', 'Sůva', 'Šafář', 'Šebesta', 'Šimánek', 'Škarda', 'Šnajdr', 'Švanda', 'Talacko', 'Tomášek', 'Trojan', 'Turek', 'Ulrich', 'Vacík', 'Vaculík', 'Valášek', 'Večeřa', 'Veverka', 'Vítek', 'Vondráček', 'Vosáhlo', 'Vykydal', 'Zálešák', 'Zámečník', 'Zbořil', 'Zelinka', 'Zikmund', 'Žďárský'];
 
 const FOREIGN = [
   { club: 'MŠK Dunajec', country: 'SVK', first: ['Marek', 'Matúš', 'Samuel', 'Patrik', 'Juraj', 'Ľubomír', 'Martin', 'Dávid'], last: ['Kováč', 'Baláž', 'Mikuš', 'Lukáč', 'Oravec', 'Hudák', 'Ďurica', 'Kollár'] },
@@ -2178,6 +2178,7 @@ function setMentor(g, pid, mid) {
 function toggleListed(g, pid) {
   const p = g.players[g.clubId].find((x) => x.id === pid);
   if (!p) return { error: 'Na přestupovou listinu lze dát jen hráče A-týmu.' };
+  if (p.loan && !p.listed) return { error: `${p.name} je u nás jen na hostování, prodat ho nemůžeme.` };
   p.listed = !p.listed;
   return { ok: p.listed ? `${p.name} je na přestupové listině – kluby o něj budou mít větší zájem.` : `${p.name} už není na prodej.` };
 }
@@ -4264,9 +4265,9 @@ function respondTalk(g, msgId, idx) {
   if (k === 'minutes') {
     if (idx === 0) { mor = 8; p.prom = { type: 'minutes', due: g.round + 4, apps0: p.apps || 0 }; res = `Slib platí: v dalších 4 kolech musí ${p.name} aspoň dvakrát nastoupit.`; }
     else if (idx === 1) { mor = p.age <= 23 ? 2 : -5; res = p.age <= 23 ? 'Mladý hráč to vzal sportovně.' : 'Zkušený hráč odešel naštvaný.'; }
-    else { mor = 3; p.listed = true; res = `${p.name} je na přestupové listině, nabídky přijdou do schránky.`; }
+    else { mor = 3; if (!p.loan) p.listed = true; res = `${p.name} je na přestupové listině, nabídky přijdou do schránky.`; }
   } else if (k === 'bigger') {
-    if (idx === 0) { mor = 6; p.listed = true; res = `${p.name} je na přestupové listině.`; }
+    if (idx === 0) { mor = 6; if (!p.loan) p.listed = true; res = `${p.name} je na přestupové listině.`; }
     else if (idx === 1) { const okP = clamp(0.35 + (g.board - 50) / 200 + (clubPrestige(g, g.clubId) - 40) / 200, 0.15, 0.8); if (rnd() < okP) { mor = 6; p.stay = g.season; res = `${p.name} uvěřil projektu a letos o odchodu nemluví.`; } else { mor = -6; res = `${p.name} tvým slovům nevěří.`; } }
     else { mor = -10; p.stay = g.season; res = `${p.name} zůstane, ale je hodně nespokojený.`; }
   } else if (k === 'wage') {
@@ -8760,6 +8761,7 @@ function applyMatchToPlayers(g, m) {
 function advanceRound(g, m) {
   const ri = g.round;
   if (ri < roundsOf(g)) catchUpTo(g, roundDateISO(g, ri + 1));
+  careerTick(g);
   if (preOffers(g).length) { const off = preOffers(g); off.forEach((P) => { P.status = 'declined'; }); if (!preList(g).some((P) => P.status !== 'declined')) addMsg(g, 'vedeni', 'Přípravné turnaje bez nás', `Na turnaje ${off.map((P) => P.name).join(', ')} jsme se nepřihlásili a sezóna už začala.`); }
   const fixtures = g.fixtures[ri];
   const user = g.clubId;
@@ -8940,7 +8942,28 @@ function careerSeasonEnd(g, row, exp, up, down, L) {
   for (let i = 0; i < n; i++) makeJobOffer(g);
 }
 
+/* ---- Herní kariéra hráče: řádek za každou sezónu a klub (p.car = [[sezóna, klub, záp., góly, asist., součet známek, počet známek]]) ---- */
+const carSnap = (p) => [p.apps || 0, p.goals || 0, p.assists || 0, p.rs || 0, p.rn || 0];
+function carRow(g, p, cid, season) {
+  const c0 = p.c0 || [0, 0, 0, 0, 0]; const now = carSnap(p);
+  const d = now.map((v, i) => Math.max(0, Math.round((v - c0[i]) * 100) / 100));
+  (p.car || (p.car = [])).push([season, cid, ...d]);
+  if (p.car.length > 30) p.car.splice(0, p.car.length - 30);
+  p.c0 = now;
+}
+// přestup během sezóny se pozná podle toho, že hráč je v jiném klubu, než kde začal úsek
+function careerTick(g) {
+  Object.entries(g.players).forEach(([cid, sq]) => sq.forEach((p) => {
+    if (!p.cc) { p.cc = cid; p.c0 = carSnap(p); } else if (p.cc !== cid) { carRow(g, p, p.cc, g.season); p.cc = cid; }
+  }));
+}
+function careerClose(g) {
+  careerTick(g);
+  Object.values(g.players).forEach((sq) => sq.forEach((p) => carRow(g, p, p.cc, g.season)));
+}
+
 function startNewSeason(g) {
+  careerClose(g);
   returnLoans(g);
   contractsSeasonEnd(g);
   wagePromiseCheck(g);
@@ -8970,7 +8993,7 @@ function startNewSeason(g) {
       if (dev < 0) p.pa = Math.max(p.ovr, p.pa + dev);
       p.pa = Math.max(p.pa, p.ovr);
       p.value = calcValue(p.ovr, p.age);
-      Object.assign(p, { rs: 0, rn: 0, goals: 0, assists: 0, apps: 0, bapps: 0, eapps: 0, egoals: 0, tk: 0, yellows: 0, reds: 0, suspended: 0, injury: 0, injDays: 0, injType: null, fitness: 100, bench: 0, morale: Math.round((p.morale + 65) / 2) });
+      Object.assign(p, { c0: [0, 0, 0, 0, 0], rs: 0, rn: 0, goals: 0, assists: 0, apps: 0, bapps: 0, eapps: 0, egoals: 0, tk: 0, yellows: 0, reds: 0, suspended: 0, injury: 0, injDays: 0, injType: null, fitness: 100, bench: 0, morale: Math.round((p.morale + 65) / 2) });
       const retire = p.age >= 37 || (p.age >= 34 && rnd() < (p.age - 32) * 0.2);
       if (retire) { if (isUser) addMsg(g, 'kadr', `${p.name} ukončil kariéru`, `${p.name} (${p.age} let) se rozhodl pověsit kopačky na hřebík. Děkujeme za odvedenou práci!`); } else kept.push(p);
     });
@@ -14561,6 +14584,34 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
                   </div>
                 )}
               </div>
+              {game && (() => {
+                const c0 = p.c0 || [0, 0, 0, 0, 0];
+                const cur = p.cc ? [[game.season, p.cc, ...carSnap(p).map((v, i) => Math.max(0, v - c0[i]))]] : [];
+                const rows = [...(p.car || []), ...cur].reverse();
+                if (!rows.length) return null;
+                const cn = (c) => (CLUB_BY_ID[c] || {}).name || 'Neznámý klub';
+                const tot = rows.reduce((t, r) => t.map((v, i) => v + r[i + 2]), [0, 0, 0, 0, 0]);
+                const td = 'px-1 py-1 text-right tabular-nums';
+                return (
+                  <div className={panel}>
+                    <h3 className={h3}>Kariéra</h3>
+                    <table className="w-full text-xs">
+                      <thead><tr className="text-slate-500"><th className="px-1 py-1 text-left font-semibold">Sezóna</th><th className="px-1 py-1 text-left font-semibold">Klub</th><th className={`${td} font-semibold`} title="Zápasy">Záp.</th><th className={`${td} font-semibold`} title="Góly">G</th><th className={`${td} font-semibold`} title="Asistence">A</th><th className={`${td} font-semibold`} title="Průměrná známka">Zn.</th></tr></thead>
+                      <tbody>
+                        {rows.map((r, i) => (
+                          <tr key={i} className="border-t border-white/5 text-slate-200">
+                            <td className="whitespace-nowrap px-1 py-1 text-slate-400">{seasonLabel(r[0])}</td>
+                            <td className="max-w-[9rem] truncate px-1 py-1 font-semibold text-white" title={cn(r[1])}>{cn(r[1])}</td>
+                            <td className={td}>{r[2]}</td><td className={td}>{r[3]}</td><td className={td}>{r[4]}</td>
+                            <td className={td}>{r[6] ? (r[5] / r[6]).toFixed(2).replace('.', ',') : '–'}</td>
+                          </tr>
+                        ))}
+                        {rows.length > 1 && <tr className="border-t border-white/15 font-bold text-white"><td className="px-1 py-1" colSpan={2}>Celkem</td><td className={td}>{tot[0]}</td><td className={td}>{tot[1]}</td><td className={td}>{tot[2]}</td><td className={td}>{tot[4] ? (tot[3] / tot[4]).toFixed(2).replace('.', ',') : '–'}</td></tr>}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
               {own && (
                 <div className={panel}>
                   <h3 className={h3}>Individuální trénink</h3>
@@ -14600,7 +14651,7 @@ function PlayerModal({ player, clubName, onClose, actions, game, act }) {
                   {senior && game && ycats(game).includes('U21') && (
                     <button type="button" disabled={!isGuest && p.injury > 0} onClick={() => run((g) => toggleU21Guest(g, p.id))} title={isGuest ? 'Zrušit nominaci do zápasu U21' : p.injury > 0 ? 'Zraněný hráč může za U21 nastoupit až po uzdravení' : 'Hráč odehraje příští zápas U21 a nabere zápasovou kondici'} className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-3 ${cmp ? 'py-1' : 'py-1.5'} text-sm font-semibold transition-colors disabled:opacity-40 ${isGuest ? 'bg-sky-500/20 text-sky-100 ring-1 ring-sky-400/50 hover:bg-sky-500/30' : 'bg-white/5 text-slate-100 ring-1 ring-white/10 hover:bg-white/10'}`}><Activity className="h-4 w-4" />{isGuest ? 'Nastoupí za U21 – zrušit' : `Zápas za U21 (kondice ${Math.round(p.sh ?? 70)} %)`}</button>
                   )}
-                  {loc.where === 'A' && <button type="button" onClick={() => run((g) => toggleListed(g, p.id))} className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-3 ${cmp ? 'py-1' : 'py-1.5'} text-sm font-semibold transition-colors disabled:opacity-40 ${p.listed ? 'bg-amber-400/15 text-amber-200 ring-1 ring-amber-400/40 hover:bg-amber-400/25' : 'bg-white/5 text-slate-100 ring-1 ring-white/10 hover:bg-white/10'}`}><Coins className="h-4 w-4" />{p.listed ? 'Stáhnout z přestupové listiny' : 'Nabídnout k přestupu'}</button>}
+                  {loc.where === 'A' && !p.loan && <button type="button" onClick={() => run((g) => toggleListed(g, p.id))} className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-3 ${cmp ? 'py-1' : 'py-1.5'} text-sm font-semibold transition-colors disabled:opacity-40 ${p.listed ? 'bg-amber-400/15 text-amber-200 ring-1 ring-amber-400/40 hover:bg-amber-400/25' : 'bg-white/5 text-slate-100 ring-1 ring-white/10 hover:bg-white/10'}`}><Coins className="h-4 w-4" />{p.listed ? 'Stáhnout z přestupové listiny' : 'Nabídnout k přestupu'}</button>}
                   {loc.where === 'A' && !p.loan && <button type="button" onClick={() => run((g) => toggleLoanListed(g, p.id))} className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-3 ${cmp ? 'py-1' : 'py-1.5'} text-sm font-semibold transition-colors ${p.loanListed ? 'bg-sky-400/15 text-sky-200 ring-1 ring-sky-400/40 hover:bg-sky-400/25' : 'bg-white/5 text-slate-100 ring-1 ring-white/10 hover:bg-white/10'}`}><Handshake className="h-4 w-4" />{p.loanListed ? 'Stáhnout nabídku k hostování' : 'Nabídnout k hostování'}</button>}
                   {anyLoc && <button type="button" onClick={openEd} className={`flex w-full items-center justify-center gap-1.5 rounded-lg bg-white/5 px-3 ${cmp ? 'py-1' : 'py-1.5'} text-sm font-semibold text-slate-100 ring-1 ring-white/10 hover:bg-white/10`}><Pencil className="h-4 w-4" />Upravit v editoru</button>}
                 </div>

@@ -583,3 +583,8 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Smlouva u hráčů profesionálních klubů ze stínové databáze (bez `p.ce`) se ukazuje a filtruje podle `ceOf`, dřív tam stálo „amatér“.
 - Filtry Hledat hráče: hodnota jde nově od 5 tis. (5, 10, 25, 50 tis.), plat od 100 týdně (100, 250, 500, 1 000), kvůli amatérským soutěžím.
 - Individuální zaměření brankáře (`indFocusKeys`): brankář má vlastní nabídku Chytání a reflexy (ant, dec), Výběhy a vzdušné souboje (hea, str), Rozehrávka (pas, fir) a Mentální sílu, hráč v poli ji nevidí. Staré polní zaměření u brankáře (třeba Zakončení) se bere jako Bez zaměření.
+
+## Kariéra hráče, víc jmen, hostování (prosinec 2026)
+- Herní kariéra hráče: `p.car` = řádky [sezóna, klub, zápasy, góly, asistence, součet známek, počet známek], nejvýš 30. `careerTick` na začátku `advanceRound` pozná přestup (hráč je v jiném klubu než `p.cc`) a uzavře úsek ve starém klubu podle rozdílu od `p.c0`. `careerClose` na začátku `startNewSeason` (před vrácením hostování) zapíše řádek za sezónu. V detailu hráče je panel Kariéra s rozehranou sezónou a součtem. Starší uložené hry mají kariéru až od chvíle, kdy se tohle objevilo. Test `tests/career.mjs`.
+- Generovaná česká jména: 123 křestních a 387 příjmení (dřív 45 a 80), aby se v kádrech tolik neopakovala.
+- Hráč na hostování (`p.loan`) nejde dát na přestupovou listinu: v detailu chybí tlačítko a `toggleListed` to odmítne. Rozhovory s hráčem ho na listinu taky nedají.
