@@ -190,6 +190,16 @@ const DEFS = {
       { t: 1.2, b: { upperarm_l: [0, 120, 0], upperarm_r: [0, -120, 0], lowerarm_l: [20, 0, 0], lowerarm_r: [20, 0, 0], spine_03: [-10, 0, 0], neck_01: [-14, 0, 0] } },
     ],
   },
+  // kapitán zvedá trofej: nad hlavu, chvíli drží, spustí k hrudi a znovu nahoru (trofej drží render mezi dlaněmi)
+  lift: {
+    contact: 0, dur: 2.6, loop: true, mode: 'add', mask: /^(spine|neck|Head|clavicle|upperarm|lowerarm|hand)/,
+    keys: [
+      { t: 0, b: { upperarm_l: [34, 150, 0], upperarm_r: [34, -150, 0], lowerarm_l: [45, 0, 0], lowerarm_r: [45, 0, 0], spine_03: [-6, 0, 0], neck_01: [-12, 0, 0] } },
+      { t: 0.5, b: { upperarm_l: [30, 172, 0], upperarm_r: [30, -172, 0], lowerarm_l: [-30, 0, 0], lowerarm_r: [-30, 0, 0], spine_03: [-12, 0, 0], neck_01: [-22, 0, 0] } },
+      { t: 1.9, b: { upperarm_l: [32, 174, 0], upperarm_r: [32, -174, 0], lowerarm_l: [-30, 0, 0], lowerarm_r: [-30, 0, 0], spine_03: [-14, 0, 0], neck_01: [-24, 0, 0] } },
+      { t: 2.6, b: { upperarm_l: [34, 150, 0], upperarm_r: [34, -150, 0], lowerarm_l: [45, 0, 0], lowerarm_r: [45, 0, 0], spine_03: [-6, 0, 0], neck_01: [-12, 0, 0] } },
+    ],
+  },
   gkReady: {
     contact: 0, dur: 1, loop: true, mode: 'add',
     keys: [

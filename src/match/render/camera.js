@@ -55,10 +55,21 @@ export function createBroadcastCamera(camera) {
       // oslava titulu: kamera pomalu krouží kolem hloučku hráčů
       if (rig.orb == null) rig.orb = 0;
       rig.orb += dt * 0.16;
-      const R = 24; const P = o.party;
-      px = P.x + Math.sin(rig.orb) * R; pz = P.z + Math.cos(rig.orb) * R; py = 8.5;
-      lx = P.x; ly = 1.2; lz = P.z; T = 1.6; TL = 0.8;
-      fov = fitFov(9, Math.hypot(px - lx, py - ly, pz - lz), 16, 50);
+      const P = o.party;
+      if (P.front) {
+        rig.orb = Math.atan2(Math.sin(rig.orb), Math.cos(rig.orb));
+        // trofej: kamera zepředu na kapitána a tým za ním, jen mírně se houpe do stran
+        rig.orb += (Math.sin(rig.orb0 = (rig.orb0 || 0) + dt * 0.22) * 0.38 - rig.orb) * Math.min(1, dt * 0.8);
+        const R = P.lift != null ? 11 : 16;
+        px = P.x + Math.sin(rig.orb) * R; pz = P.z + Math.cos(rig.orb) * R; py = P.lift != null ? 2.6 : 4.5;
+        lx = P.x; ly = P.lift != null ? 1.6 : 1.2; lz = P.lift != null ? P.z - 0.2 : P.z - 1.2; T = 1.4; TL = 0.7;
+        fov = fitFov(P.lift != null ? 4.6 : 7.5, Math.hypot(px - lx, py - ly, pz - lz), 12, 50);
+      } else {
+        const R = 24;
+        px = P.x + Math.sin(rig.orb) * R; pz = P.z + Math.cos(rig.orb) * R; py = 8.5;
+        lx = P.x; ly = 1.2; lz = P.z; T = 1.6; TL = 0.8;
+        fov = fitFov(9, Math.hypot(px - lx, py - ly, pz - lz), 16, 50);
+      }
     } else if (o.mode === 'tactical') {
       lx = clamp(ax * 0.45, -24, 24); ly = 0; lz = clamp(az * 0.25, -8, 8);
       px = lx; py = 62; pz = lz + 46;

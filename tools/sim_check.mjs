@@ -134,7 +134,7 @@ for (let mi = 0; mi < fixtures.length; mi++) {
       if (want) {
         want = false;
         m = E.simulateMinute(m);
-        if (m.spAsk) m = E.decideSetPiece(m, m.spAsk.side === m.userSide && m.spAsk.kind !== 'pen' && m.score[m.userSide] < m.score[m.userSide === 'home' ? 'away' : 'home'] ? { gkUp: true } : {}); // rozhodnutí i upozornění čekající na trenéra přeskočit
+        if (m.spAsk) m = E.decideSetPiece(m, m.spAsk.side === m.userSide && m.spAsk.kind !== 'pen' && m.score[m.userSide] <= m.score[m.userSide === 'home' ? 'away' : 'home'] ? { gkUp: true } : {}); // rozhodnutí i upozornění čekající na trenéra přeskočit
         if (m.paused) m = { ...m, paused: false, alert: null };
         if (m.status === 'halftime') m = { ...m, status: 'live' };
         sim.sync(m);
@@ -224,7 +224,7 @@ try {
   let want = false;
   const ctl = { running: true, speed: 8, vmode: 'key', frozen: false, slow: null, done: () => { want = true; } };
   const sim = createPitchSim(m, { seed: 99 });
-  const run = (sec) => { for (let i = 0; i < sec * 60; i++) { sim.step(1 / 60, ctl); if (want) { want = false; m = E.simulateMinute(m); if (m.spAsk) m = E.decideSetPiece(m, m.spAsk.side === m.userSide && m.spAsk.kind !== 'pen' && m.score[m.userSide] < m.score[m.userSide === 'home' ? 'away' : 'home'] ? { gkUp: true } : {}); if (m.paused) m = { ...m, paused: false, alert: null }; if (m.status === 'halftime') m = { ...m, status: 'live' }; sim.sync(m); } } };
+  const run = (sec) => { for (let i = 0; i < sec * 60; i++) { sim.step(1 / 60, ctl); if (want) { want = false; m = E.simulateMinute(m); if (m.spAsk) m = E.decideSetPiece(m, m.spAsk.side === m.userSide && m.spAsk.kind !== 'pen' && m.score[m.userSide] <= m.score[m.userSide === 'home' ? 'away' : 'home'] ? { gkUp: true } : {}); if (m.paused) m = { ...m, paused: false, alert: null }; if (m.status === 'halftime') m = { ...m, status: 'live' }; sim.sync(m); } } };
   run(40); // první minuta může být šance, ta běží zpomaleně
   if (sim.state.tick < 3) ctlIssues.push(`8× klíčové momenty: za 40 s jen ${sim.state.tick} minut`);
   ctl.frozen = true; const t0 = sim.state.t; const pos = JSON.stringify(sim.state.players); run(2);

@@ -33,10 +33,10 @@ console.log(cnt);
 if (cnt.gkUpEv < N * 0.5) fail('standardky s brankářem ve vápně se neoznačily');
 for (const k of ['gkGoal', 'empty', 'pulkaG', 'pulkaM', 'caught']) if (!cnt[k]) fail(`chybí výsledek ${k}`);
 if (cnt.counter < N * 0.15 || cnt.counter > N * 0.6) fail(`podíl protiútoků na prázdnou branku ${cnt.counter / N}`);
-// bez prohry se brankář nehne
+// když vedeme, brankář se nehne
 let leak = 0;
-for (let i = 0; i < 300; i++) { const m = mk(); m.score = { home: 1, away: 1 }; const b = m.events.length; E.resolveSetPiece(m, 'home', { kind: 'corner', gkUp: true }); if (m.events.slice(b).some((e) => e.gkUp || /prázdnou/.test(e.text || ''))) leak++; }
-if (leak) fail(`brankář šel do vápna i za nerozhodného stavu (${leak}×)`);
+for (let i = 0; i < 300; i++) { const m = mk(); m.score = { home: 2, away: 1 }; const b = m.events.length; E.resolveSetPiece(m, 'home', { kind: 'corner', gkUp: true }); if (m.events.slice(b).some((e) => e.gkUp || /prázdnou/.test(e.text || ''))) leak++; }
+if (leak) fail(`brankář šel do vápna, i když vedeme (${leak}×)`);
 const ex = (re) => { for (let i = 0; i < 4000; i++) { const m = mk(); const b = m.events.length; E.resolveSetPiece(m, 'home', { kind: 'corner', gkUp: true }); const e = m.events.slice(b).find((x) => re.test(x.text || '')); if (e) return e.text; } return '–'; };
 console.log('\n' + ex(/BRANKÁŘE/) + '\n' + ex(/PRÁZDNÉ/) + '\n' + ex(/VLASTNÍ PŮLKY/) + '\n' + ex(/dostihl/));
 console.log(errs ? `\n${errs} chyb` : '\nOK – 0 chyb');

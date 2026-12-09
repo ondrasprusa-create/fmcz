@@ -50,7 +50,7 @@ export function createPitchSim(match, opts = {}) {
     state: W.S,
     step: (dt, ctl) => step(W, dt, ctl || {}),
     sync: (m) => sync(W, m),
-    party: (side) => startParty(W, side),
+    party: (p) => startParty(W, typeof p === 'string' ? { side: p } : p),
     get trace() { return W.trace; },
     _world: W,
   };
@@ -67,7 +67,7 @@ function agentInfo(a, e, sp) {
   a.latM = (8 + sp.sx * 0.84 - 50) * 0.68;
   a.vmax = (7.15 + pac * 0.023) * (e.slot === 'BR' ? 0.92 : 1) * (e.injured ? 0.72 : 1);
   a.acc = 3.6 + pac * 0.014;
-  Object.assign(a.P, { slot: e.slot, num: e.num ?? a.P.num, name: e.name, h: e.h || 182, ft: e.ft || 'P', nat: e.nat || 'CZE', injured: !!e.injured });
+  Object.assign(a.P, { slot: e.slot, num: e.num ?? a.P.num, name: e.name, h: e.h || 182, ft: e.ft || 'P', nat: e.nat || 'CZE', injured: !!e.injured, lea: (e.at && e.at.lea) || 0, age: e.age || 0 });
 }
 function makeAgent(W, e, side, sp, spawn) {
   const P = { id: e.id, side, num: e.num ?? 0, slot: e.slot, name: e.name, h: 182, ft: 'P', nat: 'CZE', x: 0, z: 0, vx: 0, vz: 0, heading: side === 'home' ? 0 : Math.PI, speed: 0, action: null, injured: false, leaving: false };
@@ -283,30 +283,64 @@ function onGoalLine(W, g) {
   W.log({ e: 'goalline', inNet: true, end: Math.sign(g.x), z: g.z, y: g.y });
 }
 
-/* ---------------- oslava titulu po konci zápasu ---------------- */
-// hráči slavícího týmu se seběhnou do hloučku u středového kruhu (blíž ke kameře) a slaví, soupeři stojí
-function startParty(W, side) {
+/* ---------------- oslava titulu / vítězství v poháru po konci zápasu ---------------- */
+// hráči slavícího týmu se seběhnou do hloučku u středového kruhu (blíž ke kameře) a slaví, soupeři stojí.
+// S trofejí: po chvíli dojde kapitán ke stolku s trofejí, tým se za ním postaví do oblouku a kapitán ji zvedá nad hlavu.
+const PARTY_HUDDLE = 4.2; // s, pak kapitán jde pro trofej
+const PARTY_LIFT = 3.0; // s chůze ke stolku, pak zvedání
+function startParty(W, o) {
   if (W.party) return;
-  const S = W.S; const C = { x: 0, z: 9 };
+  const side = o.side; const S = W.S; const C = { x: 0, z: o.trophy ? 4.5 : 9 }; // s trofejí hlouček dál od stolku
   const mates = agentsOf(W, side);
-  W.party = { side, C, ids: mates.map((a) => a.P.id) };
+  const cap = mates.filter((a) => a.slot !== 'BR').sort((p, q) => (q.P.lea + q.P.age * 0.5) - (p.P.lea + p.P.age * 0.5))[0] || mates[0]; // kapitán = největší vůdce
+  const ids = mates.map((a) => a.P.id);
+  if (cap) { ids.splice(ids.indexOf(cap.P.id), 1); ids.unshift(cap.P.id); }
+  W.party = { side, C, ids, t0: S.t, trophy: o.trophy || null, fx: o.fx || 0 };
   W.setpiece = null; W.poss = null; W.next = null; W.bi.noCollect = true; W.bi.target = null;
   if (S.ball.owner) S.ball.owner = null;
-  const cap = mates.find((a) => a.slot !== 'BR') || mates[0];
+  if (o.trophy) Object.assign(S.ball, { x: -20, y: 0, z: -22, vx: 0, vy: 0, vz: 0 }); // míč pryč od stolku s trofejí
   S.celeb = { side, id: cap ? cap.P.id : null, until: null };
-  S.party = { side, x: C.x, z: C.z };
+  S.party = { side, x: C.x, z: C.z, trophy: W.party.trophy, fx: W.party.fx, t0: S.t, lifter: cap ? cap.P.id : null, lift: null, stand: W.party.trophy ? { x: 0, z: 12.5 } : null };
   S.focus = null; S.overlay = null;
 }
 function partyTick(W) {
-  const S = W.S; const { side, C, ids } = W.party;
-  if (!S.party) { S.party = { side, x: C.x, z: C.z }; S.celeb = { side, id: ids[0] || null, until: null }; }
-  ids.forEach((id, i) => {
-    const a = W.A[id]; if (!a) return;
-    const ang = (i / ids.length) * Math.PI * 2; const r = 2.4 + (i % 2) * 1.7;
-    W.ovr[id] = { x: C.x + Math.cos(ang) * r, z: C.z + Math.sin(ang) * r, urg: 0.8 };
-    if (!a.P.action) a.P.action = { type: 'celebrate', t0: S.t, dur: 1.4 + W.rng() * 1.6, dir: Math.atan2(C.z - a.P.z, C.x - a.P.x), foot: null, side: null, high: false };
-  });
-  for (const a of agentsOf(W, other(side))) W.ovr[a.P.id] = { x: a.P.x, z: a.P.z, urg: 0.1 };
+  const S = W.S; const Pa = W.party; const { side, C, ids } = Pa;
+  if (!S.party) S.party = { side, x: C.x, z: C.z, trophy: Pa.trophy, fx: Pa.fx, t0: Pa.t0, lifter: ids[0] || null, lift: null, stand: Pa.trophy ? { x: 0, z: 12.5 } : null };
+  if (!S.celeb) S.celeb = { side, id: ids[0] || null, until: null };
+  const el = S.t - Pa.t0;
+  const toCam = Math.PI / 2; // +z = ke kameře
+  if (Pa.trophy && el > PARTY_HUDDLE) {
+    // trofej: kapitán u stolku čelem ke kameře, ostatní v oblouku za ním
+    const st = S.party.stand; const lid = ids[0];
+    if (!S.party.front) { S.party.front = true; S.party.x = st.x + 0.85; S.party.z = st.z; } // kamera míří na kapitána
+    const a0 = W.A[lid];
+    if (a0) {
+      W.ovr[lid] = { x: st.x + 0.85, z: st.z + 0.1, urg: 0.45, face: toCam }; // vedle stolku, čelem ke kameře
+      const near = Math.hypot(a0.P.x - (st.x + 0.85), a0.P.z - (st.z + 0.1)) < 0.6;
+      if (S.party.lift == null && (near || el > PARTY_HUDDLE + PARTY_LIFT + 2)) S.party.lift = S.t;
+      if (S.party.lift != null) { a0.P.action = { type: 'lift', t0: S.party.lift, dur: 1e6, dir: toCam, foot: null, side: null, high: false }; a0.P.heading = toCam; }
+      else if (a0.P.action && a0.P.action.type === 'celebrate') a0.P.action = null;
+    }
+    const rest = ids.slice(1); const n = rest.length;
+    rest.forEach((id, i) => {
+      const a = W.A[id]; if (!a) return;
+      const row = i % 2; const k = n > 1 ? i / (n - 1) : 0.5;
+      const ang = Math.PI * (0.18 + 0.64 * k); // oblouk za kapitánem
+      const r = 3.0 + row * 1.6;
+      W.ovr[id] = { x: st.x + 0.85 - Math.cos(ang) * r * 1.15, z: st.z - 0.8 - Math.sin(ang) * r * 0.8, urg: 0.5, face: toCam };
+      const lifted = S.party.lift != null;
+      if (!a.P.action && (lifted || W.rng() < 0.02)) a.P.action = { type: 'celebrate', t0: S.t, dur: 1.2 + W.rng() * 1.4, dir: toCam, foot: null, side: null, high: false };
+    });
+  } else {
+    ids.forEach((id, i) => {
+      const a = W.A[id]; if (!a) return;
+      const ang = (i / ids.length) * Math.PI * 2; const r = 2.4 + (i % 2) * 1.7;
+      W.ovr[id] = { x: C.x + Math.cos(ang) * r, z: C.z + Math.sin(ang) * r, urg: 0.8 };
+      if (!a.P.action) a.P.action = { type: 'celebrate', t0: S.t, dur: 1.4 + W.rng() * 1.6, dir: Math.atan2(C.z - a.P.z, C.x - a.P.x), foot: null, side: null, high: false };
+    });
+  }
+  // poražení pomalu odcházejí na druhou stranu hřiště, ať nestojí v záběru
+  agentsOf(W, other(side)).forEach((a, i) => { W.ovr[a.P.id] = Pa.trophy ? { x: (i - 5) * 4, z: -24, urg: 0.22 } : { x: a.P.x, z: a.P.z, urg: 0.1 }; });
 }
 
 /* ---------------- krok simulace ---------------- */

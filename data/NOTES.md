@@ -570,6 +570,10 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Zápas: když zápas titul nebo postup rozhodl, 3D přenos po hvizdu spustí oslavu (`sim.party(side)`): hráči se seběhnou do hloučku u středového kruhu a slaví, kamera kolem nich krouží a fanoušci jásají. Nad hřištěm je pruh „MISTŘI!“/„POSTUP!“ v barvách klubu a konfety (i ve 2D). Souhrn zápasu počká 9 s.
 - Po zápase naskočí oslavná obrazovka (`CelebrationScreen`, jednou, `celebr.seen`). Na Přehledu zůstává do konce sezóny banner a v Historii kariéry jsou mistrovské a postupové sezóny zvýrazněné.
 - Test: `tests/celebrate.mjs`.
+- Trofej na hřišti (prosinec 2026): `partyOf(g, m)` určí druh oslavy po zápase: ligový titul nebo postup (jako dřív přes `clinchState`), vyhrané finále Národního poháru (`xkind 'mol'`, id končí `-F`), evropského poháru (`xkind 'cup'`, id končí `-f0`, soutěž `g.cups.user.comp`) a přípravného turnaje (`xkind 'pre'`, id končí `-f`), i na penalty (`m.so.w`).
+- Podle úrovně se liší trofej i efekty (`src/match/render/trophy.js`, vlastní smyšlené tvary, žádné kopie skutečných trofejí): okres a turnaj = malý pohárek na skládacím stolku a pár konfet, kraj = větší stříbrný s oušky, 2. a 3. liga = stříbrný pohár se stuhami v barvách klubu na podstavci, 1. liga = velká trofej s víkem, konfety a plameny, Národní pohár = zlatý pohár s velkými uchy, Evropa = velký stříbrný pohár (Pohár mistrů s obřími uchy), konfety, plameny a ohňostroj nad stadionem. Postup bez titulu trofej nemá.
+- Průběh (`sim.js` startParty/partyTick): hlouček ~4 s, pak kapitán (nejvyšší vůdcovství a věk) dojde ke stolku, tým se postaví do oblouku za něj a kapitán trofej opakovaně zvedá nad hlavu (klip `lift`, trofej mezi dlaněmi přes `handsMid`). Poražení odcházejí na druhou stranu. Kamera se přepne zepředu na kapitána. Pruh nahoře píše „MISTŘI!“, „VÍTĚZ POHÁRU!“, „ŠAMPIONI EVROPY!“, „VÍTĚZ TURNAJE!“.
+- Test: `tests/trophy.mjs`.
 
 ## Pestřejší zápas a sociální sítě (prosinec 2026)
 - Engine (`resolveShot`) dává akcím podobu v `extra.how`, šance na gól ani počet gólů se nemění: gól jako dorážka, lob, volej po centru, od tyče dovnitř, chyba brankáře. Ze zákroků je občas záchrana obránce na čáře (`how: 'cara'`, `c` = obránce), z tyčí břevno, z neproměněných šancí neuznaný gól (`miss` s `how: 'nogoal'`, `why` ofsajd/faul/ruka; asi 1 za 9 zápasů, dřív bylo 1 za 2 a to bylo moc).
@@ -621,7 +625,7 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Přenos: `planner.js` volí cíl a rychlost střely podle `how` (šibenice horní roh, jesličky nízko středem, patička pomalá zezadu, zakroucená s `curl`). Nové pózy `heel`, `bicycle`, `diveHeader` ve `footballClips.js`, hráč se při patičce a nůžkách otočí zády k bráně (`sim.js`). V laboratoři (`?lab=1`) jsou tlačítka patička/nůžky/rybička.
 
 ## Kolo 55: Brankář do vápna při prohrávání
-- Při vlastním rohu nebo přímém kopu (ne penaltě), když prohráváme, má dialog standardky přepínač „Brankář do vápna“ (`gkUp: true` v rozhodnutí).
+- Při vlastním rohu nebo přímém kopu (ne penaltě), když prohráváme, má dialog standardky přepínač „Brankář do vápna“ (`gkUp: true` v rozhodnutí). Platí i při remíze (např. když jde o postup).
 - Engine (`resolveSetPiece`): brankář je mezi kandidáty na hlavičku a ve 20 % je střelcem („GÓL BRANKÁŘE!“). Když standardka nevyjde, soupeř ve 26–42 % vyrazí do brejku (`gkUpCounter`): 28 % střela z vlastní půlky (gól `pulka` nebo mimo), jinak ho podle rychlosti může dostihnout náš obránce, jinak gól do prázdné (`prazdna`).
 - Přenos: `W.gkUp` posune brankáře do vápna soupeře (`shape.js`), po ztrátě míče běží zpět jen 0,7 rychlosti, takže brána zůstane prázdná. Střela na prázdnou bránu bez zákroku jen u brankáře, který šel dopředu (`gkGone`).
 - `tools/sim_check.mjs --gkup` hraje s prohrávajícím uživatelem. Kontrola minuty bere poslední výsledek (po standardce může v téže minutě přijít brejk). Test `tests/gkup.mjs`.
@@ -632,3 +636,14 @@ Verified 2026/27 (web): PL +Coventry,Ipswich,Hull −WestHam,Burnley,Wolves; Cha
 - Atributy (`playerAttrs`) berou `heightEff`: u mladých výšku vůči vrstevníkům, takže malé dítě nemá zničené hlavičky a dřív vyrostlý kluk je v soubojích silnější.
 - Zápas (3D postava, hlavičky) dostává aktuální výšku. Editor zadává aktuální výšku a přepočte ji na dospělou (`adultFromNow`), u hráčů do 18 let od 100 cm.
 - Test `tests/height.mjs`.
+
+## Kolo 57: Sezóna v číslech a MVP sezóny
+- `endSeason` vybere MVP sezóny (`mvpScore`: průměrná známka vážená odehranými zápasy, góly, asistence, minus červené), uloží ho do `history[].mvp`, přidá mu morálku a pošle zprávu (i s nejlepším mladým hráčem do 21 let).
+- `seasonReview(g)` spočítá lídry týmu (góly, asistence, G+A, známka od 30 % zápasů, zápasy, karty), tabulku hráčů s pořadím v lize, nejlepší hráče ligy (`leaguePlayers`, i ze stínové databáze) a srovnání týmu s ligou (`TEAM_CMP` z `leagueStatRanks`: hodnota, průměr ligy, pořadí).
+- Okno `SeasonReview` (záložky Náš tým a Srovnání s ligou) se otevře tlačítkem „Sezóna v číslech“ na Přehledu i tlačítkem Nová sezóna v doku. Novou sezónu zahájí až tlačítko v okně.
+- Klub má kartu Historie (`ClubHistory`): souhrn (tituly, postupy, vyhrané poháry, nejlepší umístění) a tabulka sezón (klub, soutěž, místo s postupem/sestupem, body, V-R-P, skóre, národní pohár z `molHist`, Evropa z `cupHist`, MVP a nejlepší střelec `history[].top`). Starý malý seznam „Historie kariéry“ nahradila.
+- Test `tests/seasonreview.mjs`.
+
+## Oprava: střelci před začátkem sezóny
+- Volní hráči si nesli sezónní statistiky (góly, zápasy, známky) do další sezóny. Když je v létě někdo podepsal, byli v tabulce střelců ještě před 1. kolem a mohli vyhrát i krále střelců. `contractsSeasonEnd` je teď nuluje (`clearSeasonStats`).
+- `ensureStatFix` opraví starší uložené hry jednou za sezónu: před 1. kolem vynuluje všechny statistiky, později hráče s víc zápasy, než kolik se mohlo odehrát (kolo + 10).

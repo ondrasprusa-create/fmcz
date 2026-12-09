@@ -176,7 +176,7 @@ export function createCharacter(assets, look, opts = {}) {
     const sp = P.speed ?? Math.hypot(P.vx || 0, P.vz || 0);
     const back = sp > 0.5 ? -((P.vx * Math.cos(st.h) + P.vz * Math.sin(st.h)) / sp) : 0;
 
-    const A = P.action && P.action.type !== 'celebrate' ? P.action : null;
+    const A = P.action && P.action.type !== 'celebrate' && P.action.type !== 'lift' ? P.action : null;
     const clip = A ? pickClip(A) : null;
     // během akce zpomalit lokomoci (kopy na místě), u skluzu/robinzonády úplně
     loco.update(dt, clip ? sp * 0.6 : sp, back);
@@ -203,6 +203,9 @@ export function createCharacter(assets, look, opts = {}) {
     const celeb = P.action && P.action.type === 'celebrate';
     st.celebW += ((celeb ? 1 : 0) - st.celebW) * Math.min(1, dt * 5);
     if (st.celebW > 0.01) applyPoseClip(kit, kit.clips.celebrate, t, st.celebW, bones);
+    const lifting = P.action && P.action.type === 'lift';
+    st.liftW = (st.liftW || 0) + ((lifting ? 1 : 0) - (st.liftW || 0)) * Math.min(1, dt * 4);
+    if (st.liftW > 0.01) applyPoseClip(kit, kit.clips.lift, t - (lifting ? P.action.t0 : 0), st.liftW, bones);
     st.readyW += (((ctx.ready || 0) * (1 - st.actW)) * (sp < 3 ? 1 : 0.3) - st.readyW) * Math.min(1, dt * 4);
     if (st.readyW > 0.01) applyPoseClip(kit, kit.clips.gkReady, t, st.readyW, bones);
     st.holdW += ((ctx.hold && !clip ? 1 : 0) - st.holdW) * Math.min(1, dt * 6);
@@ -223,7 +226,10 @@ export function createCharacter(assets, look, opts = {}) {
     ['shirt', 'shorts', 'socks'].forEach((k) => { if (l[k]) u[`u${k[0].toUpperCase()}${k.slice(1)}`].value.set(l[k]); });
     if (l.skin) u.uSkin.value.set(l.skin);
   };
-  return { root, update, anchorY, dispose, setLook, bones, model, get acting() { return st.actW > 0; } };
+  // střed mezi dlaněmi (pro trofej v rukou)
+  const hv = new THREE.Vector3(); const hv2 = new THREE.Vector3();
+  const handsMid = (out) => { const l = bones.hand_l; const r = bones.hand_r; if (!l || !r) return null; l.getWorldPosition(hv); r.getWorldPosition(hv2); return out.copy(hv).add(hv2).multiplyScalar(0.5); };
+  return { root, update, anchorY, dispose, setLook, bones, model, handsMid, get acting() { return st.actW > 0; } };
 }
 
 function mulberry(a) {

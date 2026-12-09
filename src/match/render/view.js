@@ -11,6 +11,7 @@ import { createCharacter } from './character.js';
 import { matchConditions } from './conditions.js';
 import { venueOf, venueOfStands } from './venue.js';
 import { buildWeather } from './weather.js';
+import { buildTrophy, buildStand, buildPartyFx } from './trophy.js';
 
 export function createMatchView(mount, { match, kitsAll, clubs = {}, crestImage = null, date = null, tier = 1, ground = null }) {
   let venue = ground ? venueOfStands(ground.stands) : venueOf(tier);
@@ -109,7 +110,7 @@ export function createMatchView(mount, { match, kitsAll, clubs = {}, crestImage 
   const bprev = new THREE.Vector3(); const spinAxis = new THREE.Vector3();
   const tmp = new THREE.Vector3();
 
-  let lastCut; let lastMode;
+  let lastCut; let lastMode; let party = null;
   const frame = (state, now, dt, o = {}) => {
     const alive = new Set();
     const st = state.t ?? now / 1000;
@@ -142,6 +143,33 @@ export function createMatchView(mount, { match, kitsAll, clubs = {}, crestImage 
     const hgt = Math.max(0, ball.position.y - BALL_R);
     bshadow.position.set(ball.position.x, 0.012, ball.position.z);
     const sc = 1 + hgt * 0.35; bshadow.scale.set(sc, sc, sc); bshadow.material.opacity = 0.5 / (1 + hgt * 0.8);
+    // oslava s trofejí: stolek, trofej (na stolku, pak v rukou kapitána), konfety, plameny, ohňostroj
+    const PS = state.party;
+    if (PS && !party) {
+      const kc = kitsAll[PS.side] || ['#ffffff', '#1e293b'];
+      party = { fx: buildPartyFx(scene, { fx: PS.fx || 0, colors: [kc[0], kc[1]], at: PS.stand || { x: PS.x, z: PS.z } }) };
+      if (PS.trophy && PS.stand) {
+        const T = buildTrophy(PS.trophy, kc[0], kc[1]); const Sd = buildStand(PS.trophy, kc[0]);
+        Sd.group.position.set(PS.stand.x, 0, PS.stand.z); scene.add(Sd.group);
+        T.group.position.set(PS.stand.x, Sd.top, PS.stand.z); scene.add(T.group);
+        Object.assign(party, { T, Sd, hold: 0 });
+      }
+    }
+    if (party) {
+      const lifting = PS && PS.lift != null && st >= PS.lift;
+      if (party.T) {
+        const C = PS && chars[PS.lifter];
+        party.hold = clamp(party.hold + (lifting ? sdt / 0.6 : 0), 0, 1);
+        if (C && party.hold > 0 && C.handsMid(tmp)) {
+          // spodek trofeje kousek pod dlaněmi, trochu před obličejem
+          const f = party.hold * party.hold * (3 - 2 * party.hold);
+          const hx = tmp.x; const hy = tmp.y - party.T.h * 0.28 + 0.04; const hz = tmp.z + 0.06;
+          party.T.group.position.set(PS.stand.x + (hx - PS.stand.x) * f, party.Sd.top + (hy - party.Sd.top) * f, PS.stand.z + (hz - PS.stand.z) * f);
+          party.T.group.rotation.y = (C.root.rotation.y) * f;
+        }
+      }
+      party.fx.update(st, sdt, lifting || (PS && !PS.trophy && st - (PS.t0 || 0) > 1.5));
+    }
     const smsNow = st * 1000;
     const celeb = state.celeb && (state.celeb.until == null || st < state.celeb.until) ? state.celeb : null;
     const shake = state.netShake && st < state.netShake.until ? { side: state.netShake.side, until: state.netShake.until * 1000 } : null;
@@ -167,6 +195,7 @@ export function createMatchView(mount, { match, kitsAll, clubs = {}, crestImage 
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   };
   const dispose = () => {
+    if (party) party.fx.dispose();
     weather.dispose(); envRT.dispose(); pmrem.dispose();
     Object.values(chars).forEach((C) => C.dispose());
     scene.traverse((ob) => {
